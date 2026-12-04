@@ -90,6 +90,10 @@ export class GameConnection {
   deleteLegacyArchive(archiveId: number): Promise<boolean> {
     return this.request(id => ({ t: 'legacy_delete', id, archiveId })) as Promise<boolean>;
   }
+  /** 該季封存的星盤盤面 JSON（§ 45.2「星盤盤面」）；沒有時 null */
+  requestLegacyStarBoard(season: number): Promise<string | null> {
+    return this.request(id => ({ t: 'legacy_star_board_get', id, season })) as Promise<string | null>;
+  }
 
   /** 競技場排行榜（`55-arena.md` § 55.7） */
   requestArenaRanking(query: ArenaRankingQuery): Promise<ArenaRankingRow[]> {
@@ -251,12 +255,16 @@ export class GameConnection {
       }
       case 'legacy_list':
       case 'legacy_detail':
-      case 'legacy_deleted': {
+      case 'legacy_deleted':
+      case 'legacy_star_board': {
         if (msg.id === undefined) return;
         const p = this.pending.get(msg.id);
         if (p) {
           this.pending.delete(msg.id);
-          p.resolve(msg.t === 'legacy_list' ? msg.items : msg.t === 'legacy_detail' ? msg.archive : msg.ok);
+          p.resolve(msg.t === 'legacy_list' ? msg.items
+            : msg.t === 'legacy_detail' ? msg.archive
+              : msg.t === 'legacy_star_board' ? msg.board
+                : msg.ok);
         }
         return;
       }

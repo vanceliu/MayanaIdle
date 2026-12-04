@@ -32,7 +32,7 @@ export function SkillTooltipHeader({ name, skill, level, character, tags }: {
 }
 
 /** 數值列由 `skillTooltipLines()` 產生，與管理介面角色查詢共用 */
-export function SkillTooltipBody({ base, shown, references = [], healOf, physicalOf }: {
+export function SkillTooltipBody({ base, shown, references = [], healOf, physicalOf, cooldownReduction }: {
   base: SkillLike;
   shown: SkillLike;
   /** 另外比對的技能（未點星盤節點時的樣子）：與其中任一個不同的數字也標黃，星盤點滿後隨等級變動的數值照樣標黃（`56-star-chart.md` § 56.5） */
@@ -40,10 +40,12 @@ export function SkillTooltipBody({ base, shown, references = [], healOf, physica
   /** 治癒量（`systems/combat.ts` 的 `calculateHealAmount()`），依技能攻擊力計算 */
   healOf: (power: number) => number;
   physicalOf?: PhysicalDamageOf;
+  /** 冷卻縮減%：冷卻列顯示扣除後的有效冷卻（`07-affix-ability.md` § 7S.7） */
+  cooldownReduction?: number;
 }) {
   return (
     <>
-      {skillTooltipLines({ base, shown, references, healOf, physicalOf }).map((line, i) => (
+      {skillTooltipLines({ base, shown, references, healOf, physicalOf, cooldownReduction }).map((line, i) => (
         <div key={i} className="skill-tooltip-stat">
           {line.label}
           {line.parts.map((p, k) => (p.changed ? <span key={k} className="stat-changed">{p.text}</span> : p.text))}

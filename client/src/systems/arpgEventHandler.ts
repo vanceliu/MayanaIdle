@@ -1,9 +1,10 @@
 import type { PlayerAttackEvent, MonsterAttackEvent } from './arpgEngine';
+import { clampRage, rageFromDamageTaken, resolveRageAfterAttack, resolveRageOnSelfCast, usesRage } from '../models/rage';
 import { applyStarLevel, resolveSkills } from '../models/skillStar';
 import { applyDamageToMonster, bloodthirstHeal, monsterLogName } from '../models/monsterAffix';
 import type { Character } from '../models/character';
 import { monsterRank, type MonsterInstance } from '../models/monster';
-import { buffCategoryOf, resolveDebuffDuration, resolveDotDamagePercent, resolveMpAfterSelfCast, resolveSelfHpCost, type Skill } from '../models/skill';
+import { buffCategoryOf, effectiveCooldown, resolveDebuffDuration, resolveDotDamagePercent, resolveMpAfterSelfCast, resolveSelfHpCost, type Skill } from '../models/skill';
 import type { ActiveEffect } from '../models/effect';
 import type { EquipmentInstance } from '../models/equipment';
 import type { MapMonster } from '../stores/mapMonsterStore';
@@ -32,6 +33,8 @@ import {
   getSkillCooldownReduction,
   calculateHealAmount,
   getAffixBonusesFromGear,
+  getRageMax,
+  getOffhandWeapon,
   type HitBreakdown,
 } from './combat';
 import {
@@ -86,6 +89,12 @@ function weaponDebuffDef(type: WeaponDebuffAffixType, element?: BrandElement): {
   if (type === 'hit_down') return { category: HIT_DOWN_CATEGORY, stat: HIT_DOWN_STAT, name: '命中下降', sign: -1 };
   if (type === 'defense_down') return { category: DEFENSE_DOWN_CATEGORY, stat: 'defense', name: '防禦下降', sign: -1 };
   return { category: elementDownCategory(element!), stat: ELEMENT_DOWN_STAT, name: `${BRAND_ELEMENT_ZH[element!]}屬性下降`, sign: 1 };
+}
+
+/** § 23.9 斬殺：目標 HP 低於門檻時傷害乘倍率 */
+function applyExecute(skill: Skill, damage: number, monster: { currentHp: number; maxHp: number }): number {
+  if (!skill.executeBelowHpPercent || !skill.executeMultiplier) return damage;
+  return monster.currentHp * 100 < monster.maxHp * skill.executeBelowHpPercent ? Math.floor(damage * skill.executeMultiplier) : damage;
 }
 
 /** 併入隊友施加的全隊共用詞綴 debuff（`07-affix.md` § 7.9）；只含怪物身上的 debuff，不影響角色自身的判定 */
@@ -182,7 +191,7 @@ export function applyKillCooldown(session: Session, gear: (EquipmentInstance | n
   const ms = ability.params.cooldown * kills;
   let changed = false;
   const skills = gs.skills.map((s, i) => {
-    const cooldown = Math.floor(effective[i].cooldown * (1 - Math.min(cdr, 50) / 100));
+    const cooldown = effectiveCooldown(effective[i].cooldown, cdr);
     const lastUsedAt = reduceCooldown(s.lastUsedAt, cooldown, ms, now);
     if (lastUsedAt === s.lastUsedAt) return s;
     changed = true;
@@ -250,7 +259,7 @@ function shortenCoolingSkills(session: Session, gear: (EquipmentInstance | null)
   const effective = resolveSkills(gs.skills, gear, character, gs.activeEffects);
   let changed = false;
   const skills = gs.skills.map((s, i) => {
-    const cooldown = Math.floor(effective[i].cooldown * (1 - Math.min(cdr, 50) / 100));
+    const cooldown = effectiveCooldown(effective[i].cooldown, cdr);
     const lastUsedAt = shortenCooldown(s.lastUsedAt, cooldown, percent, now);
     if (lastUsedAt === s.lastUsedAt) return s;
     changed = true;
@@ -414,7 +423,6 @@ export function processPlayerAttack(
   const { character, equippedGear, activeEffects } = ctx;
   const damages: DamageResult[] = [];
   const logs: CombatLog[] = [];
-  const weapon = getEquippedWeapon(equippedGear);
   let drainDamage = 0;
   /** T7 命中回血／回魔／擊殺回血（`07-affix-tier7.md`），所有目標結算完再一次加回 */
   let uniqueHpGain = 0;
@@ -422,6 +430,12 @@ export function processPlayerAttack(
 
   // § 7S.5 職業池：event.skill 由引擎發出時已改寫，不可再套用（改寫多為累加，套兩次會疊兩倍）
   const skill = event.skill;
+
+  // 戰士雙持：普攻與物理技能共用左右手輪流的順序（`21-combat-formula.md` § 21.3）
+  const offhand = getOffhandWeapon(equippedGear, character);
+  const usesWeapon = !skill || !!skill.physicalSnapshot || !!skill.hits;
+  const weapon = offhand && usesWeapon && session.loop.dualWieldOffhandTurn ? offhand : getEquippedWeapon(equippedGear);
+  if (offhand && usesWeapon) session.loop.dualWieldOffhandTurn = !session.loop.dualWieldOffhandTurn;
 
   // Handle buff/heal skills — these target the player, not monsters
   if (skill && (skill.type === 'buff' || skill.type === 'heal')) {
@@ -437,7 +451,8 @@ export function processPlayerAttack(
       const effMaxMp = getEffectiveMaxMp(character, gs.equippedGear, gs.activeEffects);
       const mpAfter = resolveMpAfterSelfCast(skill, character.mp, effMaxMp);
       if (skill.mpRestorePercent) logs.push({ text: `${skill.name} 回復 ${mpAfter - Math.max(0, character.mp - skill.mpCost)} MP`, type: 'player' });
-      const newChar = { ...character, mp: mpAfter, hp: character.hp - hpCost };
+      const rageCast = resolveRageOnSelfCast(skill, character.rage ?? 0, getRageMax(equippedGear));
+      const newChar = { ...character, mp: mpAfter, hp: character.hp - hpCost, ...(character.rage !== undefined || skill.rageGain ? { rage: rageCast.rage } : {}) };
       const newSkills = [...gs.skills];
       if (skillIdx >= 0) newSkills[skillIdx] = { ...newSkills[skillIdx], lastUsedAt: now };
 
@@ -449,7 +464,7 @@ export function processPlayerAttack(
           category: buffCategoryOf(skill),
           type: 'buff',
           target: 'player',
-          modifiers: skill.buffModifiers ?? [],
+          modifiers: rageCast.modifiers,
           startTime: now,
           duration: buffDuration,
           tags: [],
@@ -560,10 +575,12 @@ export function processPlayerAttack(
         targetIdx,
         targetId,
       );
-      damage = result.damage;
+      const scale = event.damageScale ?? 1;
+      hits = scale === 1 ? result.hits
+        : result.hits.map(h => (h.isMiss ? h : { ...h, damage: Math.max(1, Math.floor(h.damage * scale)) }));
+      damage = scale === 1 ? result.damage : hits.reduce((sum, h) => sum + h.damage, 0);
       isCrit = result.isCritical;
       isMiss = !result.hit;
-      hits = result.hits;
     } else if (skill) {
       if (skill.dotOnly) {
         // § 23.7 冰霧：不造成直接傷害，只施加 `applyDebuff`
@@ -629,7 +646,7 @@ export function processPlayerAttack(
           skill.physicalScale ?? 1,
           skill.guaranteedCrit ?? false,
         );
-        damage = result.damage;
+        damage = applyExecute(skill, result.damage, monster);
         isCrit = result.isCritical;
         isMiss = false;
       } else {
@@ -1087,8 +1104,8 @@ export function processPlayerAttack(
 
   // § 7.9 普攻回血看【普攻】、技能回血看【技能】：含擴散、追加傷害、追打、專注打擊
   if (basicAttackClass || strikeTags.includes('skill')) {
-    // 嗜血之星的普攻回血、技能回血與詞綴相加（`56-star-chart.md` § 56.6）
-    const affixBonuses = getCombatBonuses(equippedGear, [], character);
+    // 嗜血之星的普攻回血、技能回血與詞綴相加（`56-star-chart.md` § 56.6）；嗜血 buff 的普攻回血同樣相加（`23-class-magic.md` § 23.9）
+    const affixBonuses = getCombatBonuses(equippedGear, activeEffects, character);
     const percent = basicAttackClass ? affixBonuses.attack_lifesteal : affixBonuses.skill_lifesteal;
     logs.push(...applyAffixLifesteal(session, lifestealAmount(damages, percent), basicAttackClass ? '普攻回血' : '技能回血'));
   }
@@ -1105,8 +1122,13 @@ export function processPlayerAttack(
 
   let result: PlayerAttackResult = { damages, logs, skillUsed: skill };
 
+  // 引導技（§ 23.9 旋風斬）：第 1 下標記引導期間（擋 buff／快捷格），後續下數不扣消耗、不重置冷卻
+  if (skill?.channelTicks && !event.channelTick) {
+    session.loop.channelUntil = gameNow() + (skill.channelTicks - 1) * (skill.channelIntervalMs ?? 0);
+  }
+
   // Update skill cooldown in store
-  if (skill) {
+  if (skill && !event.channelTick) {
     const now = gameNow();
     const gs = session.game.getState();
     const skillIdx = gs.skills.findIndex(s => s.id === skill.id);
@@ -1130,7 +1152,10 @@ export function processPlayerAttack(
         hpRestored = Math.min(effMaxHp - gs.character!.hp, lifestealAmount);
       }
 
-      const newChar = { ...gs.character!, mp: mpAfterCost + mpRestored, hp: gs.character!.hp + hpRestored };
+      const landed = damages.some(d => !d.isMiss);
+      const rage = gs.character!.rage;
+      const rageAfter = rage !== undefined || skill.rageGain ? resolveRageAfterAttack(skill, rage ?? 0, landed, getRageMax(equippedGear)) : undefined;
+      const newChar = { ...gs.character!, mp: mpAfterCost + mpRestored, hp: gs.character!.hp + hpRestored, ...(rageAfter !== undefined ? { rage: rageAfter } : {}) };
       session.game.setState({ skills: newSkills, character: newChar });
       if (mpRestored > 0) {
         logs.push({ text: `${skill.name} 回復 ${mpRestored} MP`, type: 'player' });
@@ -1205,7 +1230,7 @@ export function processMonsterAttack(
     bloodthirstHeal(monster, before - character.hp);
   }
 
-  // § 7S.5 飾品隨機技能：被命中（迴避不算）時荊棘反彈、累積怒氣、消耗平靜
+  // § 7S.5 飾品隨機技能：被命中（迴避不算）時荊棘反彈、累積堅毅、消耗平靜
   let thorns: { damage: number; killed: boolean } | undefined;
   let explosionDamages: DamageResult[] = [];
   const abilityLogs: CombatLog[] = [];
@@ -1228,12 +1253,25 @@ export function processMonsterAttack(
         abilityLogs.push(...applyKillCooldown(session, equippedGear, kills, now));
       }
     }
+    // § 23.9 戰士怒氣：依實際受到的傷害佔有效最大 HP 的比例
+    const hitGs = session.game.getState();
+    if (hitGs.character && usesRage(hitGs.character.className) && actualDamage > 0) {
+      const gain = rageFromDamageTaken(actualDamage, getEffectiveMaxHp(hitGs.character, hitGs.equippedGear, hitGs.activeEffects));
+      session.game.setState({ character: { ...hitGs.character, rage: clampRage((hitGs.character.rage ?? 0) + gain, getRageMax(equippedGear)) } });
+    }
     const rage = gainRage(session.loop, equippedGear, result.damage, now);
     if (rage) session.game.setState({ activeEffects: applyPlayerBuff(session.game.getState().activeEffects, rage, now).effects });
     const calm = consumeCalm(session.loop, equippedGear, character.areaEnteredAt, now);
     if (calm > 0 && shortenCoolingSkills(session, equippedGear, calm, now)) {
       abilityLogs.push({ text: `平靜 ${calm}：冷卻中的技能縮短 ${calm}%`, type: 'system' });
     }
+  }
+
+  // § 7.6 戰士專屬詞綴「迴避怒氣」：迴避成功時怒氣 +X
+  const dodgeRage = result.dodged ? getAffixBonusesFromGear(equippedGear).dodge_rage : 0;
+  const dodgeGs = session.game.getState();
+  if (dodgeRage > 0 && dodgeGs.character && usesRage(dodgeGs.character.className)) {
+    session.game.setState({ character: { ...dodgeGs.character, rage: clampRage((dodgeGs.character.rage ?? 0) + dodgeRage, getRageMax(equippedGear)) } });
   }
 
   // § 7S.5 閃避回復：迴避成功（含絕對迴避）時回 HP

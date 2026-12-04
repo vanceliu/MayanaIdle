@@ -5,6 +5,7 @@
 import type { Character, ClassName } from '../models/character';
 import type { EquipmentInstance } from '../models/equipment';
 import { getTotalAttributes } from '../models/character';
+import { usesRage } from '../models/rage';
 import { starTotalsOf } from '../models/starChart';
 import { getAffixBonusesFromGear } from './combat';
 
@@ -14,6 +15,7 @@ export const CLASS_HP_MP_FORMULA: Record<ClassName, { hpRatio: number; hpBonus: 
   thief:        { hpRatio: 0.5, hpBonus: 25, mpRatio: 0.5, mpBonus: 5 },
   elementalist: { hpRatio: 0.4, hpBonus: 26, mpRatio: 0.7, mpBonus: 0 },
   priest:       { hpRatio: 0.4, hpBonus: 26, mpRatio: 0.7, mpBonus: 2 },
+  warrior:      { hpRatio: 0.6, hpBonus: 19, mpRatio: 0, mpBonus: 0 },
 };
 
 function liveGear(gear: readonly (EquipmentInstance | null)[]): EquipmentInstance[] {
@@ -35,6 +37,7 @@ export function getMaxHp(char: Character, gear: readonly (EquipmentInstance | nu
 }
 
 export function getMaxMp(char: Character, gear: readonly (EquipmentInstance | null)[]): number {
+  if (usesRage(char.className)) return 0;
   const items = liveGear(gear);
   const f = CLASS_HP_MP_FORMULA[char.className];
   const spi = getTotalAttributes(char, undefined, items).SPI;

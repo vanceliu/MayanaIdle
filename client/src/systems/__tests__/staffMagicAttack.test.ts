@@ -26,7 +26,7 @@ function mage(): Character {
     baseAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     gold: 0, currentArea: 'x', currentZone: 'x', currentRegion: 'x', currentFloor: null, skills: [],
-    quests: [], areaEnteredAt: 0, createdAt: 0, userId: 1,
+    areaEnteredAt: 0, createdAt: 0, userId: 1,
   };
 }
 

@@ -17,7 +17,7 @@ function setup({ paused, phase = 'explore', region = 'dawn-plains' }: { paused: 
       baseAttributes: { STR: 18, AGI: 14, VIT: 16, SPI: 10, INT: 10, CHA: 12 },
       bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
       gold: 0, currentArea: region, currentZone: region, currentRegion: region, currentFloor: null,
-      skills: [], quests: [], areaKills: 0, areaEnteredAt: 0, createdAt: 0, userId: 1,
+      skills: [], areaKills: 0, areaEnteredAt: 0, createdAt: 0, userId: 1,
     },
   });
   render(<ExploreBar />);

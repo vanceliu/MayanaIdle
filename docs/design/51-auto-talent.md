@@ -253,13 +253,15 @@ Wiki 照 `blockedReason` 顯示未開放的原因：
 | 生命與魔力 | HP 高於 | `hp_above` |
 | 生命與魔力 | MP 低於 | `mp_below` |
 | 生命與魔力 | MP 高於 | `mp_above` |
+| 生命與魔力 | 怒氣低於 N（戰士的怒氣點數，上限含詞綴；其他職業為 0，`23-class-magic.md` § 23.9） | `rage_below` |
+| 生命與魔力 | 怒氣高於 N（同上） | `rage_above` |
 | 生命與魔力 | HP 在 N 秒內下降超過 X% | 新增 |
 | 自身狀態 | 技能就緒 | `skill_ready` |
 | 自身狀態 | Buff 未激活 | `buff_not_active` |
 | 自身狀態 | 加速未激活 | `speed_not_active` |
 | 自身狀態 | 狀態異常 | `debuff_active` |
 | 自身狀態 | 自身無敵中／帶護盾 | 新增 |
-| 自身狀態 | 怒氣／平靜 高於／低於 N（0~100；沒帶該飾品技能時為 0，`07-affix-ability.md` § 7S.5） | `ability_meter` |
+| 自身狀態 | 堅毅／平靜 高於／低於 N（0~100；沒帶該飾品技能時為 0，`07-affix-ability.md` § 7S.5） | `ability_meter` |
 | 裝備與負重 | 手持武器類型 ＝ 指定類型 | 新增 |
 | 裝備與負重 | 負重超過 X%（`20-attributes.md` § 20.7） | 新增 |
 | 周遭 | 自身周圍怪物數 ≥ N | `monsters_near_self_gte` |

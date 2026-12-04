@@ -28,8 +28,8 @@ const byId = (id: string) => {
 };
 
 describe('resolveSkillFxPlan：每個技能都要有演出', () => {
-  it('全部 85 個技能都判定得出原型，沒有人掉出規則之外', () => {
-    expect(ALL_SKILLS.length).toBe(85);
+  it('全部 92 個技能都判定得出原型，沒有人掉出規則之外', () => {
+    expect(ALL_SKILLS.length).toBe(92);
     for (const skill of ALL_SKILLS) {
       const plan = resolveSkillFxPlan(skill);
       expect(plan.landing, skill.name).toBeTruthy();

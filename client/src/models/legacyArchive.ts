@@ -1,3 +1,5 @@
+import type { StarNode } from './starChart';
+
 /**
  * 遺產系統（`45-legacy-archive.md`）：版本淘汰時封存的唯讀紀錄。
  * `payload` 是封存當下的 JSON 字串，與遊玩中的資料結構脫鉤；讀取端缺欄位顯示「—」。
@@ -20,4 +22,10 @@ export interface LegacyArchiveSummary {
 
 export interface LegacyArchive extends LegacyArchiveSummary {
   payload: string;
+}
+
+/** 該季封存的星盤盤面（§ 45.2「星盤盤面」） */
+export interface LegacyStarBoard {
+  nodes: StarNode[];
+  edges: [string, string][];
 }

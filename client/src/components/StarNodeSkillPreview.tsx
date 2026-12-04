@@ -1,6 +1,6 @@
 /**
  * 星盤技能節點的技能預覽（`56-star-chart.md` § 56.5）：點下這個節點後技能的樣子；比點之前變動、或隨這條技能線變動的數字標黃。
- * 技能線依序為 強化 → 等級 → 強化 → 等級；預覽只換掉這條線的節點，其餘配點（命星等）照目前草稿。
+ * 技能線依序為 生效 → 等級 → 等級；預覽只換掉這條線的節點，其餘配點（命星等）照目前草稿。
  */
 import type { ClassName } from '../models/character';
 import type { StarNode } from '../models/starChart';
@@ -9,8 +9,8 @@ import { resolveSkill } from '../models/skillStar';
 import { SkillTooltipBody, SkillTooltipHeader, type PhysicalDamageOf } from './SkillTooltipBody';
 import { SkillTooltipTags } from './SkillTagList';
 
-const LINE_KINDS = ['boost0', 'level0', 'boost1', 'level1'] as const;
-const LINE_NODE = /^(.+-magic\d+)-(boost0|level0|boost1|level1)$/;
+const LINE_KINDS = ['learn', 'level0', 'level1'] as const;
+const LINE_NODE = /^(.+-magic\d+)-(learn|level0|level1)$/;
 
 export function StarNodeSkillPreview({ node, classId, allocated, healOf = p => p, physicalOf }: {
   node: StarNode;
@@ -19,7 +19,7 @@ export function StarNodeSkillPreview({ node, classId, allocated, healOf = p => p
   healOf?: (power: number) => number;
   physicalOf?: PhysicalDamageOf;
 }) {
-  const skillId = node.effects[0]?.key.match(/^skill:(.+):(?:cd|level)$/)?.[1];
+  const skillId = node.effects[0]?.key.match(/^skill:(.+):(?:learn|level)$/)?.[1];
   const line = node.id.match(LINE_NODE);
   if (!skillId || !line || node.classId !== classId) return null;
   const template = instantiateFromTemplate(skillId);

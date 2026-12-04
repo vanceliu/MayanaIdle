@@ -2,6 +2,8 @@ import type { Attributes } from './attributes';
 import { ATTRIBUTE_KEYS, ATTRIBUTE_NAMES_ZH } from './attributes';
 import { random } from '../core/rng';
 import { ELEMENT_LABELS } from './monster';
+import type { ClassName } from './character';
+import { usesRage } from './rage';
 
 /** 詞綴分類（`07-affix.md` § 7.5）。每類有自己的詞綴池與階級表（§ 7.6） */
 export type AffixCategory =
@@ -55,7 +57,12 @@ export type AffixType =
   | 'move_speed'
   | 'element_down'
   | 'attack_lifesteal'
-  | 'skill_lifesteal';
+  | 'skill_lifesteal'
+  | 'rage_cost_reduction'
+  | 'rage_attack'
+  | 'rage_max'
+  | 'dodge_rage'
+  | 'rage_full_speed';
 
 /**
  * 特殊詞綴（免疫詞綴）— docs/design/07-affix.md § 7.10
@@ -130,7 +137,7 @@ export const LEGACY_GENERAL_TIERS: AffixTier[] = [
 ];
 
 /** § 7.4 的詞綴分類小標。順序即 `AFFIX_DEFINITIONS` 的排列順序。 */
-export type AffixGroup = '攻擊類' | '防禦類' | '補給類' | '掉落類' | '移動類';
+export type AffixGroup = '攻擊類' | '防禦類' | '補給類' | '掉落類' | '移動類' | '戰士專屬';
 
 export interface AffixDefinition {
   type: AffixType;
@@ -155,6 +162,8 @@ export const ATTACK_SPLASH_RADIUS = 3;
 /** 怪物身上的 category（`24-buff-debuff.md` § 24.4.3） */
 export const HIT_DOWN_CATEGORY = 'affix-hit-down';
 export const DEFENSE_DOWN_CATEGORY = 'affix-def-down';
+/** 破甲的防禦下降：與詞綴防禦下降相加、全隊共用（`23-class-magic.md` § 23.9） */
+export const ARMOR_BREAK_CATEGORY = 'skill-armor-break';
 /** 怪物 debuff 的 stat 鍵：命中下降以負值存，戰鬥端轉成角色迴避加成 */
 export const HIT_DOWN_STAT = 'monster_hit';
 /** 元素下降的 stat 鍵（§ 7.9）：正值，加算進同元素攻擊的元素乘區 */
@@ -173,7 +182,7 @@ export function isElementDownCategory(category: string | undefined): boolean {
 
 /** 武器詞綴施加在怪物身上、全隊共用的 debuff：命中下降、防禦下降、元素下降（§ 7.9）。同 category 以最後施放為準 */
 export function isPartySharedAffixDebuff(category: string | undefined): boolean {
-  return category === HIT_DOWN_CATEGORY || category === DEFENSE_DOWN_CATEGORY || isElementDownCategory(category);
+  return category === HIT_DOWN_CATEGORY || category === DEFENSE_DOWN_CATEGORY || category === ARMOR_BREAK_CATEGORY || isElementDownCategory(category);
 }
 
 const restoreRange = (type: 'on_hit_hp' | 'on_hit_mp') =>
@@ -209,10 +218,24 @@ export const AFFIX_DEFINITIONS: AffixDefinition[] = [
   { type: 'thorns', name: '荊棘傷害', group: '防禦類', description: '被命中時，對攻擊者造成實際受到的傷害 × X%' },
   { type: 'heal_effect', name: '補血效果', group: '補給類', description: '技能補血效果 +X%' },
   { type: 'potion_effect', name: '補藥效果', group: '補給類', description: '補藥效果 +X%' },
-  { type: 'drop_rate', name: '掉寶率', group: '掉落類', description: '掉寶率 +X%（影響一般怪與 Boss 主掉落表、3~5 級職業技能書；工會任務收集物不受影響）' },
+  { type: 'drop_rate', name: '掉寶率', group: '掉落類', description: '掉寶率 +X%（影響一般怪與 Boss 主掉落表；工會任務收集物不受影響）' },
   { type: 'gold_rate', name: '金幣獲得率', group: '掉落類', description: '金幣獲得率 +X%' },
   { type: 'move_speed', name: '跑速', group: '移動類', description: '移動速度 +X%' },
+  { type: 'rage_cost_reduction', name: '減少怒氣消耗', group: '戰士專屬', description: '職業魔法怒氣消耗 -X%' },
+  { type: 'rage_attack', name: '怒氣攻擊', group: '戰士專屬', description: '怒氣超過上限一半時，攻擊力 +X%' },
+  { type: 'rage_max', name: '怒氣上限', group: '戰士專屬', description: '怒氣上限 +X' },
+  { type: 'dodge_rage', name: '迴避怒氣', group: '戰士專屬', description: '迴避成功時怒氣 +X' },
+  { type: 'rage_full_speed', name: '怒氣跑速', group: '戰士專屬', description: '怒氣滿時，移動速度 +X%' },
 ];
+
+/** 對這個職業無效的詞綴（§ 7.6）：戰士的 MP 類、其他職業的戰士專屬 */
+export function isAffixVoidFor(type: AnyAffixType, cls: ClassName | undefined): boolean {
+  if (!cls) return false;
+  return usesRage(cls) ? MP_AFFIX_TYPES.includes(type as AffixType) : WARRIOR_AFFIX_TYPES.includes(type as AffixType);
+}
+
+/** 戰士專屬詞綴（§ 7.6）：只有戰士取得的裝備會出現 */
+export const WARRIOR_AFFIX_TYPES: readonly AffixType[] = ['rage_cost_reduction', 'rage_attack', 'rage_max', 'dodge_rage', 'rage_full_speed'];
 
 export interface Affix {
   type: AnyAffixType;
@@ -264,7 +287,15 @@ export function rollDropAffixCount(): number {
  * 固定值型詞綴（§ 7.1）：數值不是百分比，走各自的階級表。迴避為迴避值（§ 7.3.1）。
  * 額外屬性不在此列 —— 它無 Tier 也無數值區間，固定 +1。
  */
-export const FLAT_AFFIX_TYPES = new Set<AnyAffixType>(['max_hp', 'max_mp', 'hp_regen', 'mp_regen', 'evasion']);
+export const FLAT_AFFIX_TYPES = new Set<AnyAffixType>(['max_hp', 'max_mp', 'hp_regen', 'mp_regen', 'evasion', 'rage_max']);
+
+/** 小數一位但不是百分比的詞綴（迴避怒氣） */
+const UNITLESS_AFFIX_TYPES = new Set<AnyAffixType>(['dodge_rage']);
+
+/** 詞綴數值的單位：百分比型帶 `%`，固定值型、額外屬性與迴避怒氣不帶 */
+export function affixUnit(type: AnyAffixType): string {
+  return isFlatAffixType(type) || isAttributeAffixType(type) || UNITLESS_AFFIX_TYPES.has(type) ? '' : '%';
+}
 
 export function isFlatAffixType(type: AnyAffixType): boolean {
   return FLAT_AFFIX_TYPES.has(type);
@@ -428,14 +459,17 @@ export function getAffixCategoryOf(item: { slot: string; type: string }): AffixC
 }
 
 /** 這個分類的詞綴池（§ 7.6），依 `AFFIX_DEFINITIONS` 順序 */
-export function getAffixPoolForSlot(category: AffixCategory): AffixDefinition[] {
-  return AFFIX_DEFINITIONS.filter(d => d.type in AFFIX_POOLS[category]);
+/** 取得者職業的詞綴池（§ 7.6）：戰士去掉 MP 類、併入戰士專屬詞綴；省略職業為共用池 */
+export function getAffixPoolForSlot(category: AffixCategory, ownerClass?: ClassName): AffixDefinition[] {
+  if (!ownerClass || !usesRage(ownerClass)) return AFFIX_DEFINITIONS.filter(d => d.type in AFFIX_POOLS[category]);
+  const warrior = WARRIOR_AFFIX_POOLS[category] ?? {};
+  return AFFIX_DEFINITIONS.filter(d => (d.type in AFFIX_POOLS[category] && !MP_AFFIX_TYPES.includes(d.type)) || d.type in warrior);
 }
 
 /** 這種詞綴是否在該分類的詞綴池內（§ 7.6；特殊詞綴看 § 7.10.1） */
 export function isAffixInPool(type: AnyAffixType, category: AffixCategory): boolean {
   if (isSpecialAffixType(type)) return getSpecialAffixDefinition(type)!.category.includes(category);
-  return type in AFFIX_POOLS[category];
+  return type in AFFIX_POOLS[category] || type in (WARRIOR_AFFIX_POOLS[category] ?? {});
 }
 
 /**
@@ -545,7 +579,7 @@ function equalWidthTiers(width: number, unit: number): AffixTier[] {
 }
 
 /** § 7.3／§ 7.3.1 階級表代號 */
-export type AffixTierTableKey = 'P1' | 'P2' | 'P3' | 'P5' | 'P6' | 'P7' | 'N2' | 'N4' | 'onHit' | 'evasion' | 'hpMp';
+export type AffixTierTableKey = 'P1' | 'P2' | 'P3' | 'P5' | 'P6' | 'P7' | 'N1' | 'N2' | 'N4' | 'onHit' | 'evasion' | 'hpMp';
 
 export const AFFIX_TIER_TABLES: Record<AffixTierTableKey, AffixTier[]> = {
   P1: equalWidthTiers(1, 0.1),
@@ -554,6 +588,7 @@ export const AFFIX_TIER_TABLES: Record<AffixTierTableKey, AffixTier[]> = {
   P5: equalWidthTiers(5, 0.1),
   P6: equalWidthTiers(6, 0.1),
   P7: equalWidthTiers(7, 0.1),
+  N1: equalWidthTiers(1, 1),
   N2: equalWidthTiers(2, 1),
   N4: equalWidthTiers(4, 1),
   onHit: ON_HIT_TIERS,
@@ -573,6 +608,17 @@ const SHARED_POOL: PoolEntries = {
 const HP_MP_POOL: PoolEntries = { max_hp: 'hpMp', max_mp: 'hpMp' };
 
 export const SHARED_AFFIX_TYPES = Object.keys(SHARED_POOL) as AffixType[];
+
+/** § 7.6 戰士專屬詞綴池：只併入戰士的詞綴池（`getAffixPoolForSlot`） */
+export const WARRIOR_AFFIX_POOLS: Partial<Record<AffixCategory, PoolEntries>> = {
+  helmChest: { rage_cost_reduction: 'P2', rage_max: 'N1' },
+  shirtCloak: { rage_max: 'N1' },
+  gloves: { dodge_rage: 'P3', rage_max: 'N1' },
+  boots: { rage_full_speed: 'P2', rage_max: 'N1' },
+  belt: { rage_max: 'N1' },
+  necklace: { rage_attack: 'P1' },
+  ring: { rage_attack: 'P1' },
+};
 
 /** § 7.6 詞綴池：分類 → 詞綴 → 階級表 */
 export const AFFIX_POOLS: Record<AffixCategory, PoolEntries> = {
@@ -626,7 +672,7 @@ const LEGACY_TIER_TABLES: Partial<Record<AffixType, AffixTier[]>> = {
 
 /** 這種詞綴在該分類的階級表（§ 7.6）；不在池內的舊詞綴走 § 7.3.3 */
 export function getAffixTierTable(type: AffixType, category: AffixCategory): AffixTier[] {
-  const key = AFFIX_POOLS[category][type];
+  const key = AFFIX_POOLS[category][type] ?? WARRIOR_AFFIX_POOLS[category]?.[type];
   if (key) return AFFIX_TIER_TABLES[key];
   if (category === 'weapon' && (type === 'max_hp' || type === 'max_mp')) return LEGACY_WEAPON_HP_MP_TIERS;
   return LEGACY_TIER_TABLES[type] ?? LEGACY_GENERAL_TIERS;
@@ -666,7 +712,7 @@ export function formatAffixBound(type: AnyAffixType, value: number): string {
 export function formatAffixTierSpan(type: AffixType, category: AffixCategory, fromTier: number = 1, toTier: number = 7): string {
   if (isAttributeAffixType(type)) return `+${BONUS_ATTRIBUTE_VALUE}`;
   const t = getAffixTierTable(type, category);
-  const unit = isFlatAffixType(type) ? '' : '%';
+  const unit = affixUnit(type);
   return `${formatAffixBound(type, t[fromTier - 1].min)}~${formatAffixBound(type, t[toTier - 1].max)}${unit}`;
 }
 
@@ -739,7 +785,12 @@ function planTiers(plan: { highTier: number; highCount: number; baseTier: number
   return tiers;
 }
 
+/** 戰士取得裝備時重抽的 MP 類詞綴（`07-affix.md` § 7.6） */
+export const MP_AFFIX_TYPES: readonly AffixType[] = ['max_mp', 'mp_regen', 'on_hit_mp'];
+
 export interface GenerateAffixOptions {
+  /** 取得者職業：戰士排除 MP 類詞綴（等同抽到即重抽） */
+  ownerClass?: ClassName;
   /** Tier 硬上限。商店裝傳 `SHOP_MAX_AFFIX_TIER`；掉落／製作不傳。 */
   maxTier?: number;
   /** 均等隨機時的 Tier 下限，未給＝1。製作品用（§ 6A.6） */
@@ -775,7 +826,7 @@ export function generateAffixes(
   options: GenerateAffixOptions = {},
 ): Affix[] {
   const excluded = new Set<AnyAffixType>(options.excludeTypes ?? []);
-  const available = getAffixPoolForSlot(category).filter(d => !excluded.has(d.type));
+  const available = getAffixPoolForSlot(category, options.ownerClass).filter(d => !excluded.has(d.type));
   // § 6A.6：商店品與製作品不會出現特殊詞綴，只有掉落品會
   const specialAvailable = options.noSpecialAffix
     ? []
@@ -911,7 +962,7 @@ function formatBaseAffixName(affix: Affix): string {
  */
 export function formatAffixValue(affix: Affix, quality: number = 0): string {
   if (isSpecialAffixType(affix.type)) return '';
-  const unit = isFlatAffixType(affix.type) || isAttributeAffixType(affix.type) ? '' : '%';
+  const unit = affixUnit(affix.type);
   return `+${formatEffectiveValue(affix, quality)}${unit}`;
 }
 
@@ -962,7 +1013,7 @@ export function formatAffixRange(affix: Affix, quality: number, category: AffixC
   if (!t) return null;
   const lo = formatEffectiveValue({ ...affix, value: t.min }, quality);
   const hi = formatEffectiveValue({ ...affix, value: t.max }, quality);
-  const unit = isFlatAffixType(affix.type) ? '' : '%';
+  const unit = affixUnit(affix.type);
   return `(${lo} ~ ${hi}${unit})`;
 }
 
@@ -1065,9 +1116,20 @@ export interface AffixBonuses {
   element_down: number;
   attack_lifesteal: number;
   skill_lifesteal: number;
+  rage_cost_reduction: number;
+  rage_attack: number;
+  rage_max: number;
+  dodge_rage: number;
+  rage_full_speed: number;
 }
 
-export function collectAffixBonuses(gear: { affixes?: Affix[]; quality?: number }[]): AffixBonuses {
+/** 雙持左手武器的詞綴計入比例 %（試算中） */
+export let OFFHAND_WEAPON_AFFIX_PERCENT = 100;
+export function setOffhandWeaponAffixPercent(n: number): void { OFFHAND_WEAPON_AFFIX_PERCENT = n; }
+const isOffhandWeapon = (g: { slot?: string; type?: string }) =>
+  g.slot === 'leftHand' && g.type !== undefined && g.type !== 'armor' && !['shield', 'magicBook', 'armGuard'].includes(g.type);
+
+export function collectAffixBonuses(gear: { affixes?: Affix[]; quality?: number; slot?: string; type?: string }[]): AffixBonuses {
   const bonuses: AffixBonuses = {
     attack_power: 0,
     element_brand: 0,
@@ -1100,15 +1162,21 @@ export function collectAffixBonuses(gear: { affixes?: Affix[]; quality?: number 
     element_down: 0,
     attack_lifesteal: 0,
     skill_lifesteal: 0,
+    rage_cost_reduction: 0,
+    rage_attack: 0,
+    rage_max: 0,
+    dodge_rage: 0,
+    rage_full_speed: 0,
   };
 
   for (const item of gear) {
     if (!item.affixes) continue;
     const quality = item.quality ?? 0;
+    const scale = isOffhandWeapon(item) ? OFFHAND_WEAPON_AFFIX_PERCENT / 100 : 1;
     for (const affix of item.affixes) {
       // 特殊詞綴為固定效果，不參與數值加總（見 getSpecialAffixTypes）
       if (isSpecialAffixType(affix.type)) continue;
-      bonuses[affix.type] += getEffectiveAffixValue(affix, quality);
+      bonuses[affix.type] += getEffectiveAffixValue(affix, quality) * scale;
     }
   }
   // § 7.3 同種加總四捨五入到小數一位

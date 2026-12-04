@@ -10,6 +10,7 @@ import {
   getSpecialAffixDefinition,
   isDecimalAffixType,
   isFlatAffixType,
+  affixUnit,
   type AffixBonuses,
 } from '../models/affix';
 import { ATTRIBUTE_KEYS, ATTRIBUTE_NAMES_ZH } from '../models/attributes';
@@ -25,7 +26,7 @@ export interface AffixSummaryRow {
 }
 
 function formatBonus(type: keyof AffixBonuses, value: number): string {
-  if (isDecimalAffixType(type)) return `+${value.toFixed(1)}%`;
+  if (isDecimalAffixType(type)) return `+${value.toFixed(1)}${affixUnit(type)}`;
   if (isFlatAffixType(type)) return `+${value}`;
   return `+${value}%`;
 }

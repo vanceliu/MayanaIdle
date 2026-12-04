@@ -13,7 +13,6 @@ import { BOSS_SPAWN_MIN_MINUTES } from '../../stores/mapMonsterStore';
 import { BOSS_SPAWN_BASE_CHANCE } from '../../systems/globalRates';
 import { BAG_BASE_SLOTS, INN_PRICES, POTION_CONFIG } from '../../stores/gameStore';
 import { MAX_ACTIVE_ADVENTURER_QUESTS } from '../../models/adventurerQuest';
-import { COLLECT_MATERIAL_TARGET, ERRAND_KILL_TARGET } from '../../models/quest';
 import { ABILITY_CHANCE, ABILITY_MIN_TIER } from '../../models/ability';
 import { AFFIX_SOCKETS } from '../../models/affix';
 import { QUICK_SLOT_COUNT } from '../../models/quickSlot';
@@ -25,6 +24,7 @@ import { RESTED_EXP_CAP_MS, RESTED_EXP_MULTIPLIER } from '../../systems/restedEx
 import { OFFLINE_GOLD_ENABLED, OFFLINE_GOLD_MIN_OFFLINE_MS } from '../../systems/offlineGold';
 import { MELEE_WEAPON_RANGE, WEAPON_RANGE } from '../../models/equipment';
 import { AUCTION_ENABLED, AUCTION_LISTING_FEE, AUCTION_MAX_LISTINGS } from '../../models/auction';
+import { CLASS_GUIDE } from '../data/classGuide';
 
 /** 新手開始（`43-wiki-system.md` § 4.0）：依遊玩順序介紹，細節連到各 Wiki 頁；數值取 model 常數 */
 
@@ -39,14 +39,6 @@ const TOC_BUTTON = {
 
 export const RECOMMENDED_CLASS: ClassName = 'elf';
 
-/** 職業定位（`04-character.md` § 4.4～§ 4.8）與主要屬性（`20-attributes.md` § 20.8） */
-const CLASS_GUIDE: Record<ClassName, { role: string; main: string }> = {
-  knight: { role: '近戰、防禦型，可用盾，HP 高', main: '力量、體質' },
-  elf: { role: '遠程輸出，用弓從遠處攻擊', main: '敏捷' },
-  elementalist: { role: '魔法輸出，靠 MP，爆發強但較脆弱', main: '精神、智力' },
-  priest: { role: '治療與輔助', main: '智力' },
-  thief: { role: '近戰敏捷型，基礎迴避較高', main: '敏捷、力量' },
-};
 const CLASS_ORDER: ClassName[] = ['elf', 'knight', 'elementalist', 'priest', 'thief'];
 
 const BASIC_POTIONS = ['red', 'orange', 'white'] as const;
@@ -139,6 +131,7 @@ export function StartPage() {
           </table>
         </div>
         <Card>
+          各職業的 HP／MP、基礎迴避、基礎魔法、可用武器與職業特性見 <WikiLink to="/wiki/classes">職業</WikiLink>。<br />
           升級時 HP、MP 回滿；Lv.{STAR_CHART_UNLOCK_LEVEL} 起每升一級得 1 點星盤點數，屬性沒有上限。
           見 <WikiLink to="/wiki/attributes">屬性公式</WikiLink>、<WikiLink to="/wiki/exp-table">經驗表</WikiLink>。
         </Card>
@@ -253,9 +246,7 @@ export function StartPage() {
 
       <Chapter id="start-quests">
         <Card>
-          任務都在城鎮的冒險者工會，分「冒險任務／職業任務／懸賞」三頁。<br />
-          <strong>職業任務</strong>：Lv.10 擊殺 {ERRAND_KILL_TARGET} 隻得 1 級職業技能書；
-          Lv.20 收集 {COLLECT_MATERIAL_TARGET} 個任務素材得 2 級職業技能書。技能書拿到魔法學院學會。<br />
+          任務都在城鎮的冒險者工會，分「冒險任務／懸賞」兩頁。<br />
           <strong>冒險任務</strong>：殲滅、收集、持續戰鬥、交付等類型，同時最多接 {MAX_ACTIVE_ADVENTURER_QUESTS} 個；
           完成得金幣、藥水、印記等獎勵與貢獻，貢獻累積提升等階，等階越高獎勵種類越多。<br />
           見 <WikiLink to="/wiki/quests">任務系統</WikiLink>。
@@ -322,8 +313,8 @@ export function StartPage() {
       <Chapter id="start-skills">
         <Card>
           <strong>基礎魔法</strong>：在魔法學院學，低等級花金幣、高等級交魔法書；各職業能學到的等級不同。<br />
-          <strong>職業魔法</strong>：交職業技能書學會；1、2 級由職業任務取得，之後由怪物掉落。<br />
-          魔法書、技能書與製作魔法書的素材放在背包、個人倉庫或帳號倉庫都能用，不必先取出。<br />
+          <strong>職業魔法</strong>：在 <WikiLink to="/wiki/star-chart">星盤</WikiLink> 點技能線的生效節點學會；n 級職業魔法需 Lv.n×10，同級只能學一個。<br />
+          魔法書與製作魔法書的素材放在背包、個人倉庫或帳號倉庫都能用，不必先取出。<br />
           <strong>自動天賦</strong>：決定自動戰鬥時做什麼。分戰鬥、常駐、補給三種，一個天賦格＝條件＋動作，由上往下取第一個成立的。
           建角送 {STARTING_SLOT_COUNT} 格，之後每 {SLOT_GRANT_LEVEL_INTERVAL} 級由信箱多發 1 格；兩格同階可合成高一階，
           同類型最多裝 {TALENT_INSTALL_MAX} 格。學會新技能後記得加進戰鬥天賦。<br />

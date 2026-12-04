@@ -27,7 +27,6 @@ function setCharacter(areaEnteredAt: number) {
       currentRegion: 'dawn-plains',
       currentFloor: null,
       skills: [],
-      quests: [],
       areaEnteredAt,
       createdAt: NOW,
       userId: 1,

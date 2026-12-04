@@ -70,3 +70,39 @@ describe('隨星盤變動的數值一律標黃（`56-star-chart.md` § 56.5）',
   });
 });
 
+describe('戰士技能的怒氣列（`23-class-magic.md` § 23.9）', () => {
+  const text = (id: string) => {
+    const base = instantiateFromTemplate(id)!;
+    return render(<SkillTooltipBody base={base} shown={base} healOf={p => p} />).container.textContent ?? '';
+  };
+
+  it('消耗、獲得、消耗全部分開寫，不顯示 MP', () => {
+    expect(text('whirlwind')).toContain('怒氣: 30');
+    expect(text('rage-strike')).toContain('怒氣: 0，命中獲得 20');
+    expect(text('battle-shout')).toContain('怒氣: 0，獲得 30');
+    expect(text('berserk')).toContain('怒氣: 全部（至少 50）');
+    expect(text('berserk')).not.toContain('MP:');
+  });
+});
+
+describe('冷卻顯示有效冷卻（`07-affix-ability.md` § 7S.7）', () => {
+  const skill = { ...instantiateFromTemplate('heal')!, cooldown: 10_000 };
+  const cooldownOf = (cooldownReduction?: number) => {
+    const { container } = render(<SkillTooltipBody base={skill} shown={skill} healOf={p => p} cooldownReduction={cooldownReduction} />);
+    const row = Array.from(container.querySelectorAll('.skill-tooltip-stat')).find(e => e.textContent?.startsWith('冷卻: '))!;
+    return { text: row.textContent, marked: Array.from(row.querySelectorAll('.stat-changed')).map(e => e.textContent) };
+  };
+
+  it('沒有冷卻縮減時顯示表列冷卻，不標色', () => {
+    expect(cooldownOf()).toEqual({ text: '冷卻: 10s', marked: [] });
+  });
+
+  it('扣冷卻縮減後四捨五入到一位小數，並標色', () => {
+    expect(cooldownOf(25)).toEqual({ text: '冷卻: 7.5s', marked: ['7.5'] });
+    expect(cooldownOf(33.3)).toEqual({ text: '冷卻: 6.7s', marked: ['6.7'] });
+  });
+
+  it('冷卻縮減上限 50%', () => {
+    expect(cooldownOf(80).text).toBe('冷卻: 5s');
+  });
+});

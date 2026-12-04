@@ -103,13 +103,12 @@ describe('獨特魔物擊殺結算', () => {
     vi.restoreAllMocks();
   });
 
-  it('獨特魔物：只查自己的表（rank unique），不走區域掉落池', async () => {
+  it('獨特魔物：只查自己的表，不走區域掉落池', async () => {
     await kill(deadMonster({ isUnique: true }));
     expect(rollDropsMock).not.toHaveBeenCalled();
     expect(rollBossDropsMock).toHaveBeenCalledTimes(1);
     const args = rollBossDropsMock.mock.calls[0];
     expect(args[0]).toBe('冰牙狼王');
-    expect(args[7]).toBe('unique');
     expect(talentRanks).toEqual(['unique']);
   });
 
@@ -121,12 +120,11 @@ describe('獨特魔物擊殺結算', () => {
     expect(stats.monstersKilled).toBe(1);
   });
 
-  it('Boss 計入 bossesKilled，不計 uniqueMonstersKilled；掉落 rank boss', async () => {
+  it('Boss 計入 bossesKilled，不計 uniqueMonstersKilled', async () => {
     await kill(deadMonster({ name: '雪地之主', isBoss: true }));
     const stats = useGameStore.getState().statistics;
     expect(stats.bossesKilled).toBe(1);
     expect(stats.uniqueMonstersKilled).toBe(0);
-    expect(rollBossDropsMock.mock.calls[0][7]).toBe('boss');
     expect(talentRanks).toEqual(['boss']);
   });
 

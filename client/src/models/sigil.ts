@@ -35,6 +35,7 @@ import {
   type AnyAffixType,
 } from './affix';
 import { ATTRIBUTE_KEYS } from './attributes';
+import type { ClassName } from './character';
 import { random } from '../core/rng';
 
 export type SigilType = 'chaos' | 'sting' | 'recarve' | 'temper' | 'enhance' | 'polish' | 'add' | 'seal';
@@ -196,6 +197,8 @@ export function isShopGear(maxAffixTier?: number): boolean {
 export interface SigilContext {
   /** 詞綴分類（`getAffixCategoryForSlot` 的結果） */
   category: AffixCategory;
+  /** 使用印記的角色職業：戰士排除 MP 類詞綴（`07-affix.md` § 7.6） */
+  ownerClass?: ClassName;
   /**
    * 角色等級 —— 特殊詞綴機率與門檻改查角色等級（§ 46.8）。
    * 印記在城鎮使用，沒有區域等級可查。
@@ -372,6 +375,7 @@ function rollTownAffixes(
     ...(bonusTier ? { tierWeights: { [CHAOS_SIGIL_BONUS_TIER]: CHAOS_SIGIL_T6_WEIGHT } } : {}),
     noSpecialAffix: shop,
     excludeTypes,
+    ownerClass: ctx.ownerClass,
     ...(ctx.weaponBaseDamage != null ? { weaponBaseDamage: ctx.weaponBaseDamage } : {}),
   });
   return { affixes, cap, bonusTier };
@@ -438,7 +442,7 @@ export function applyStingSigil(
     affixes.filter((_, i) => i !== affixIndex).map(a => a.type),
   );
 
-  const normals = getAffixPoolForSlot(ctx.category)
+  const normals = getAffixPoolForSlot(ctx.category, ctx.ownerClass)
     .filter(d => !taken.has(d.type) && d.type !== old.type)
     .map(d => d.type as AnyAffixType);
   const specials = isShopGear(ctx.maxAffixTier)

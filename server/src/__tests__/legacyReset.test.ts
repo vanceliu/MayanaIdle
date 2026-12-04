@@ -1,12 +1,16 @@
 /**
- * 星盤大改版的清檔遷移（`45-legacy-archive.md` § 45.1、§ 45.2）。
+ * 換季的清檔遷移（`45-legacy-archive.md` § 45.1、§ 45.2）。
  */
 import { describe, it, expect } from 'vitest';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase, migrate, LATEST_SCHEMA_VERSION } from '../db/sqlite';
-import { LEGACY_RESET_TABLES, LEGACY_RESET_VERSION, backupBeforeLegacyReset } from '../db/legacyReset';
+import {
+  CURRENT_SEASON, LEGACY_RESET_TABLES, LEGACY_RESET_VERSION, SEASON2_RESET_VERSION,
+  backupBeforeLegacyReset, needsResetBackup,
+} from '../db/legacyReset';
+import SEASON1_STAR_BOARD from '../db/starBoards/season1.json';
 import { SqliteRepository } from '../db/sqliteRepository';
 
 const BEFORE_RESET = LEGACY_RESET_VERSION - 1;
@@ -115,5 +119,71 @@ describe('遺產紀錄讀取（只看得到自己帳號的）', () => {
     expect(await repo.deleteLegacyArchive(alpha.id, 2)).toBe(false);
     expect(await repo.deleteLegacyArchive(alpha.id, 1)).toBe(true);
     expect((await repo.listLegacyArchives(1)).map(a => a.label)).not.toContain('Alpha');
+  });
+});
+
+describe('1.0.0 換季（`45-legacy-archive.md` § 45.1、§ 45.2）', () => {
+  const BEFORE_SEASON2 = SEASON2_RESET_VERSION - 1;
+
+  /** v17 的世界：已有 Season 0 遺產；一隻點過星盤的角色 */
+  function season1World() {
+    const db = openDatabase(':memory:');
+    migrate(db, BEFORE_SEASON2);
+    const run = (sql: string, ...args: (string | number | null)[]) => db.prepare(sql).run(...args);
+    run("INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'alice', 'x', 0)");
+    run(`INSERT INTO legacy_archives (user_id, type, label, data_version, season, archived_at, payload)
+      VALUES (1, 'character', 'Old', 14, 0, 0, '{}')`);
+    run('INSERT INTO characters (id, user_id, uuid, name_key, data) VALUES (10, 1, ?, ?, ?)',
+      'u10', 'delta', JSON.stringify({ name: 'Delta', className: 'thief', level: 60, starChart: ['thief-start'] }));
+    run('INSERT INTO equipment_instances (owner_id, data) VALUES (?, ?)', 10, JSON.stringify({ templateId: 1, equipped: true }));
+    return db;
+  }
+
+  it('封存 Season 1：資料版本為換季前，Season 0 遺產保留', () => {
+    const db = season1World();
+    migrate(db);
+    const list = archives(db);
+    expect(list.filter(a => a.season === 0).map(a => a.label)).toEqual(['Old']);
+    expect(list.find(a => a.label === 'Delta')).toMatchObject({ season: 1, data_version: BEFORE_SEASON2, class_name: 'thief', level: 60 });
+  });
+
+  it('遊玩資料全部清空', () => {
+    const db = season1World();
+    migrate(db);
+    for (const table of LEGACY_RESET_TABLES) {
+      expect((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n, table).toBe(0);
+    }
+  });
+
+  it('寫入 Season 1 凍結盤面；角色快照的已點節點都在盤面上', async () => {
+    const db = season1World();
+    migrate(db);
+    const raw = await new SqliteRepository(db).getLegacyStarBoard(1);
+    expect(JSON.parse(raw!)).toEqual(SEASON1_STAR_BOARD);
+    const ids = new Set(SEASON1_STAR_BOARD.nodes.map(n => n.id));
+    expect(ids.has('thief-start')).toBe(true);
+    expect(await new SqliteRepository(db).getLegacyStarBoard(0)).toBeUndefined();
+  });
+
+  it('沒有角色可封存（全新資料庫）時不寫入盤面', async () => {
+    const db = openDatabase(':memory:');
+    migrate(db);
+    expect(await new SqliteRepository(db).getLegacyStarBoard(1)).toBeUndefined();
+  });
+
+  it('新角色寫入當季編號', async () => {
+    const db = openDatabase(':memory:');
+    migrate(db);
+    db.prepare("INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'alice', 'x', 0)").run();
+    const id = await new SqliteRepository(db).addCharacter({ userId: 1, name: 'Echo' } as never);
+    expect(db.prepare('SELECT season_id FROM characters WHERE id = ?').get(id)).toEqual({ season_id: CURRENT_SEASON });
+  });
+
+  it('只有跨過清檔版本的遷移才備份', () => {
+    expect(needsResetBackup(0, LATEST_SCHEMA_VERSION)).toBe(false);
+    expect(needsResetBackup(BEFORE_SEASON2, LATEST_SCHEMA_VERSION)).toBe(true);
+    expect(needsResetBackup(LEGACY_RESET_VERSION - 1, LEGACY_RESET_VERSION)).toBe(true);
+    expect(needsResetBackup(LEGACY_RESET_VERSION, BEFORE_SEASON2)).toBe(false);
+    expect(needsResetBackup(SEASON2_RESET_VERSION, LATEST_SCHEMA_VERSION)).toBe(false);
   });
 });

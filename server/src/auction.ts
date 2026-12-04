@@ -16,7 +16,7 @@ import {
   type AuctionAffixFilter, type AuctionCategory, type AuctionKind, type AuctionListInput, type AuctionListing,
   type AuctionPrice, type AuctionQuery,
 } from '../../client/src/models/auction';
-import type { ClassName } from '../../client/src/models/character';
+import { CLASS_NAMES_ZH, type ClassName } from '../../client/src/models/character';
 import { CRAFT_SOURCE_ORDER, getCraftSources, type CraftSourceKind } from '../../client/src/systems/craftQuestSystem';
 import { drawCraftMaterials } from '../../client/src/systems/crafting';
 import { getTemplateById } from '../../client/src/systems/templateSync';
@@ -35,7 +35,7 @@ const EQUIP_SLOTS: readonly Exclude<EquipSlot, 'ring2'>[] = [
   'rightHand', 'leftHand', 'helmet', 'chest', 'shirt', 'cloak', 'belt', 'gloves', 'boots', 'necklace', 'ring1',
 ];
 const BAG_TYPES: readonly BagItemType[] = ['material', 'potion', 'scroll', 'spellbook'];
-const CLASS_NAMES: readonly ClassName[] = ['knight', 'elf', 'elementalist', 'priest', 'thief'];
+const CLASS_NAMES: readonly ClassName[] = Object.keys(CLASS_NAMES_ZH) as ClassName[];
 const CATEGORIES: ReadonlySet<string> = new Set([
   'all', ...EQUIP_SLOTS.map(s => `slot:${s}`), ...BAG_TYPES.map(t => `item:${t}`),
 ]);

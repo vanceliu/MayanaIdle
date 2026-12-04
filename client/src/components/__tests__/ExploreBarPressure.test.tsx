@@ -27,7 +27,6 @@ function setAreaKills(areaKills: number, pressureRate = 1, pressureMembers = 1) 
       currentRegion: 'dawn-plains',
       currentFloor: null,
       skills: [],
-      quests: [],
       areaKills,
       areaEnteredAt: 0,
       createdAt: 0,

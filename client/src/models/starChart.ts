@@ -7,7 +7,7 @@
 import type { Attributes } from './attributes';
 import { ATTRIBUTE_NAMES_ZH } from './attributes';
 import type { ClassName } from './character';
-import { CLASS_SKILLS } from './classSkills';
+import { CLASS_SKILLS, findLearnedSameTierClassSkill, type ClassSkillDef } from './classSkills';
 
 export type StarNodeKind = 'start' | 'point' | 'constellation' | 'keystone';
 /** 命星的規則效果（不是數值，不加總） */
@@ -31,10 +31,12 @@ export interface StarNode {
   y: number;
   effects: StarEffect[];
   flags?: StarFlag[];
-  /** 星點也顯示名稱 */
+  /** true：星點也顯示名稱；false：星座、命星也不顯示名稱（只在 tooltip） */
   showLabel?: boolean;
   /** 起點與職業魔法節點所屬職業 */
   classId?: ClassName;
+  /** 角色等級門檻（職業魔法的生效節點，§ 56.5） */
+  requiredLevel?: number;
 }
 
 export const STAR_FLAG_LABEL: Record<StarFlag, string> = {
@@ -44,10 +46,11 @@ export const STAR_FLAG_LABEL: Record<StarFlag, string> = {
 
 
 /** 職業起點相鄰順序（§ 56.2） */
-export const STAR_CLASS_ORDER: ClassName[] = ['knight', 'thief', 'elf', 'elementalist', 'priest'];
+export type StarS1Class = Exclude<ClassName, 'warrior'>;
+export const STAR_CLASS_ORDER: StarS1Class[] = ['knight', 'thief', 'elf', 'elementalist', 'priest'];
 
-/** 星盤開放等級；Lv N 共 N − 29 點，開放那一點固定點在起點（§ 56.1） */
-export const STAR_CHART_UNLOCK_LEVEL = 30;
+/** 星盤開放等級；Lv N 共 N − 9 點，開放那一點固定點在起點（§ 56.1） */
+export const STAR_CHART_UNLOCK_LEVEL = 10;
 /** 命星同時最多點幾顆（§ 56.6） */
 export const KEYSTONE_CAP = 3;
 /** 技能等級上限（§ 56.5） */
@@ -60,7 +63,7 @@ export const starStartNodeId = (cls: ClassName): string => `${cls}-start`;
 
 /** 星點單一效果的數值；星座以倍數取用（§ 56.6） */
 export const STAR_POINT_VALUE = {
-  attr: 1, hpPct: 1, mpPct: 1, defPct: 1, hit: 1, evasion: 50, atkPct: 1, matkPct: 1, cdrPct: 1, skillCd: 10,
+  attr: 1, hpPct: 1, mpPct: 1, defPct: 1, hit: 1, evasion: 50, atkPct: 1, matkPct: 1, cdrPct: 1,
 } as const;
 
 type AttrKey = keyof Attributes;
@@ -75,16 +78,16 @@ const eva = (n = 1) => effect('evasion', '迴避值', n * STAR_POINT_VALUE.evasi
 const atk = (n = 1) => effect('atkPct', '攻擊力', n * STAR_POINT_VALUE.atkPct, '%');
 const matk = (n = 1) => effect('matkPct', '魔法攻擊', n * STAR_POINT_VALUE.matkPct, '%');
 const cdr = (n = 1) => effect('cdrPct', '冷卻縮減', n * STAR_POINT_VALUE.cdrPct, '%');
-const skillCd = (id: string, name: string) => effect(`skill:${id}:cd`, `${name} 冷卻`, -STAR_POINT_VALUE.skillCd, '%');
+const skillLearn = (id: string, name: string) => ({ ...effect(`skill:${id}:learn`, `${name} 生效`, 1, ''), text: `學會 ${name}` });
 const skillLevel = (id: string, name: string) => effect(`skill:${id}:level`, `${name} 等級`, 1, '');
 const seconds = (ms: number) => `${ms / 1000}s`;
-/** 技能線第 k 個節點（0～3）：冷卻依節點數表的技能改顯示冷卻秒數變化 */
-function skillLineEffect(id: string, name: string, k: number): StarEffect {
-  const e = k % 2 === 1 ? skillLevel(id, name) : skillCd(id, name);
-  const steps = STAR_COOLDOWN_BY_NODES[id];
-  if (!steps) return e;
-  const cd = `冷卻 ${seconds(steps[k])} → ${seconds(steps[k + 1])}`;
-  return { ...e, text: k % 2 === 1 ? `${name} 等級 +1、${cd}` : `${name} ${cd}` };
+/** 技能線第 k 個節點：0＝生效，1、2＝等級 +1（等級含冷卻，§ 56.5） */
+function skillLineEffect(skill: ClassSkillDef, k: number): StarEffect {
+  const { id, name } = skill;
+  if (k === 0) return skillLearn(id, name);
+  const steps = STAR_COOLDOWN_BY_LEVEL[id];
+  if (steps) return { ...skillLevel(id, name), text: `${name} 等級 +1、冷卻 ${seconds(steps[k - 1])} → ${seconds(steps[k])}` };
+  return skill.skill.cooldown > 0 ? { ...skillLevel(id, name), text: `${name} 等級 +1、冷卻 −10%` } : skillLevel(id, name);
 }
 
 /** 由最大 HP +1% 改為體質 +1（真屬性）的星點（§ 56.6）；烈心座的星點見 CLASS_CONFIG */
@@ -94,14 +97,10 @@ const hpOrVit = (id: string): StarEffect => (VIT_POINT_IDS.has(id) ? attr('VIT')
 /** 屬性分攤（§ 56.6）：這些節點的效果改為表列內容，讓各屬性也分布到主職業以外的區域 */
 const REDISTRIBUTED: Readonly<Record<string, readonly StarEffect[]>> = {
   'risk4-1': [attr('AGI')],
-  'thief-magic6-attr2': [attr('INT')],
-  'thief-magic6-attr3': [attr('SPI')],
   'risk0-3': [attr('INT')],
   'elf-side1-2': [attr('INT')],
   'risk1-0': [attr('SPI')],
   'risk1-2': [attr('SPI')],
-  'elementalist-magic0-attr2': [attr('VIT')],
-  'elementalist-magic0-attr3': [attr('VIT')],
   'elementalist-wheel1-s': [mp(2), hp(2), def(2)],
   'bridge4-1': [attr('SPI')],
   'risk4-2': [attr('AGI')],
@@ -111,7 +110,6 @@ const REDISTRIBUTED: Readonly<Record<string, readonly StarEffect[]>> = {
   'bridge2-5': [matk()],
   'bridge3-3': [attr('AGI', 2), hp(2), mp(2)],
   'bridge4-3': [attr('INT', 2), attr('AGI', 2), hp(2)],
-  'elementalist-magic0-attr1': [attr('AGI')],
   'elf-vow-s': [atk(2), attr('STR', 2), mp(2)],
   'elf-wheel0-s': [hit(2), atk(2), attr('INT', 2)],
   'elf-wheel1-s': [attr('SPI', 2), eva(2), attr('INT', 2)],
@@ -127,11 +125,9 @@ const REDISTRIBUTED: Readonly<Record<string, readonly StarEffect[]>> = {
   'risk2-3': [attr('STR')],
   'risk3-2': [matk()],
   'risk4-0': [atk()],
-  'thief-magic6-attr0': [attr('INT')],
   'thief-vow-s': [atk(2), attr('INT', 2), attr('VIT', 2)],
   'thief-wheel0-s': [eva(2), hit(2), attr('SPI', 2)],
   'bridge1-3': [attr('SPI', 2), atk(2), attr('VIT', 2)],
-  'elementalist-magic0-attr0': [matk()],
   'elementalist-vow-s': [matk(2), mp(2), def(2)],
   'elementalist-wheel0-s': [matk(2), mp(2), def(2)],
   'outer2-p': [attr('INT')],
@@ -144,16 +140,13 @@ const REDISTRIBUTED: Readonly<Record<string, readonly StarEffect[]>> = {
   'bridge0-2': [attr('SPI')],
 };
 
-/** 沒有星盤節點的職業技能，位置改放屬性星點（§ 56.5） */
-export const NO_STAR_NODE_SKILLS: ReadonlySet<string> = new Set(['dodge-counter', 'cd-reduce']);
-
-/** 冷卻依技能線已點節點數（0～4，強化與等級都算）決定的技能，ms（§ 56.5） */
-export const STAR_COOLDOWN_BY_NODES: Readonly<Record<string, readonly number[]>> = {
-  rend: [20000, 17000, 14000, 11000, 8000],
-  'blood-curse': [20000, 18000, 16000, 14000, 12000],
-  'precise-shot': [20000, 15000, 10000, 6500, 3000],
-  'fire-arrow': [20000, 15000, 10000, 6500, 3000],
-  'hawk-eye': [20000, 15000, 10000, 6500, 3000],
+/** 冷卻依等級 I／II／III 逐招指定的技能，ms（§ 56.5） */
+export const STAR_COOLDOWN_BY_LEVEL: Readonly<Record<string, readonly number[]>> = {
+  rend: [20000, 14000, 8000],
+  'blood-curse': [20000, 16000, 12000],
+  'precise-shot': [20000, 10000, 3000],
+  'fire-arrow': [20000, 10000, 3000],
+  'hawk-eye': [20000, 10000, 3000],
 };
 
 const UTILITY_CYCLE: (() => StarEffect)[] = [() => hp(), () => mp(), () => def(), () => cdr(), () => cdr()];
@@ -175,7 +168,7 @@ interface ClassConfig {
   keystone: { name: string; effects: StarEffect[] };
 }
 
-const CLASS_CONFIG: Record<ClassName, ClassConfig> = {
+const CLASS_CONFIG: Record<StarS1Class, ClassConfig> = {
   knight: {
     attrs: ['STR', 'VIT'],
     startValues: [2, 2],
@@ -291,25 +284,80 @@ const CENTER_UTILITY: [number, [() => StarEffect, () => StarEffect]][] = [
   [60, [() => hp(), () => def()]], [180, [() => mp(), () => hit()]], [300, [() => def(), () => eva()]],
 ];
 
-const classAngle = (c: ClassName): number => STAR_CLASS_ORDER.indexOf(c) * 72;
+const classAngle = (c: StarS1Class): number => STAR_CLASS_ORDER.indexOf(c) * 72;
 
 function polar(r: number, deg: number): { x: number; y: number } {
   const rad = (deg * Math.PI) / 180;
   return { x: Math.round(r * Math.sin(rad)), y: Math.round(-r * Math.cos(rad)) };
 }
 
-function buildStarChart(): { nodes: StarNode[]; edges: [string, string][] } {
+/** 盤面產生參數（§ 56.6）；遊戲用 `DEFAULT_STAR_BOARD_OPTIONS`，平衡調校頁傳入候選值 */
+export interface StarBoardOptions {
+  /** 外側橋接（兩職業側星座之間）每側另加的星點數 */
+  outerBridgeExtra: number;
+  /** 中環橋接（兩職業 r300 之間）兩端各另加的星點數 */
+  midBridgeExtra: number;
+  /** 內環相鄰星點之間另加的星點數 */
+  innerRingExtra: number;
+  /** 職業區既有路徑（起點往內、往外、兩側屬性群）每段另加的星點數 */
+  stretch: number;
+  /** 星座效果數值倍率 */
+  constellationScale: number;
+  /** 插入的星點：`utility` 輪替最大 HP%／MP%／防禦力%，`none` 無效果（只是路徑） */
+  connectorEffect: 'utility' | 'none';
+}
+
+export const DEFAULT_STAR_BOARD_OPTIONS: StarBoardOptions = {
+  outerBridgeExtra: 0, midBridgeExtra: 0, innerRingExtra: 0, stretch: 0, constellationScale: 1, connectorEffect: 'utility',
+};
+
+export function buildStarChart(opts: StarBoardOptions = DEFAULT_STAR_BOARD_OPTIONS): { nodes: StarNode[]; edges: [string, string][] } {
   const nodes: StarNode[] = [];
   const edges: [string, string][] = [];
+  const byId = new Map<string, StarNode>();
 
+  const scaled = (kind: StarNodeKind, effects: StarEffect[]) => (kind === 'constellation' && opts.constellationScale !== 1
+    ? effects.map(e => ({ ...e, value: Math.round(e.value * opts.constellationScale) }))
+    : effects);
+  const push = (node: StarNode): string => {
+    nodes.push(node);
+    byId.set(node.id, node);
+    return node.id;
+  };
   const add = (id: string, name: string, kind: StarNodeKind, r: number, deg: number, effects: StarEffect[], extra: Partial<StarNode> = {}): string => {
     const redistributed = REDISTRIBUTED[id];
-    const finalEffects = redistributed ? [...redistributed] : effects;
+    const finalEffects = scaled(kind, redistributed ? [...redistributed] : effects);
     const finalName = redistributed && kind === 'point' ? pointName(finalEffects) : name;
-    nodes.push({ id, name: finalName, kind, ...polar(r, deg), effects: finalEffects, ...extra });
-    return id;
+    return push({ id, name: finalName, kind, ...polar(r, deg), effects: finalEffects, ...extra });
   };
   const link = (a: string, b: string) => edges.push([a, b]);
+  /** 插入的星點依序輪替最大 HP% → 最大 MP% → 防禦力% */
+  const connectorCycle = [() => hp(), () => mp(), () => def()];
+  let connectorCount = 0;
+  const connector = () => connectorCycle[connectorCount++ % connectorCycle.length]();
+  /** a、b 之間插入 n 個星點（極座標內插） */
+  const linkVia = (a: string, b: string, n: number) => {
+    let prev = a;
+    const na = byId.get(a)!;
+    const nb = byId.get(b)!;
+    const ra = Math.hypot(na.x, na.y);
+    const rb = Math.hypot(nb.x, nb.y);
+    const da = (Math.atan2(na.x, -na.y) * 180) / Math.PI;
+    let db = (Math.atan2(nb.x, -nb.y) * 180) / Math.PI;
+    if (db - da > 180) db -= 360;
+    if (da - db > 180) db += 360;
+    for (let k = 1; k <= n; k++) {
+      const f = k / (n + 1);
+      const effects = opts.connectorEffect === 'none' ? [] : [connector()];
+      const id = push({
+        id: `${a}~${b}-${k}`, name: effects.length > 0 ? pointName(effects) : '過路星點', kind: 'point',
+        ...polar(ra + (rb - ra) * f, da + (db - da) * f), effects,
+      });
+      link(prev, id);
+      prev = id;
+    }
+    link(prev, b);
+  };
   const pointName = (effects: StarEffect[]) => effects.map(e => e.label).join('、');
   const ringAt = (deg: number) => ring[Math.round(deg / 36) % ring.length];
 
@@ -319,7 +367,7 @@ function buildStarChart(): { nodes: StarNode[]; edges: [string, string][] } {
     const e = UTILITY_CYCLE[k % UTILITY_CYCLE.length]();
     ring.push(add(`ring-${k}`, pointName([e]), 'point', 180, k * 36, [e]));
   }
-  ring.forEach((id, k) => link(id, ring[(k + 1) % ring.length]));
+  ring.forEach((id, k) => linkVia(id, ring[(k + 1) % ring.length], opts.innerRingExtra));
 
   // 中央：命星與生存星點每 60° 交錯，內環 → r138 → r92／r95
   for (const ks of CENTER_KEYSTONES) {
@@ -350,14 +398,14 @@ function buildStarChart(): { nodes: StarNode[]; edges: [string, string][] } {
     const r300Effect = hpOrVit(`${c}-r300`);
     const r300 = add(`${c}-r300`, pointName([r300Effect]), 'point', 300, t, [r300Effect]);
     const r240 = add(`${c}-r240`, pointName([cfg.offense()]), 'point', 240, t, [cfg.offense()]);
-    link(start, r360);
+    linkVia(start, r360, opts.stretch);
 
     // 跨職業屬性支線（死路）：r360 → 星點 → 星座
     const crossP = add(`${c}-cross-p`, pointName([cfg.cross.point]), 'point', 375, t + 10, [cfg.cross.point]);
     link(r360, crossP);
     link(crossP, add(`${c}-cross-s`, cfg.cross.name, 'constellation', 372, t + 21, cfg.cross.star));
-    link(r360, r300);
-    link(r300, r240);
+    linkVia(r360, r300, opts.stretch);
+    linkVia(r300, r240, opts.stretch);
     link(r240, ringAt(t));
     midRing.push(r300);
 
@@ -377,16 +425,16 @@ function buildStarChart(): { nodes: StarNode[]; edges: [string, string][] } {
       const p2 = add(`${c}-side${i}-2`, pointName([attr(a)]), 'point', 430, t + s * 17, [attr(a)]);
       const st = add(`${c}-side${i}-s`, name, 'constellation', 435, t + s * 25,
         i === 0 ? [attr(a, 2), cfg.offense(2), hit(2)] : cfg.side1Star ?? [attr(a, 2), hp(2), mp(2)]);
-      link(start, p1);
-      link(p1, p2);
-      link(p2, st);
+      linkVia(start, p1, opts.stretch);
+      linkVia(p1, p2, opts.stretch);
+      linkVia(p2, st, opts.stretch);
     });
 
-    // 職業魔法扇區：起點 → r480 → 星座 r545 → 7 組（強化 r615 → 等級 r680 → 強化 r745 → 等級 r810）→ 命星 r930
+    // 職業魔法扇區：起點 → r480 → 星座 r545 → 7 組（生效 r615 → 等級 r712 → 等級 r810）→ 命星 r930
     const out = add(`${c}-r480`, pointName([cfg.offense()]), 'point', 480, t, [cfg.offense()]);
     const hub = add(`${c}-hub`, cfg.hub, 'constellation', 545, t, [cfg.offense(2), attr(a1, 2), attr(a2, 2)]);
-    link(start, out);
-    link(out, hub);
+    linkVia(start, out, opts.stretch);
+    linkVia(out, hub, opts.stretch);
     // 職業支線：r480 → 星點 → 星座（§ 56.6）
     const vowP = add(`${c}-vow-p`, pointName([cfg.vow.point]), 'point', 500, t + 6, [cfg.vow.point]);
     link(out, vowP);
@@ -395,13 +443,11 @@ function buildStarChart(): { nodes: StarNode[]; edges: [string, string][] } {
     CLASS_SKILLS.filter(s => s.className === c).sort((a, b) => a.classLevel - b.classLevel).forEach((skill, i) => {
       const deg = t + (i - 3) * 8;
       let prev = hub;
-      [615, 680, 745, 810].forEach((r, k) => {
-        const isLevel = k % 2 === 1;
-        const id = NO_STAR_NODE_SKILLS.has(skill.id)
-          ? add(`${c}-magic${i}-attr${k}`, pointName([attr(cfg.attrs[k % 2])]), 'point', r, deg, [attr(cfg.attrs[k % 2])])
-          : add(`${c}-magic${i}-${isLevel ? 'level' : 'boost'}${k >> 1}`,
-            isLevel ? `${skill.name} 等級 +1` : `${skill.name} 強化`, 'point', r, deg,
-            [skillLineEffect(skill.id, skill.name, k)], { classId: c });
+      [615, 712, 810].forEach((r, k) => {
+        const id = k === 0
+          ? add(`${c}-magic${i}-learn`, skill.name, 'point', r, deg, [skillLineEffect(skill, k)],
+            { classId: c, requiredLevel: skill.requiredLevel, showLabel: true })
+          : add(`${c}-magic${i}-level${k - 1}`, `${skill.name} 等級 +1`, 'point', r, deg, [skillLineEffect(skill, k)], { classId: c });
         link(prev, id);
         prev = id;
       });
@@ -428,13 +474,13 @@ function buildStarChart(): { nodes: StarNode[]; edges: [string, string][] } {
       add(`bridge${i}-4`, pointName([mp()]), 'point', 300, t + 48, [mp()]),
       add(`bridge${i}-5`, pointName([attr(sideB)]), 'point', 300, t + 60, [attr(sideB)]),
     ];
-    link(midRing[i], mid[0]);
+    linkVia(midRing[i], mid[0], opts.midBridgeExtra);
     mid.slice(1).forEach((id, k) => link(mid[k], id));
-    link(mid[4], midRing[(i + 1) % midRing.length]);
+    linkVia(mid[4], midRing[(i + 1) % midRing.length], opts.midBridgeExtra);
 
     const outer = add(`outer${i}`, pointName([cdr()]), 'point', 470, t + 36, [cdr()]);
-    link(`${c}-side1-s`, outer);
-    link(outer, `${next}-side0-s`);
+    linkVia(`${c}-side1-s`, outer, opts.outerBridgeExtra);
+    linkVia(outer, `${next}-side0-s`, opts.outerBridgeExtra);
 
     // 外側支線（死路）：冷卻縮減星點 → r410 命中／迴避星點 → r360 星座
     const spurEffect = i % 2 === 0 ? hit() : eva();
@@ -464,6 +510,8 @@ const BUILT = buildStarChart();
 export const STAR_NODES: readonly StarNode[] = BUILT.nodes;
 export const STAR_EDGES: readonly (readonly [string, string])[] = BUILT.edges;
 export const STAR_NODE_BY_ID: ReadonlyMap<string, StarNode> = new Map(STAR_NODES.map(n => [n.id, n]));
+/** 效果加總用的盤面；預設為現行盤面 */
+let activeNodeById: ReadonlyMap<string, StarNode> = STAR_NODE_BY_ID;
 const ADJ = new Map<string, string[]>(STAR_NODES.map(n => [n.id, []]));
 for (const [a, b] of STAR_EDGES) {
   ADJ.get(a)!.push(b);
@@ -475,8 +523,20 @@ export function starNeighbors(id: string): readonly string[] {
   return STAR_NODE_BY_ID.get(id)?.kind === 'keystone' ? [] : ADJ.get(id) ?? [];
 }
 
-/** 從已點集合到 target 的最短路徑（不含已點節點）；不可達回 null */
-export function starPathTo(target: string, allocated: ReadonlySet<string>): string[] | null {
+/** 角色等級未達節點門檻（§ 56.5） */
+export const isStarNodeLevelLocked = (id: string, level: number): boolean =>
+  (STAR_NODE_BY_ID.get(id)?.requiredLevel ?? 0) > level;
+
+/** 本職業職業魔法的生效節點對應的技能；其他節點回 undefined */
+function learnedSkillOf(id: string, cls: ClassName): ClassSkillDef | undefined {
+  const node = STAR_NODE_BY_ID.get(id);
+  if (!node || node.classId !== cls) return undefined;
+  const key = node.effects.find(e => e.key.endsWith(':learn'))?.key;
+  return key ? CLASS_SKILLS.find(d => d.className === cls && key === `skill:${d.id}:learn`) : undefined;
+}
+
+/** 從已點集合到 target 的最短路徑（不含已點節點），不經等級未達門檻的節點；不可達回 null */
+export function starPathTo(target: string, allocated: ReadonlySet<string>, level = Number.POSITIVE_INFINITY): string[] | null {
   if (allocated.has(target)) return [];
   const prev = new Map<string, string | null>();
   const queue: string[] = [];
@@ -488,7 +548,7 @@ export function starPathTo(target: string, allocated: ReadonlySet<string>): stri
     const cur = queue.shift()!;
     if (cur === target) break;
     for (const nb of starNeighbors(cur)) {
-      if (prev.has(nb)) continue;
+      if (prev.has(nb) || isStarNodeLevelLocked(nb, level)) continue;
       prev.set(nb, cur);
       queue.push(nb);
     }
@@ -519,7 +579,8 @@ export function starRefundSet(target: string, allocated: ReadonlySet<string>, cl
 
 /**
  * 存檔讀回的已點清單整理成合法狀態：未開放為空；開放後必含起點；
- * 丟掉不存在、與起點不相連的節點；超出點數時依離起點的 BFS 順序截斷（截完仍相連）。
+ * 丟掉不存在、與起點不相連、等級未達門檻、與已學同級職業魔法衝突（`23-class-magic.md` § 23.1）的節點；
+ * 超出點數時依離起點的 BFS 順序截斷（截完仍相連）。
  */
 export function normalizeStarAllocation(allocated: readonly string[], cls: ClassName, level: number): string[] {
   if (level < STAR_CHART_UNLOCK_LEVEL) return [];
@@ -528,9 +589,15 @@ export function normalizeStarAllocation(allocated: readonly string[], cls: Class
   const result = [start];
   const kept = new Set(result);
   let keystones = 0;
+  const learned: string[] = [];
   for (let i = 0; i < result.length; i++) {
     for (const nb of starNeighbors(result[i])) {
-      if (kept.has(nb) || !wanted.has(nb)) continue;
+      if (kept.has(nb) || !wanted.has(nb) || isStarNodeLevelLocked(nb, level)) continue;
+      const skill = learnedSkillOf(nb, cls);
+      if (skill) {
+        if (findLearnedSameTierClassSkill(skill, learned)) continue;
+        learned.push(skill.id);
+      }
       if (STAR_NODE_BY_ID.get(nb)?.kind === 'keystone') {
         if (keystones >= KEYSTONE_CAP) continue;
         keystones++;
@@ -588,7 +655,7 @@ export function sumStarEffects(
   const totals = new Map<string, number>();
   const flags = new Set<StarFlag>();
   for (const id of allocated) {
-    const node = STAR_NODE_BY_ID.get(id);
+    const node = activeNodeById.get(id);
     if (!node) continue;
     node.flags?.forEach(f => flags.add(f));
     for (const e of node.effects) {
@@ -599,7 +666,13 @@ export function sumStarEffects(
   return { totals, flags };
 }
 
-const TOTALS_CACHE = new WeakMap<readonly string[], { cls: ClassName; result: ReturnType<typeof sumStarEffects> }>();
+let TOTALS_CACHE = new WeakMap<readonly string[], { cls: ClassName; result: ReturnType<typeof sumStarEffects> }>();
+
+/** 換用其他盤面計算已點節點的效果（season2 盤面的模擬與測試，`56a-star-chart-1.0.0-draft.md`）；傳 null 回到現行盤面 */
+export function setActiveStarBoard(nodes: readonly StarNode[] | null): void {
+  activeNodeById = nodes ? new Map(nodes.map(n => [n.id, n])) : STAR_NODE_BY_ID;
+  TOTALS_CACHE = new WeakMap();
+}
 
 /** `sumStarEffects` 的快取版：以角色上的已點陣列為鍵（陣列不可就地修改） */
 export function starTotalsOf(allocated: readonly string[] | undefined, cls: ClassName): ReturnType<typeof sumStarEffects> {
@@ -609,6 +682,12 @@ export function starTotalsOf(allocated: readonly string[] | undefined, cls: Clas
   const result = sumStarEffects(allocated, cls);
   TOTALS_CACHE.set(allocated, { cls, result });
   return result;
+}
+
+/** 星盤上已生效（學會）的本職業職業魔法 id（§ 56.4） */
+export function starLearnedClassSkillIds(allocated: readonly string[] | undefined, cls: ClassName): string[] {
+  const { totals } = starTotalsOf(allocated, cls);
+  return CLASS_SKILLS.filter(d => d.className === cls && totals.has(`skill:${d.id}:learn`)).map(d => d.id);
 }
 
 /** 職業技能等級（I～III）：學會為 I，每個等級節點 +1 */

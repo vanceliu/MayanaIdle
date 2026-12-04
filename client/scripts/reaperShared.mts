@@ -55,7 +55,8 @@ import {
 } from '../src/models/ability';
 import { resolveSkill } from '../src/models/skillStar';
 import { withNextAttackBonus } from '../src/models/abilitySkill';
-import { starTotalsOf } from '../src/models/starChart';
+import { setActiveStarBoard, starTotalsOf } from '../src/models/starChart';
+import { STAR_V2_CLASSES, buildClassStarBoard, buildCommonStarBoard, starV2Points } from '../src/models/starBoardV2';
 import { simStarChart, type StarPolicy, type StarTarget } from './starAllocation.mts';
 import { setRandomSource } from '../src/core/rng';
 import { EQUIPMENT_SEEDS } from '../src/db/seed/equipmentSeeds';
@@ -194,6 +195,37 @@ export const TIMEOUT_MS = 10 * 60 * 1000;
 
 export const ATTRIBUTE_CAP_NOTE = '建角 80 點（單項上限 18）＋星盤屬性';
 
+// ---------------------------------------------------------------- 星盤
+
+/**
+ * `--board=v2`：用 season2 星盤（共通盤＋各職業小盤，`56a-star-chart-1.0.0-draft.md`），點數 Lv N 共 N − 9；
+ * 戰士只存在於新盤面，`--class` 含戰士時自動啟用。全體職業同一個盤面。
+ */
+export const STAR_V2 = process.argv.includes('--board=v2')
+  || (process.argv.find(a => a.startsWith('--class='))?.split('=')[1].split(',').includes('warrior') ?? false);
+export const STAR_BOARD_V2 = (() => {
+  const boards = [buildCommonStarBoard(), ...STAR_V2_CLASSES.map(c => buildClassStarBoard(c))];
+  const nodes = new Map(boards.flatMap(b => b.nodes).map(n => [n.id, n]));
+  return { nodes: [...nodes.values()], edges: boards.flatMap(b => b.edges) };
+})();
+if (STAR_V2) setActiveStarBoard(STAR_BOARD_V2.nodes);
+
+/**
+ * `--warrior-skill=power:1.3,cd:0.8,ww:60`：戰士攻擊類職業魔法的技能攻擊力、冷卻倍率與旋風斬每下技能攻擊力（試算，只改模擬程序的記憶體）
+ */
+const WARRIOR_SKILL_ARG = process.argv.find(a => a.startsWith('--warrior-skill='))?.split('=')[1];
+if (WARRIOR_SKILL_ARG) {
+  const opt = Object.fromEntries(WARRIOR_SKILL_ARG.split(',').map(kv => kv.split(':')).map(([k, v]) => [k, Number(v)]));
+  for (const d of CLASS_SKILLS.filter(s => s.className === 'warrior' && s.skill.type === 'attack')) {
+    if (opt.power) d.skill.power = Math.round(d.skill.power * opt.power);
+    if (opt.cd) d.skill.cooldown = Math.round(d.skill.cooldown * opt.cd);
+  }
+  // ww:<技能攻擊力>：旋風斬每下的技能攻擊力；ww:0 表示不學旋風斬（單體戰對照）
+  const ww = CLASS_SKILLS.findIndex(s => s.id === 'whirlwind');
+  if (opt.ww === 0) CLASS_SKILLS.splice(ww, 1);
+  else if (opt.ww) CLASS_SKILLS[ww].skill.power = opt.ww;
+}
+
 // ---------------------------------------------------------------- 角色
 
 /** § 44.4：建角 80 點的最終分配（單項上限 18）；之後的屬性只來自星盤與裝備 */
@@ -204,6 +236,8 @@ export const CREATION_ATTRIBUTES: Record<ClassName, Attributes> = {
   elementalist: { STR: 8, AGI: 8, VIT: 18, SPI: 16, INT: 18, CHA: 12 },
   priest: { STR: 6, AGI: 8, VIT: 18, SPI: 15, INT: 18, CHA: 15 },
   thief: { STR: 18, AGI: 18, VIT: 12, SPI: 10, INT: 12, CHA: 10 },
+  // 戰士 6 點自由點數：力量、體質推到 18，其餘 2 點給敏捷
+  warrior: { STR: 18, AGI: 16, VIT: 18, SPI: 10, INT: 8, CHA: 10 },
 };
 
 export const STAR_POLICIES: StarPolicy[] = ['attack-first', 'skills-first', 'stats-first'];
@@ -303,7 +337,6 @@ export function buildCharacter(className: ClassName, level: number = CHAR_LEVEL,
     currentRegion: 'hundred-pillar',
     currentFloor: 100,
     skills: [],
-    quests: [],
     areaEnteredAt: 0,
     createdAt: 0,
     userId: 1,
@@ -392,7 +425,7 @@ export const OFFHAND_TYPES = new Set(['shield', 'magicBook', 'armGuard']);
  * （`21-combat-formula.md` § 21.3）。盜賊的雙刀與鋼爪是近戰，維持力量。
  */
 export const MAIN_STAT: Record<ClassName, keyof Attributes> = {
-  knight: 'STR', elf: 'AGI', thief: 'STR', elementalist: 'INT', priest: 'INT',
+  knight: 'STR', elf: 'AGI', thief: 'STR', elementalist: 'INT', priest: 'INT', warrior: 'STR',
 };
 
 /** 防具路線依主攻屬性（`06-equipment-armor.md`：每部位每階布／輕／重各一件，不限職業） */
@@ -537,6 +570,8 @@ export function bestOffhand(cn: ClassName): Template | null {
   return pickSupport(cn, t => OFFHAND_TYPES.has(t.type as string) && onLine(cn, t) && wearable(t), '副手');
 }
 
+const HANDS_ARG = process.argv.find(a => a.startsWith('--hands='))?.split('=')[1];
+
 /** 候選手部組合：雙手武器，以及「單手武器 ＋ 該職業最佳副手」 */
 export function handCombos(cn: ClassName): { label: string; weapon: Template; offhand: Template | null }[] {
   const weapons = EQUIPMENT_SEEDS.filter(t =>
@@ -544,9 +579,18 @@ export function handCombos(cn: ClassName): { label: string; weapon: Template; of
     && t.smallMonsterDamage != null && !OFFHAND_TYPES.has(t.type as string));
   if (weapons.length === 0) { MISSING.push(`${CLASS_NAMES_ZH[cn]} 缺武器`); return []; }
   const off = bestOffhand(cn);
-  return weapons.map(w => w.isTwoHanded
+  const combos = weapons.map(w => w.isTwoHanded
     ? { label: `${w.name}+9（雙手）`, weapon: w, offhand: null }
     : { label: `${w.name}+9 ＋ ${off?.name ?? '空手'}`, weapon: w, offhand: off });
+  // 戰士雙持：兩把同款單手武器（`21-combat-formula.md` § 21.3）
+  if (cn === 'warrior') {
+    combos.push(...weapons.filter(w => !w.isTwoHanded).map(w => ({ label: `${w.name}+9 ×2（雙持）`, weapon: w, offhand: w })));
+  }
+  // `--hands=dual|two|shield`：只留雙持／雙手武器／單手＋副手（對照用）
+  if (HANDS_ARG === 'dual') return combos.filter(c => c.offhand && !OFFHAND_TYPES.has(c.offhand.type as string));
+  if (HANDS_ARG === 'two') return combos.filter(c => c.weapon.isTwoHanded);
+  if (HANDS_ARG === 'shield') return combos.filter(c => c.offhand && OFFHAND_TYPES.has(c.offhand.type as string));
+  return combos;
 }
 
 export function buildLoadout(
@@ -561,7 +605,9 @@ export function buildLoadout(
 ): Loadout {
   const w = instantiate(weapon, 9, weaponAffixes, unique, ability, MAIN_STAT[plan.cn]);
   const gear: (EquipmentInstance | null)[] = [w];
-  if (offhand) gear.push(instantiate(offhand, 9, offhandAffixes(plan), null, null, MAIN_STAT[plan.cn]));
+  if (offhand && !OFFHAND_TYPES.has(offhand.type as string)) {
+    gear.push({ ...instantiate(offhand, 9, weaponAffixes, null, null, MAIN_STAT[plan.cn]), slot: 'leftHand' });
+  } else if (offhand) gear.push(instantiate(offhand, 9, offhandAffixes(plan), null, null, MAIN_STAT[plan.cn]));
   gear.push(...support);
   return { label, unique, ability, weaponName: weapon.name, weapon: w, gear };
 }
@@ -828,6 +874,7 @@ function planStarChart(className: ClassName, level: number, items: SkillPlanItem
   return simStarChart({
     className, level, targets: skills, mainStat: MAIN_STAT[className],
     offenseKey: caster ? 'matkPct' : 'atkPct', policy: starPolicyOf(className),
+    ...(STAR_V2 ? { board: STAR_BOARD_V2, points: starV2Points(level), required: className === 'warrior' ? ['warrior-dual'] : [] } : {}),
   });
 }
 
@@ -1164,6 +1211,7 @@ export const SEED_AFFIXES: Record<ClassName, AffixType[]> = {
   thief: ['attack_power', 'crit_damage', 'attack_speed', 'element_brand', 'defense_down'],
   elementalist: ['element_down', 'defense_down', 'element_erosion', 'attack_power', 'element_brand'],
   priest: ['element_down', 'defense_down', 'element_erosion', 'attack_power', 'element_brand'],
+  warrior: ['attack_power', 'crit_damage', 'attack_speed', 'element_brand', 'defense_down'],
 };
 
 /** 所有子集合（含空集合） */
@@ -1451,7 +1499,9 @@ export function searchBis(className: ClassName, splashTargets = 0): { loadouts: 
  * （例：裂傷斬是騎士專屬），沒有必要把另外四個職業重算一遍。
  */
 export const CLASS_ARG = process.argv.find(a => a.startsWith('--class='))?.split('=')[1];
-export const ALL_CLASSES: ClassName[] = ['knight', 'elf', 'thief', 'elementalist', 'priest'];
+export const ALL_CLASSES: ClassName[] = STAR_V2
+  ? ['knight', 'elf', 'thief', 'elementalist', 'priest', 'warrior']
+  : ['knight', 'elf', 'thief', 'elementalist', 'priest'];
 export const TARGET_CLASSES = CLASS_ARG
   ? ALL_CLASSES.filter(c => CLASS_ARG.split(',').includes(c))
   : ALL_CLASSES;

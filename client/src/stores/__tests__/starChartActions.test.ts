@@ -18,7 +18,7 @@ function character(overrides: Partial<Character> = {}): Character {
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     starChart: ['knight-start'], gold: 1_000_000,
     currentArea: 'neutral-town', currentZone: 'newbie-neutral', currentRegion: 'neutral-town',
-    currentFloor: null, skills: [], quests: [], areaEnteredAt: 0, createdAt: 0,
+    currentFloor: null, skills: [], areaEnteredAt: 0, createdAt: 0,
     ...overrides,
   };
 }
@@ -51,7 +51,7 @@ describe('星盤動作', () => {
   });
 
   it('不合法的整份配點不套：斷開、缺起點、超出點數、型別錯誤', () => {
-    setup({ level: 31 });
+    setup({ level: 11 });
     for (const bad of [
       ['knight-start', 'knight-r300'],
       ['knight-r360'],
@@ -93,5 +93,27 @@ describe('星盤動作', () => {
     const result = processMonsterDeath(() => useGameStore.getState(), s => useGameStore.setState(s), [monster], 0, char, [], [], undefined, { withDrops: false });
     expect(result.char.level).toBe(30);
     expect(result.char.starChart).toEqual(['knight-start']);
+  });
+});
+
+describe('星盤學會職業技能（`56-star-chart.md` § 56.4）', () => {
+  const apply = (ids: string[]) => useGameStore.getState().applyStarChart(ids);
+  const skillIds = () => useGameStore.getState().skills.map(s => s.id);
+  const toLearn = ['knight-start', 'knight-r480', 'knight-hub', 'knight-magic0-learn'];
+
+  it('點生效節點即學會（技能列與角色存檔同步），退回即移除；基礎魔法不受影響', () => {
+    setup({ level: 40 });
+    useGameStore.setState({ skills: [{ id: 'fireball' } as never] });
+    expect(apply(toLearn)).toBe(true);
+    expect(skillIds()).toEqual(['fireball', 'shield-bash']);
+    expect(useGameStore.getState().character!.skills.map(s => s.id)).toEqual(['fireball', 'shield-bash']);
+    expect(apply(toLearn.slice(0, 3))).toBe(true);
+    expect(skillIds()).toEqual(['fireball']);
+  });
+
+  it('等級未達生效節點門檻：整份配點不套', () => {
+    setup({ level: 40 });
+    expect(apply(['knight-start', 'knight-r480', 'knight-hub', 'knight-magic4-learn'])).toBe(false);
+    expect(skillIds()).toEqual([]);
   });
 });

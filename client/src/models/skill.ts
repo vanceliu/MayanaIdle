@@ -1,4 +1,5 @@
 import type { StatModifier } from './effect';
+import { hasSkillRage } from './rage';
 
 export type SkillTarget = 'single' | 'aoe';
 /** `passive`：學會即生效，不可施放、不進快捷列與天賦（`23-class-magic.md` § 23.7 閃避反擊） */
@@ -134,8 +135,25 @@ export interface Skill {
   dotOnly?: boolean;
   /** 被動：近戰怪物攻擊 MISS 且在武器射程內時，反擊一次普攻（§ 23.7 閃避反擊） */
   counterOnDodge?: boolean;
+  /** 閃避反擊的反擊普攻傷害倍率（`56-star-chart.md` § 56.5）；省略為 1 */
+  counterDamageScale?: number;
   /** 施放時瞬間回復有效最大 MP 的百分比（無條件捨去，不超過上限；`23-class-magic.md` § 23.6） */
   mpRestorePercent?: number;
+  /** 怒氣消耗（`23-class-magic.md` § 23.9）；戰士職業魔法的 `mpCost` 為 0 */
+  rageCost?: number;
+  /** 消耗當下全部怒氣（§ 23.9 狂暴），需達 `rageMin` 才能施放 */
+  rageCostAll?: boolean;
+  rageMin?: number;
+  /** 怒氣獲得：buff 於施放時、攻擊於命中任一目標時（§ 23.9 戰吼、怒擊） */
+  rageGain?: number;
+  /** 每消耗 1 點怒氣給的攻擊力 %（§ 23.9 狂暴） */
+  rageAtkPercentPerPoint?: number;
+  /** 引導：施放後共打 N 下、每 `channelIntervalMs` 一下，期間不能普攻與施放其他技能（§ 23.9 旋風斬） */
+  channelTicks?: number;
+  channelIntervalMs?: number;
+  /** 目標 HP 低於此 % 時傷害乘 `executeMultiplier`（§ 23.9 斬殺） */
+  executeBelowHpPercent?: number;
+  executeMultiplier?: number;
   applyDebuff?: SkillDebuffDef;
   onHitDebuff?: SkillDebuffDef;
   selfBuff?: SkillSelfBuff;
@@ -268,9 +286,13 @@ export function formatSelfBuff(skill: Pick<Skill, 'selfBuff'>): string {
   return `${def.name}（施放後 ${def.duration / 1000} 秒，${def.description}）`;
 }
 
+/** 有效冷卻（`21-combat-formula.md` § 21.4b）：`floor(技能冷卻 × (1 - 冷卻縮減% / 100))`，冷卻縮減上限 50% */
+export function effectiveCooldown(cooldown: number, cooldownReductionPercent: number = 0): number {
+  return Math.floor(cooldown * (1 - Math.min(cooldownReductionPercent, 50) / 100));
+}
+
 export function isSkillReady(skill: Skill, now: number, cooldownReductionPercent: number = 0): boolean {
-  const effectiveCooldown = Math.floor(skill.cooldown * (1 - Math.min(cooldownReductionPercent, 50) / 100));
-  return now - skill.lastUsedAt >= effectiveCooldown;
+  return now - skill.lastUsedAt >= effectiveCooldown(skill.cooldown, cooldownReductionPercent);
 }
 
 /** 有自身 HP 消耗的技能在 HP ≤ 1 時不可施放（原因「血量不足」） */
@@ -294,10 +316,10 @@ export function resolveMpAfterSelfCast(
   return Math.min(effectiveMaxMp, Math.max(0, mp - skill.mpCost) + restore);
 }
 
-/** `hp` 有給時一併檢查自身 HP 消耗的「血量不足」 */
-export function canUseSkill(skill: Skill, mp: number, now: number, cooldownReductionPercent: number = 0, hp?: number): boolean {
+/** `hp` 有給時一併檢查自身 HP 消耗的「血量不足」；`rage` 為施放者當下怒氣（§ 23.9） */
+export function canUseSkill(skill: Skill, mp: number, now: number, cooldownReductionPercent: number = 0, hp?: number, rage: number = 0): boolean {
   if (hp !== undefined && isSkillHpBlocked(skill, hp)) return false;
-  return mp >= skill.mpCost && isSkillReady(skill, now, cooldownReductionPercent);
+  return mp >= skill.mpCost && hasSkillRage(skill, rage) && isSkillReady(skill, now, cooldownReductionPercent);
 }
 
 export function instantiateSkill(id: string): Skill | null {

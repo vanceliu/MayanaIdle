@@ -37,7 +37,7 @@ function thief(): Character {
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     gold: 0, currentArea: 'dawn-plains', currentZone: 'newbie-neutral',
     currentRegion: 'dawn-plains', currentFloor: null, skills: [],
-    quests: [], areaEnteredAt: NOW, createdAt: NOW,
+    areaEnteredAt: NOW, createdAt: NOW,
   };
 }
 
@@ -241,6 +241,20 @@ describe('閃避反擊', () => {
     const { instance, inst } = setup('melee', { x: 6, y: 5 }, false);
     applyMonsterAttacks(instance, [{ type: 'monster_attack', monsterId: 'm1', attackType: 'melee' }]);
     expect(inst.currentHp).toBe(99999);
+  });
+
+  it('反擊普攻傷害依星盤等級：I ×0.3、III ×1（`56-star-chart.md` § 56.5）', () => {
+    const counterDamage = (starChart: string[]) => {
+      const { instance } = setup('melee');
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      useGameStore.setState({ character: { ...thief(), starChart } });
+      const visuals = applyMonsterAttacks(instance, [{ type: 'monster_attack', monsterId: 'm1', attackType: 'melee' }]);
+      const counter = visuals.find(v => v.kind === 'player_attack') as Extract<typeof visuals[number], { kind: 'player_attack' }>;
+      return counter.result.damages[0].damage;
+    };
+    const full = counterDamage(['thief-magic6-learn', 'thief-magic6-level0', 'thief-magic6-level1']);
+    expect(full).toBeGreaterThan(3);
+    expect(counterDamage(['thief-magic6-learn'])).toBe(Math.max(1, Math.floor(full * 0.3)));
   });
 
   it('閃避反擊強化（`07-affix-ability.md` § 7S.5）：擲中時再追加 1 次普攻', () => {

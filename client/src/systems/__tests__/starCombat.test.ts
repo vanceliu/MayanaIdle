@@ -19,7 +19,7 @@ function char(className: ClassName, starChart: string[] = []): Character {
     name: 'T', className, level: 60, exp: 0, expToNext: 100, hp: 500, mp: 500,
     baseAttributes: { ...CLASS_BASE_ATTRIBUTES[className] }, bonusAttributes: { ...zero }, starChart,
     gold: 0, currentArea: 'neutral-town', currentZone: 'newbie-neutral', currentRegion: 'neutral-town',
-    currentFloor: null, skills: [], quests: [], areaEnteredAt: 0, createdAt: 0, userId: 1,
+    currentFloor: null, skills: [], areaEnteredAt: 0, createdAt: 0, userId: 1,
   };
 }
 const bow = { templateId: 1, name: '弓', type: 'bow', slot: 'rightHand', isTwoHanded: true, smallMonsterDamage: 10, largeMonsterDamage: 10,

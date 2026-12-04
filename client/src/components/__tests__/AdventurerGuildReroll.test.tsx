@@ -28,7 +28,6 @@ function setup(points: number) {
       currentRegion: 'neutral-town',
       currentFloor: null,
       skills: [],
-      quests: [],
       unspentAttributePoints: 0,
       areaEnteredAt: Date.now(),
       createdAt: Date.now(),

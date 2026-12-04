@@ -210,7 +210,6 @@ function buildCharacter(className: ClassName, level: number): Character {
     currentRegion: '',
     currentFloor: null,
     skills: [],
-    quests: [],
     areaEnteredAt: 0,
     createdAt: 0,
     userId: 1,

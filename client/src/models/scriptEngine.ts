@@ -135,6 +135,8 @@ export type CombatConditionType =
   | 'aoe_hit_count_gte'
   | 'mp_above'
   | 'mp_below'
+  | 'rage_above'
+  | 'rage_below'
   | 'skill_ready'
   // === 共用（戰鬥 ∪ 常駐），`51-auto-talent.md` § 51.4.5 ===
   | 'hp_below'
@@ -143,7 +145,7 @@ export type CombatConditionType =
   | 'area_dwell_gte'
   | 'weight_over'
   | 'self_shielded'
-  // 飾品隨機技能的怒氣／平靜（`07-affix-ability.md` § 7S.5）
+  // 飾品隨機技能的堅毅／平靜（`07-affix-ability.md` § 7S.5）
   | 'ability_meter'
   | 'current_area_is'
   /** 共用條件（戰鬥 ∪ 常駐，§ 51.4.5）：判定的是**自身**的 buff／加速／狀態異常 */
@@ -236,6 +238,8 @@ export const COMBAT_CONDITION_LABELS: Record<CombatConditionType, string> = {
   aoe_hit_count_gte: '本招命中數 ≥',
   mp_above: 'MP 高於',
   mp_below: 'MP 低於',
+  rage_above: '怒氣高於',
+  rage_below: '怒氣低於',
   skill_ready: '技能就緒',
   hp_below: 'HP 低於',
   hp_above: 'HP 高於',
@@ -243,7 +247,7 @@ export const COMBAT_CONDITION_LABELS: Record<CombatConditionType, string> = {
   area_dwell_gte: '在本區停留超過',
   weight_over: '負重超過',
   self_shielded: '自身無敵中／帶護盾',
-  ability_meter: '怒氣／平靜',
+  ability_meter: '堅毅／平靜',
   current_area_is: '所在區域 ＝',
   buff_not_active: 'Buff 未激活',
   speed_not_active: '加速未激活',
@@ -284,6 +288,8 @@ export type PersistentConditionType =
   | 'hp_above'
   | 'mp_below'
   | 'mp_above'
+  | 'rage_below'
+  | 'rage_above'
   | 'buff_not_active'
   | 'speed_not_active'
   | 'skill_ready'
@@ -294,7 +300,7 @@ export type PersistentConditionType =
   | 'area_dwell_gte'
   | 'weight_over'
   | 'self_shielded'
-  // 飾品隨機技能的怒氣／平靜（`07-affix-ability.md` § 7S.5）
+  // 飾品隨機技能的堅毅／平靜（`07-affix-ability.md` § 7S.5）
   | 'ability_meter'
   | 'current_area_is'
   // 補給 T1，適用擴大到常駐（§ 51.2.1 的唯一交集）
@@ -366,6 +372,8 @@ export const PERSISTENT_CONDITION_LABELS: Record<PersistentConditionType, string
   hp_above: 'HP 高於',
   mp_below: 'MP 低於',
   mp_above: 'MP 高於',
+  rage_below: '怒氣低於',
+  rage_above: '怒氣高於',
   buff_not_active: 'Buff 未激活',
   speed_not_active: '加速未激活',
   skill_ready: '技能就緒',
@@ -375,7 +383,7 @@ export const PERSISTENT_CONDITION_LABELS: Record<PersistentConditionType, string
   area_dwell_gte: '在本區停留超過',
   weight_over: '負重超過',
   self_shielded: '自身無敵中／帶護盾',
-  ability_meter: '怒氣／平靜',
+  ability_meter: '堅毅／平靜',
   current_area_is: '所在區域 ＝',
   item_count_below: '道具數量少於',
   buff_remaining_below: 'Buff 剩餘時間少於',

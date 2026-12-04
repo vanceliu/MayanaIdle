@@ -175,6 +175,9 @@ export const TALENT_PARAM_FIELDS: Record<string, readonly ParamField[]> = {
   hp_above: [PERCENT('高於', 70)],
   mp_below: [PERCENT('低於', 30)],
   mp_above: [PERCENT('高於', 40)],
+  // 戰士怒氣（`23-class-magic.md` § 23.9）：點數，上限含詞綴
+  rage_below: [{ key: 'value', kind: 'number', label: '低於', min: 0, max: 200, def: 30 }],
+  rage_above: [{ key: 'value', kind: 'number', label: '高於', min: 0, max: 200, def: 80 }],
   weight_over: [PERCENT('超過', 90)],
   hp_dropped_recently: [
     PERCENT('下降超過', 30),
@@ -213,7 +216,7 @@ export const TALENT_PARAM_FIELDS: Record<string, readonly ParamField[]> = {
   field_avg_hp_below: [PERCENT('低於', 30)],
   can_kill_count_gte: [COUNT('至少', 2)],
   ability_meter: [
-    { key: 'match', kind: 'select', label: '數值', def: 'rage', options: [{ value: 'rage', label: '怒氣' }, { value: 'calm', label: '平靜' }] },
+    { key: 'match', kind: 'select', label: '數值', def: 'rage', options: [{ value: 'rage', label: '堅毅' }, { value: 'calm', label: '平靜' }] },
     COMPARE,
     { key: 'value', kind: 'number', label: '門檻', min: 0, max: 100, def: 50 },
   ],

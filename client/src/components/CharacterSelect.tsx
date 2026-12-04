@@ -44,12 +44,14 @@ export function CharacterSelect() {
   const refreshLegacy = useCallback(() => connection.requestLegacyList().then(setLegacy).catch(() => setLegacy([])), []);
   useEffect(() => { void refreshLegacy(); }, [refreshLegacy]);
   const loadArchive = useCallback((id: number) => connection.requestLegacyArchive(id), []);
+  const loadStarBoard = useCallback((season: number) => connection.requestLegacyStarBoard(season), []);
 
   if (showLegacy) {
     return (
       <LegacyArchivePage
         archives={legacy}
         loadArchive={loadArchive}
+        loadStarBoard={loadStarBoard}
         onDelete={async id => {
           const ok = await connection.deleteLegacyArchive(id).catch(() => false);
           if (ok) await refreshLegacy();

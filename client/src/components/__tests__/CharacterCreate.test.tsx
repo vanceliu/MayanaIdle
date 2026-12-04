@@ -34,6 +34,11 @@ describe('CharacterCreate', () => {
     useTownStore.getState().closeFacility();
   });
 
+  it('職業選項含戰士（`04-character.md` § 4.13）', () => {
+    render(<CharacterCreate />);
+    expect(screen.getByRole('button', { name: '戰士' })).toBeTruthy();
+  });
+
   it('名稱含空白時顯示錯誤且不可建立', async () => {
     render(<CharacterCreate />);
     allocateAllPoints();

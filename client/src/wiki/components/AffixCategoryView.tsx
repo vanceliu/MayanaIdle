@@ -12,7 +12,7 @@ import {
   getAffixPoolForSlot,
   getAffixTierTable,
   isAttributeAffixType,
-  isFlatAffixType,
+  affixUnit,
   type AffixCategory,
   type AffixGroup,
   type AffixTierTableKey,
@@ -72,7 +72,7 @@ function uniqueRows(category: AffixCategory): { label: string; def: UniqueAffixD
 
 function TierChips({ type, category }: { type: AffixType; category: AffixCategory }) {
   if (isAttributeAffixType(type)) return <span className="affix-cat-dim">無 Tier，固定 +1</span>;
-  const unit = isFlatAffixType(type) ? '' : '%';
+  const unit = affixUnit(type);
   return (
     <div className="affix-cat-tiers">
       {getAffixTierTable(type, category).map(t => (
@@ -240,7 +240,7 @@ function MatrixView({ onPick }: { onPick: (c: AffixCategory) => void }) {
                   if (!(d.type in AFFIX_POOLS[c.key])) return <td key={c.key}><span className="affix-cat-dim">—</span></td>;
                   if (isAttributeAffixType(d.type)) return <td key={c.key} className="cell-number"><span className="wiki-range">+1</span></td>;
                   const t = getAffixTierTable(d.type, c.key);
-                  const unit = isFlatAffixType(d.type) ? '' : '%';
+                  const unit = affixUnit(d.type);
                   return (
                     <td key={c.key} className="cell-number" title={formatAffixTierSpan(d.type, c.key)}>
                       <span className="wiki-range">{formatAffixBound(d.type, t[t.length - 1].max)}{unit}</span>
@@ -323,7 +323,7 @@ export function AffixTierTables() {
           {(Object.keys(AFFIX_TIER_TABLES) as AffixTierTableKey[]).map(key => {
             const users = tableUsers(key);
             const sample = users[0];
-            const unit = isFlatAffixType(sample) ? '' : '%';
+            const unit = affixUnit(sample);
             return (
               <tr key={key} title={users.map(t => AFFIX_DEFINITIONS.find(d => d.type === t)!.name).join('、')}>
                 {AFFIX_TIER_TABLES[key].map(t => (

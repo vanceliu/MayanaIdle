@@ -29,7 +29,6 @@ describe('StarterNpc 前期知識條列', () => {
         currentRegion: 'neutral-town',
         currentFloor: null,
         skills: [],
-        quests: [],
         areaEnteredAt: 0,
         createdAt: 0,
         userId: 1,

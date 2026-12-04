@@ -96,18 +96,18 @@ describe('PanelDock', () => {
     expect(btn.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('星盤按鈕右上角顯示未點星點數；點完或未滿 Lv30 不顯示', () => {
+  it('星盤按鈕右上角顯示未點星點數；點完或未滿 Lv10 不顯示', () => {
     const setChar = (level: number, starChart: string[]) =>
-      useGameStore.setState({ character: { className: 'elf', level, starChart, quests: [] } as unknown as Character });
+      useGameStore.setState({ character: { className: 'elf', level, starChart } as unknown as Character });
     const badge = () => dockButton('星盤').querySelector('.quest-count-badge')?.textContent ?? null;
 
-    setChar(33, [starStartNodeId('elf')]);
+    setChar(13, [starStartNodeId('elf')]);
     const { rerender } = render(<PanelDock />);
     expect(badge()).toBe('3');
-    setChar(30, [starStartNodeId('elf')]);
+    setChar(10, [starStartNodeId('elf')]);
     rerender(<PanelDock />);
     expect(badge()).toBeNull();
-    setChar(20, []);
+    setChar(9, []);
     rerender(<PanelDock />);
     expect(badge()).toBeNull();
     useGameStore.setState({ character: null });

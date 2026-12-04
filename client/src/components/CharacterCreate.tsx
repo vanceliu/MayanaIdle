@@ -19,7 +19,7 @@ import {
   validateCharacterName,
 } from '../models/characterIdentity';
 
-const CLASSES: ClassName[] = ['knight', 'elf', 'elementalist', 'priest', 'thief'];
+const CLASSES: ClassName[] = ['knight', 'elf', 'elementalist', 'priest', 'thief', 'warrior'];
 const ATTR_KEYS: (keyof Attributes)[] = ['STR', 'AGI', 'VIT', 'SPI', 'INT', 'CHA'];
 const ATTR_NAMES: Record<keyof Attributes, string> = {
   STR: '力量', AGI: '敏捷', VIT: '體質', SPI: '精神', INT: '智力', CHA: '魅力',

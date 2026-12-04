@@ -1,7 +1,7 @@
 /**
- * 星盤技能等級與強化對技能數值的轉換（`56-star-chart.md` § 56.5）。
+ * 星盤技能等級對技能數值與冷卻的轉換（`56-star-chart.md` § 56.5）。
  *
- * 順序：表列冷卻 × 冷卻倍率 → 隨機技能（`abilitySkill.ts`）→ 依等級乘數值（只有職業技能有等級）。
+ * 順序：依等級的冷卻 → 隨機技能（`abilitySkill.ts`）→ 依等級乘數值（只有職業技能有等級）。
  * 施放當下轉換，存回 store 的仍是原技能。
  */
 import type { Character } from './character';
@@ -9,11 +9,14 @@ import type { Skill, SkillDebuffDef, SkillSelfBuff } from './skill';
 import type { ActiveEffect, StatModifier } from './effect';
 import { gameNow } from '../core/clock';
 import { isClassMagic } from './classSkills';
-import { NO_STAR_NODE_SKILLS, STAR_COOLDOWN_BY_NODES, STAR_POINT_VALUE, starSkillLevel, starTotalsOf } from './starChart';
+import { STAR_COOLDOWN_BY_LEVEL, starSkillLevel, starTotalsOf } from './starChart';
 import { applyAbilityToSkill } from './abilitySkill';
+import { applyRageCostReduction } from './rage';
+import { collectAffixBonuses, type Affix } from './affix';
+import type { Ability } from './ability';
 
 type StarOwner = Pick<Character, 'className' | 'starChart'>;
-type GearLike = Parameters<typeof applyAbilityToSkill>[1];
+type GearLike = readonly ({ ability?: Ability; affixes?: Affix[]; quality?: number } | null | undefined)[];
 
 /** 職業技能 I／II／III 的倍率 */
 export const CLASS_SKILL_LEVEL_SCALE = [0.3, 0.6, 1] as const;
@@ -26,6 +29,8 @@ interface SkillLevelOverride {
   /** 增益持續時間，四捨五入到 ms */
   buffDuration?: readonly [number, number, number];
   ignoreDefense?: readonly [number, number, number];
+  /** 閃避反擊的反擊普攻傷害倍率 */
+  counterDamage?: readonly [number, number, number];
   /** 技能攻擊力與物理段不打折，改以打擊次數與 HP 消耗區分等級：與 III 的差 */
   randomHitsDelta?: readonly [number, number, number];
   selfHpCostDelta?: readonly [number, number, number];
@@ -40,9 +45,11 @@ const SKILL_LEVEL_OVERRIDES: Record<string, SkillLevelOverride> = {
   'hawk-eye': { buffDuration: [1 / 3, 2 / 3, 1] },
   'binding-arrow': { debuffDuration: [0.2, 0.5, 1] },
   'arrow-rain': { ignoreDefense: [0.4, 0.7, 1] },
+  'cd-reduce': { buff: [1 / 3, 2 / 3, 1] },
+  'dodge-counter': { counterDamage: [0.3, 0.6, 1] },
 };
 
-/** 基礎冷卻＝表列 ÷ 0.8；每個強化節點 −10%（以基礎冷卻計） */
+/** 等級 I 的冷卻＝表列 ÷ 0.8；每升一級 −10%（以 I 的冷卻計） */
 const CD_BASE_DIVISOR = 0.8;
 
 /** 四捨五入的效果數值（其餘無條件捨去） */
@@ -152,6 +159,7 @@ function scaleClassSkill(skill: Skill, f: number, level: number): Skill {
     ...(o.buffDuration && skill.buffDuration !== undefined ? { buffDuration: Math.round(skill.buffDuration * o.buffDuration[level - 1]) } : {}),
     ...(o.ignoreDefense && skill.ignoreDefensePercent !== undefined
       ? { ignoreDefensePercent: scaleDown(skill.ignoreDefensePercent, o.ignoreDefense[level - 1]) } : {}),
+    ...(o.counterDamage ? { counterDamageScale: o.counterDamage[level - 1] } : {}),
     applyDebuff: scaleDebuff(skill.applyDebuff, f, o.debuffDuration?.[level - 1]),
     onHitDebuff: scaleDebuff(skill.onHitDebuff, f),
     selfBuff: scaleSelfBuff(skill.selfBuff, at(o.selfBuff)),
@@ -187,34 +195,29 @@ export function basicMagicCategoryOf(skill: Pick<Skill, 'id' | 'type'>): BasicMa
   return skill.type === 'buff' ? 'shield' : null;
 }
 
-/** 有星盤冷卻節點的技能（職業技能，閃避反擊、冷卻縮減除外） */
+/** 冷卻隨星盤等級變動的技能（有冷卻的職業技能） */
 export const hasStarCooldown = (skill: Pick<Skill, 'id' | 'cooldown'>): boolean =>
-  isClassMagic(skill.id) && !NO_STAR_NODE_SKILLS.has(skill.id) && skill.cooldown > 0;
+  isClassMagic(skill.id) && skill.cooldown > 0;
 
-/** 點了 n 個強化節點的冷卻（ms）：表列 ÷ 0.8 × (1 − 10% × n)，四捨五入到 0.1 秒 */
-export function starCooldownAt(cooldown: number, nodes: number): number {
-  return Math.round((cooldown / CD_BASE_DIVISOR) * (1 - nodes * 0.1) / 100) * 100;
+/** 等級 I～III 的冷卻（ms）：表列 ÷ 0.8 × (1 − 10% × (等級 − 1))，四捨五入到 0.1 秒 */
+export function starCooldownAt(cooldown: number, level: number): number {
+  return Math.round((cooldown / CD_BASE_DIVISOR) * (1 - (level - 1) * 0.1) / 100) * 100;
 }
 
-/** 技能線上各點數（強化 n 個、等級 III 時共 4 點）的冷卻（ms）：依節點數表的技能回 5 格，其餘回強化 0／1／2 的 3 格 */
+/** 等級 I／II／III 的冷卻（ms） */
 export function starCooldownSteps(skill: Pick<Skill, 'id' | 'cooldown'>): number[] {
-  return [...(STAR_COOLDOWN_BY_NODES[skill.id] ?? [0, 1, 2].map(n => starCooldownAt(skill.cooldown, n)))];
+  return [...(STAR_COOLDOWN_BY_LEVEL[skill.id] ?? [1, 2, 3].map(level => starCooldownAt(skill.cooldown, level)))];
 }
 
 export function applyStarCooldown(skill: Skill, owner: StarOwner): Skill {
   if (!hasStarCooldown(skill)) return skill;
-  const totals = starTotalsOf(owner.starChart, owner.className).totals;
-  const boosts = -(totals.get(`skill:${skill.id}:cd`) ?? 0) / STAR_POINT_VALUE.skillCd;
-  const byNodes = STAR_COOLDOWN_BY_NODES[skill.id];
-  const cooldown = byNodes
-    ? byNodes[Math.min(byNodes.length - 1, boosts + starSkillLevel(totals, skill.id) - 1)]
-    : starCooldownAt(skill.cooldown, boosts);
+  const cooldown = starCooldownSteps(skill)[starSkillLevel(starTotalsOf(owner.starChart, owner.className).totals, skill.id) - 1];
   return cooldown === skill.cooldown ? skill : { ...skill, cooldown };
 }
 
-/** 指定等級（I～III）的職業技能數值；沒有等級的技能原樣回傳 */
+/** 指定等級（I～III）的職業技能數值；基礎魔法原樣回傳 */
 export function skillAtStarLevel(skill: Skill, level: number): Skill {
-  if (!isClassMagic(skill.id) || NO_STAR_NODE_SKILLS.has(skill.id)) return skill;
+  if (!isClassMagic(skill.id)) return skill;
   return scaleClassSkill(skill, CLASS_SKILL_LEVEL_SCALE[level - 1], level);
 }
 
@@ -262,7 +265,8 @@ function applyMpCostReduction(skill: Skill, activeEffects: readonly ActiveEffect
 /** 施放當下的技能：星盤冷卻 → 隨機技能 → 星盤等級 → 燃魔 → 耗魔減免 → 血契 */
 export function resolveSkill(skill: Skill, gear: GearLike, owner: StarOwner, activeEffects?: readonly ActiveEffect[]): Skill {
   const leveled = applyManaBurn(applyStarLevel(applyAbilityToSkill(applyStarCooldown(skill, owner), gear, owner.className), owner), owner);
-  return applyBloodPact(applyMpCostReduction(leveled, activeEffects), owner);
+  const affixRageCut = collectAffixBonuses(gear.filter(g => g != null)).rage_cost_reduction;
+  return applyBloodPact(applyRageCostReduction(applyMpCostReduction(leveled, activeEffects), activeEffects, affixRageCut), owner);
 }
 
 /** 未點任何星盤節點時的技能：技能 tooltip 用它找出隨星盤變動的數值（§ 56.5 一律標黃） */
@@ -274,9 +278,9 @@ export function resolveSkills(skills: Skill[], gear: GearLike, owner: StarOwner,
   return skills.map(s => resolveSkill(s, gear, owner, activeEffects));
 }
 
-/** 技能目前的星盤等級（I～III）；沒有節點的技能回 null */
+/** 技能目前的星盤等級（I～III）；基礎魔法回 null */
 export function skillStarLevel(skill: Pick<Skill, 'id' | 'type'>, owner: StarOwner): number | null {
-  if (!isClassMagic(skill.id) || NO_STAR_NODE_SKILLS.has(skill.id)) return null;
+  if (!isClassMagic(skill.id)) return null;
   return starSkillLevel(starTotalsOf(owner.starChart, owner.className).totals, skill.id);
 }
 

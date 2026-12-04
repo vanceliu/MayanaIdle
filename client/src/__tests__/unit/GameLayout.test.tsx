@@ -41,7 +41,6 @@ beforeEach(() => {
       currentRegion: 'dawn-plains',
       currentFloor: null,
       skills: [],
-      quests: [],
       areaEnteredAt: Date.now(),
       createdAt: Date.now(),
       userId: 1,

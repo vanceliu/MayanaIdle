@@ -28,7 +28,7 @@ describe('StarChartPage', () => {
     fireEvent.click(container.querySelector('.star-node[data-id="knight-r300"]')!);
     // 點下的節點仍在 hover 中，顯示為「點一下會取消」的 is-removing
     expect(container.querySelectorAll('.star-node.is-allocated, .star-node.is-removing')).toHaveLength(3);
-    expect(container.querySelector('.star-planner-bar')?.textContent).toContain('星點 3 / 46');
+    expect(container.querySelector('.star-planner-bar')?.textContent).toContain('星點 3 / 66');
   });
 
   it('星點數值表列出冷卻縮減與職業起點屬性', () => {

@@ -45,7 +45,7 @@ export function isRangedAttackType(type: MonsterAttackType | undefined): boolean
 /** 獨特魔物出現方式（`26-spawn-pressure.md` § 26.4.1） */
 export type UniqueSpawnMode = 'random' | 'every10min' | 'halfHourGroup';
 
-/** 怪物類別：掉落、技能書、天賦格等依此分流（`25-monster-system.md` § 25.13） */
+/** 怪物類別：掉落、天賦格等依此分流（`25-monster-system.md` § 25.13） */
 export type MonsterRank = 'normal' | 'unique' | 'boss';
 
 export function monsterRank(m: { isBoss: boolean; isUnique?: boolean }): MonsterRank {

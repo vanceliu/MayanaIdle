@@ -38,7 +38,7 @@
 | id | number (PK) | server SQLite 自增值，只在 server 內部使用 |
 | uuid | string | 公開識別碼，server 建立角色時產生 |
 | name | string | 角色名稱，**不要求唯一**（格式規則見 `19-account-character.md` § 19.4） |
-| seasonId | number | 賽季編號，首版固定 0（`97-selfhosted-server.md` § 97.10） |
+| seasonId | number | 賽季編號，建角時寫入當季 `CURRENT_SEASON`（`45-legacy-archive.md` § 45.1） |
 | pool | string | 角色池，首版固定 `standard` |
 
 > 送往 client 的角色識別一律使用 `uuid`，不送 `id`。
@@ -59,7 +59,7 @@
 > 道具一改名，存檔裡的舊名就再也對不上，那批存量等於消失。
 > 詳細規則見 `99-ai-constraints.md` § 99.1。
 
-同一條分界也適用於**設定表指涉道具**：卷軸、狀態解除道具、印記、技能書、
+同一條分界也適用於**設定表指涉道具**：卷軸、狀態解除道具、印記、
 裝備配方材料（`craftMaterials`）、冒險者工會獎勵一律存 id，顯示名由 id 反查。
 
 ## 18.2 裝備實例需要注意
@@ -444,6 +444,8 @@ SQLite（WAL）。靜態模板隨程式碼發布，不進資料庫（§ 18.8）�
 | `guilds` | `id`、`nameKey` 唯一 | `name`、`leaderCharacterId`、`leaderCha`（盟主魅力最後已知值，盟主離線時人數上限照此計）、`warehouseGold`（公會倉庫金幣）、`createdAt`（`11-guild.md`） |
 | `guild_warehouse_items` | (`guildId`, `itemId`) | 公會倉庫的可堆疊道具與數量（`11-guild.md` § 11.8）；裝備放 `equipment_instances`，`storageType = 'guild'`、`ownerId` 為**負的**公會 id（角色、帳號、公會 id 各自遞增會撞號） |
 | `guild_members` | `characterId`（PK） | `guildId`、`joinedAt`、`name`／`className`／`level`（最後一次在線時的值，供離線名單顯示）；以 `characterId` 為主鍵保證一個角色只屬一個公會（`11-guild.md` § 11.5） |
+| `legacy_archives` | `id` | 遺產快照（`45-legacy-archive.md` § 45.2） |
+| `legacy_star_boards` | `season` | 各季封存的星盤盤面（`45-legacy-archive.md` § 45.2「星盤盤面」） |
 | `auction_listings` | `id` | 拍賣場上架中的物品與標價（`57-auction.md` § 57.9）；上架中的裝備放 `equipment_instances`，`storageType = 'auction'`、`ownerId` 為賣家角色 id；信件中的裝備 `storageType = 'mail'`、`ownerId` 為收件角色 id |
 | `server_meta` | `key` | 世界層級的固定資訊，目前只有 `mode`（單機／開放，`97-selfhosted-server.md` § 97.1） |
 | `schema_version` | — | 遷移版本（`97-selfhosted-server.md` § 97.4） |

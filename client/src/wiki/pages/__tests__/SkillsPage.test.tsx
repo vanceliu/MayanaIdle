@@ -55,22 +55,22 @@ describe('SkillsPage 職業技能效果欄', () => {
 describe('SkillsPage 星盤技能等級（`56-star-chart.md` § 56.5）', () => {
   const rowOf = (name: string) => screen.getAllByRole('row').find(r => r.querySelector('strong')?.textContent === name)!;
 
-  it('職業技能威力列出 I／II／III，冷卻列出強化 0→1→2，變動的數字標黃', () => {
+  it('職業技能威力與冷卻列出 I／II／III，變動的數字標黃', () => {
     render(<SkillsPage />);
     expect(rowOf('元素風暴').textContent).toMatch(/\d+／\d+／\d+/);
     expect(rowOf('盾擊').querySelector('.stat-changed')).not.toBeNull();
-    expect(rowOf('盾擊').textContent).toContain('12.5→11.3→10.0');
+    expect(rowOf('盾擊').textContent).toContain('12.5／11.3／10.0');
     expect(rowOf('盾擊').textContent).toContain('32 + 物理傷害');
     expect(rowOf('盾擊').textContent).not.toContain('%');
   });
 
-  it('血濺咒殺：隨機打擊次數與 HP 消耗依等級；冷卻依節點數 0～4', () => {
+  it('血濺咒殺：隨機打擊次數與 HP 消耗依等級；冷卻逐招指定', () => {
     render(<SkillsPage />);
     const curse = rowOf('血濺咒殺');
     expect(curse.textContent).toContain('範圍(半徑4格/隨機1／2／4下)');
     expect(curse.textContent).toContain('扣自身最大 HP 25／20／15%');
-    expect(curse.textContent).toContain('20.0→18.0→16.0→14.0→12.0');
-    expect(rowOf('裂傷斬').textContent).toContain('20.0→17.0→14.0→11.0→8.0');
+    expect(curse.textContent).toContain('20.0／16.0／12.0');
+    expect(rowOf('裂傷斬').textContent).toContain('20.0／14.0／8.0');
   });
 
   it('基礎魔法沒有等級，照表列、不標黃', () => {

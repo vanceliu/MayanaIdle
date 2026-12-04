@@ -3,7 +3,9 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { SkillPanel } from '../SkillPanel';
 import { useGameStore } from '../../stores/gameStore';
-import { SKILL_CATALOG } from '../../models/skill';
+import { SKILL_CATALOG, effectiveCooldown } from '../../models/skill';
+import { getSkillCooldownReduction } from '../../systems/combat';
+import { getEffectiveGearArray } from '../../systems/gear';
 import { CLASS_SKILLS } from '../../models/classSkills';
 import { CLASS_MAGIC_RESTRICTIONS } from '../../models/skillRestrictions';
 import type { ClassName } from '../../models/character';
@@ -29,7 +31,6 @@ function setup(className: ClassName, skills: Skill[]) {
       currentRegion: 'dawn-plains',
       currentFloor: null,
       skills,
-      quests: [],
       areaEnteredAt: 0,
       createdAt: 0,
       userId: 1,
@@ -133,16 +134,19 @@ describe('SkillPanel 技能格全開顯示', () => {
       smallMonsterDamage: 10, largeMonsterDamage: 10, quality: 0, enhancement: 0, affixes: [], ownerId: 1, equipped: true,
       ability: { type: 'binding_arrow_boost', params: { cooldown: 1500, root: 1000 } },
     };
-    // 兩個強化節點點滿，冷卻回到表列 10s，再扣隨機技能 1.5s（`56-star-chart.md` § 56.5）
+    // 等級 III 冷卻回到表列 10s，再扣隨機技能 1.5s（`56-star-chart.md` § 56.5），再扣冷卻縮減（§ 7S.7）
     const char = useGameStore.getState().character!;
     useGameStore.setState({
-      character: { ...char, starChart: ['elf-magic4-boost0', 'elf-magic4-boost1'] },
+      character: { ...char, starChart: ['elf-magic4-learn', 'elf-magic4-level0', 'elf-magic4-level1'] },
       equippedGear: { rightHand: bow } as never, activeEffects: [],
     });
+    const state = useGameStore.getState();
+    const cdr = getSkillCooldownReduction(state.character!, getEffectiveGearArray(state.character!, [], state.equippedGear), []);
+    expect(cdr).toBeGreaterThan(0);
     render(<SkillPanel />);
     fireEvent.mouseEnter(classCells('elf')[4]); // 束縛箭
     const tooltip = document.querySelector('.skill-tooltip')!;
-    expect(tooltip.textContent).toContain('冷卻: 8.5s');
+    expect(tooltip.textContent).toContain(`冷卻: ${Math.round(effectiveCooldown(8500, cdr) / 100) / 10}s`);
     expect(tooltip.textContent).toContain('MP: 20');
   });
 

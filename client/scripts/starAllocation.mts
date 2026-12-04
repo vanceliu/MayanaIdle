@@ -2,17 +2,16 @@
  * 模擬角色的星盤配點（`44-dps-prediction.md` § 44.2）。
  *
  *  1. 起點
- *  2. 依目標順序把職業技能整串點滿（強化 → 等級 → 強化 → 等級，即冷卻 −20%、等級 III；點數不足時停在半串）
- *  3. 剩餘點數貪婪分配：每次選「路徑上效果分數總和 ÷ 路徑點數」最高的節點
+ *  2. 依目標順序把職業技能整串點滿（生效 → 等級 → 等級，即等級 III；點數不足時停在半串）
+ *  3. 剩餘點數貪婪分配：每次選「路徑上效果分數總和 ÷ 路徑點數」最高的節點（`restarts` > 1 時換起手多跑幾次取總分最高）
  *
- * 分數：輸出%（物理職業攻擊力%、法系魔法攻擊%）每 1% 得 1；主攻屬性每點 1；最大 HP% 每 1% 得 0.5；其餘 0（命星不點）。
+ * 分數：輸出%（物理職業攻擊力%、法系魔法攻擊%）每 1% 得 1；主攻屬性每點 1；最大 HP% 每 1% 得 `hpWeight`（預設 0.5）；其餘 0（命星不點）。
  */
 import {
   STAR_NODES, STAR_NODE_BY_ID, starNeighbors, starPoints, starStartNodeId, normalizeStarAllocation,
   type StarNode,
 } from '../src/models/starChart';
 import type { Attributes, ClassName } from '../src/models/character';
-import { starNodeCost } from './starTweaks.mts';
 
 /**
  * `attack-first`（預設）與 `skills-first`：輪替攻擊職業技能 → 輪替 buff → 其餘職業技能（兩者相同）；
@@ -28,7 +27,7 @@ const ANALYSIS_SCORE: Record<AnalysisPolicy, (key: string, input: StarPlanInput)
   none: () => 0,
   'attr-only': (key, i) => (key === `attr:${i.mainStat}` ? 1 : 0),
   'offense-only': (key, i) => (key === i.offenseKey ? 1 : 0),
-  'skills-only': (key, i) => (i.targets.some(t => (key === `skill:${t.skill}:level` || key === `skill:${t.skill}:cd`)) ? 1 : 0),
+  'skills-only': (key, i) => (i.targets.some(t => (key === `skill:${t.skill}:learn` || key === `skill:${t.skill}:level`)) ? 1 : 0),
 };
 
 export type StarTarget = { skill: string; group: 'attack' | 'buff' | 'other'; sustain?: boolean };
@@ -41,17 +40,44 @@ export interface StarPlanInput {
   mainStat: keyof Attributes;
   offenseKey: 'atkPct' | 'matkPct';
   policy?: StarPolicy;
+  /** 配點用的盤面；省略為現行星盤（平衡調校頁傳入候選盤面） */
+  board?: { nodes: readonly StarNode[]; edges: readonly (readonly [string, string])[] };
+  /** 點數；省略為 `starPoints(level)` */
+  points?: number;
+  /** 先點到的節點（例：戰士雙持），依序走最短路徑 */
+  required?: string[];
+  /** 最大 HP% 每 1% 的分數；省略為 0.5 */
+  hpWeight?: number;
+  /** 貪婪配點的起手候選數：依序以前 N 個最佳路徑起手各跑一次，取總分最高；省略為 1 */
+  restarts?: number;
+}
+
+interface StarGraph {
+  byId: ReadonlyMap<string, StarNode>;
+  nodes: readonly StarNode[];
+  neighbors: (id: string) => readonly string[];
+}
+
+const CURRENT_GRAPH: StarGraph = { byId: STAR_NODE_BY_ID, nodes: STAR_NODES, neighbors: starNeighbors };
+
+/** 命星是終點（§ 56.2），與 `starNeighbors` 同一條規則 */
+function graphOf(board: StarPlanInput['board']): StarGraph {
+  if (!board) return CURRENT_GRAPH;
+  const byId = new Map(board.nodes.map(n => [n.id, n]));
+  const adj = new Map<string, string[]>(board.nodes.map(n => [n.id, []]));
+  for (const [a, b] of board.edges) { adj.get(a)?.push(b); adj.get(b)?.push(a); }
+  return { byId, nodes: board.nodes, neighbors: id => (byId.get(id)?.kind === 'keystone' ? [] : adj.get(id) ?? []) };
 }
 
 
-/** 從已點集合出發的 BFS：每個未點節點的最短路徑（不含已點節點） */
-function pathsFrom(allocated: ReadonlySet<string>): Map<string, string[]> {
+/** 從已點集合出發的 BFS：每個未點節點的最短路徑（不含已點節點），不經等級未達門檻的節點 */
+function pathsFrom(graph: StarGraph, allocated: ReadonlySet<string>, level: number): Map<string, string[]> {
   const prev = new Map<string, string | null>();
   const queue: string[] = [];
   for (const id of allocated) { prev.set(id, null); queue.push(id); }
   for (let i = 0; i < queue.length; i++) {
-    for (const nb of starNeighbors(queue[i])) {
-      if (prev.has(nb)) continue;
+    for (const nb of graph.neighbors(queue[i])) {
+      if (prev.has(nb) || (graph.byId.get(nb)?.requiredLevel ?? 0) > level) continue;
       prev.set(nb, queue[i]);
       queue.push(nb);
     }
@@ -67,10 +93,10 @@ function pathsFrom(allocated: ReadonlySet<string>): Map<string, string[]> {
 }
 
 /** 目標的終點節點：職業技能取最外側（第二個等級） */
-function targetNode(className: ClassName, t: StarTarget): StarNode | null {
-  const key = [`skill:${t.skill}:level`, `skill:${t.skill}:cd`];
-  const nodes = STAR_NODES
-    .filter(n => n.classId === className && n.effects.some(e => key.includes(e.key)))
+function targetNode(graph: StarGraph, className: ClassName, t: StarTarget): StarNode | null {
+  const prefix = `skill:${t.skill}:`;
+  const nodes = graph.nodes
+    .filter(n => n.classId === className && n.effects.some(e => e.key.startsWith(prefix)))
     .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
   return nodes[nodes.length - 1] ?? null;
 }
@@ -89,7 +115,7 @@ function nodeScore(node: StarNode, input: StarPlanInput): number {
   for (const e of node.effects) {
     if (e.key === input.offenseKey) s += e.value;
     else if (e.key === `attr:${input.mainStat}`) s += e.value;
-    else if (e.key === 'hpPct') s += e.value * 0.5;
+    else if (e.key === 'hpPct') s += e.value * (input.hpWeight ?? 0.5);
     else if (e.key === 'cdrPct') s += e.value;
   }
   return s;
@@ -97,42 +123,45 @@ function nodeScore(node: StarNode, input: StarPlanInput): number {
 
 export function simStarChart(input: StarPlanInput): string[] {
   const { className, level } = input;
-  const budget = starPoints(level);
+  const graph = graphOf(input.board);
+  const budget = input.points ?? starPoints(level);
   if (budget <= 0) return [];
   const allocated = new Set([starStartNodeId(className)]);
-  const cost = (ids: Iterable<string>) => [...ids].reduce((sum, id) => sum + starNodeCost(id), 0);
-  const left = () => budget - cost(allocated);
-  /** 路徑依花費取前段，花費不超過 n 點 */
-  const affordable = (path: string[], n: number) => {
-    const out: string[] = [];
-    let spent = 0;
-    for (const id of path) { spent += starNodeCost(id); if (spent > n) break; out.push(id); }
-    return out;
-  };
+  const left = () => budget - allocated.size;
+
+  for (const id of input.required ?? []) {
+    const path = pathsFrom(graph, allocated, level).get(id) ?? [];
+    for (const n of path.slice(0, Math.max(0, left()))) allocated.add(n);
+  }
 
   for (const t of orderedTargets(input.targets, input.policy ?? 'attack-first')) {
-    const end = targetNode(className, t);
+    const end = targetNode(graph, className, t);
     if (!end) continue;
-    const path = pathsFrom(allocated).get(end.id) ?? [];
-    for (const n of affordable(path, Math.max(0, left()))) allocated.add(n);
+    const path = pathsFrom(graph, allocated, level).get(end.id) ?? [];
+    for (const n of path.slice(0, Math.max(0, left()))) allocated.add(n);
     if (left() <= 0) break;
   }
 
-  while (left() > 0) {
-    let best: { path: string[]; rate: number } | null = null;
-    for (const path of pathsFrom(allocated).values()) {
-      const pathCost = cost(path);
-      if (path.length === 0 || pathCost > left()) continue;
-      const score = path.reduce((s, id) => s + nodeScore(STAR_NODE_BY_ID.get(id)!, input), 0);
-      if (score <= 0) continue;
-      const rate = pathCost === 0 ? Number.POSITIVE_INFINITY : score / pathCost;
-      if (!best || rate > best.rate + 1e-9 || (Math.abs(rate - best.rate) <= 1e-9 && path.length < best.path.length)) {
-        best = { path, rate };
-      }
+  const candidates = (set: Set<string>) => {
+    const out: { path: string[]; rate: number }[] = [];
+    for (const path of pathsFrom(graph, set, level).values()) {
+      if (path.length === 0 || path.length > budget - set.size) continue;
+      const score = path.reduce((s, id) => s + nodeScore(graph.byId.get(id)!, input), 0);
+      if (score > 0) out.push({ path, rate: score / path.length });
     }
-    if (!best) break;
-    for (const id of best.path) allocated.add(id);
+    return out.sort((a, z) => z.rate - a.rate || a.path.length - z.path.length);
+  };
+  const fill = (set: Set<string>) => {
+    for (let best = candidates(set)[0]; best && budget - set.size > 0; best = candidates(set)[0]) for (const id of best.path) set.add(id);
+    return set;
+  };
+  const total = (set: Set<string>) => [...set].reduce((s, id) => s + nodeScore(graph.byId.get(id)!, input), 0);
+  let result = fill(new Set(allocated));
+  for (const first of candidates(allocated).slice(1, input.restarts ?? 1)) {
+    const trial = fill(new Set([...allocated, ...first.path]));
+    if (total(trial) > total(result)) result = trial;
   }
-  // 節點花費不是 1 時，節點數可超過點數，不走 normalize 的截斷
-  return cost(allocated) === allocated.size ? normalizeStarAllocation([...allocated], className, level) : [...allocated];
+  allocated.clear();
+  for (const id of result) allocated.add(id);
+  return input.board || input.points !== undefined ? [...allocated] : normalizeStarAllocation([...allocated], className, level);
 }

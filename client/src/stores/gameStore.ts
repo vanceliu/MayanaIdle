@@ -5,7 +5,7 @@ import { normalizeAppearance, type Appearance } from '../models/appearance';
 import type { Character, ClassName, Attributes } from '../models/character';
 import { monsterRank, type MonsterInstance } from '../models/monster';
 import type { CraftMaterial, EquipmentInstance, EquipmentTemplate, EquippedGear } from '../models/equipment';
-import { BOSS_DROP_ONLY_TIER, isWeaponEquipment, occupiesHand, SLOT_ORDER } from '../models/equipment';
+import { BOSS_DROP_ONLY_TIER, elfArmGuardBlock, isOffhandDefenseType, isWeaponEquipment, occupiesHand, SLOT_ORDER } from '../models/equipment';
 import type { Skill } from '../models/skill';
 import { rates } from '../core/rates';
 import { settleKillExp } from '../systems/globalRates';
@@ -32,12 +32,13 @@ import { CLASS_BASE_ATTRIBUTES, getTotalAttributes } from '../models/character';
 import { generateCharacterUuid } from '../models/characterIdentity';
 import { getExpToNextLevel, addExp } from '../systems/levelUp';
 import { getMaxHp, getMaxMp } from '../systems/maxHpMp';
-import { normalizeStarAllocation, planStarChart, starRefundCostPerPoint } from '../models/starChart';
+import { normalizeStarAllocation, planStarChart, starLearnedClassSkillIds, starRefundCostPerPoint } from '../models/starChart';
 import { calculatePressure, getPressureDropMultiplier } from '../systems/pressure';
 import { accrueRestedExp, getRestedExpMultiplier } from '../systems/restedExp';
 import { SKILL_WIND_BLADE, buffCategoryOf, canUseSkill, isSkillHpBlocked, resolveMpAfterSelfCast, resolveSelfHpCost } from '../models/skill';
+import { hasSkillRage, resolveRageOnSelfCast, tickRageDecay, usesRage } from '../models/rage';
 import { instantiateFromTemplate } from '../models/skillTemplate';
-import { getSkillCooldownReduction, getCombatBonuses, getEquippedWeapon, calculateHealAmount, getSkillSideValue, MANA_SHIELD_STAT, manaShieldPercent } from '../systems/combat';
+import { canDualWield, getRageMax, getSkillCooldownReduction, getCombatBonuses, getEquippedWeapon, calculateHealAmount, getSkillSideValue, MANA_SHIELD_STAT, manaShieldPercent } from '../systems/combat';
 import { getEffectiveGearArray } from '../systems/gear';
 import { getWeightStatus, getWeightPercent } from '../systems/weight';
 
@@ -49,14 +50,11 @@ import { getWeightStatus, getWeightPercent } from '../systems/weight';
  */
 const HP_SAMPLE_WINDOW_MS = 10_000;
 import { rollDrops, rollBossDrops, persistDroppedEquipment } from '../systems/drops';
-import { updateErrandProgress, rollQuestMaterialDrop, updateCollectProgress, acceptQuest as acceptQuestAction, completeQuest as completeQuestAction } from '../systems/questSystem';
-import { QUEST_MATERIAL_NAME } from '../models/quest';
-import { getItemId, getItemById, isBoundItem } from '../models/items';
+import { getItemById, isBoundItem } from '../models/items';
 import { isBagSlotMap, type BagSlotMap } from '../models/bagLayout';
 import { isSigilItemId } from '../models/sigil';
 import type { BagItem } from '../models/bagItem';
 import { makeBagItem, addBagItem, consumeBagItem, getBagItemAmount, hasBagItem, isPositiveCount } from '../models/bagItem';
-import { CLASS_SKILLS, findLearnedSameTierClassSkill } from '../models/classSkills';
 import {
   LEARN_PRICES, SPELLBOOK_FRAGMENT_ID, SPELLBOOK_RECIPES, getRequiredBookId,
 } from '../models/magicAcademy';
@@ -566,8 +564,6 @@ export interface GameState {
   restAtInn: (mode: 'full' | 'hp' | 'mp') => boolean;
   /** 星盤套用整份配點（`56-star-chart.md` § 56.7）：不合法不套；退掉的已點節點扣洗點金幣，金幣不足不套 */
   applyStarChart: (nodeIds: string[]) => boolean;
-  /** 用技能書學職業技能：書要消耗掉，判定與消耗必須同一步（§ 13.9） */
-  learnClassSkill: (skillId: string) => boolean;
   /** 魔法學院學基礎魔法（`13-town.md` § 13.6）：Lv1~3 付金幣、Lv4 以上交魔法書 */
   learnBasicMagic: (skillId: string) => boolean;
   /** 魔法學院製作魔法書：碎片＋素材換一本 */
@@ -605,8 +601,6 @@ export interface GameState {
   confirmDiscard: (amount: number) => void;
   /** `amounts` 與 `pendingDiscardBatch` 一一對應 */
   confirmDiscardBatch: (amounts: number[]) => void;
-  acceptQuest: (questId: string) => void;
-  completeQuest: (questId: string) => void;
   acceptAdventurerQuest: (quest: AdventurerQuest) => void;
   abandonAdventurerQuest: (questId: string) => void;
   completeAdventurerQuest: (questId: string) => void;
@@ -680,20 +674,29 @@ function blockedByStun(
   return true;
 }
 
+/** 職業魔法由星盤生效節點決定（`56-star-chart.md` § 56.4）：補上新生效的、移除已退回的，其餘技能不動 */
+function withStarClassSkills(skills: Skill[], char: Pick<Character, 'className' | 'starChart'>): Skill[] {
+  const learned = starLearnedClassSkillIds(char.starChart, char.className);
+  const kept = skills.filter(s => !isClassMagic(s.id) || learned.includes(s.id));
+  const added = learned.filter(id => !kept.some(s => s.id === id)).map(id => instantiateFromTemplate(id, 0)).filter(Boolean) as Skill[];
+  return [...kept, ...added];
+}
+
 /**
  * 寫入新的星盤配點（`56-star-chart.md` § 56.7）：退回點數 × 每點費用扣金幣，金幣不足不寫；
- * HP／MP 夾在新的有效上限內並存檔。
+ * 職業魔法隨生效節點增減；HP／MP 夾在新的有效上限內並存檔。
  */
 function commitStarChart(get: () => GameState, set: (partial: Partial<GameState>) => void, allocated: string[], refunded: number): boolean {
   const state = get();
   const char = state.character!;
   const cost = refunded * starRefundCostPerPoint(char.level);
   if (char.gold < cost) return false;
-  const next = { ...char, starChart: allocated, gold: char.gold - cost };
+  const skills = withStarClassSkills(state.skills, { className: char.className, starChart: allocated });
+  const next = { ...char, starChart: allocated, gold: char.gold - cost, skills };
   next.hp = Math.min(next.hp, getEffectiveMaxHp(next, state.equippedGear, state.activeEffects));
   next.mp = Math.min(next.mp, getEffectiveMaxMp(next, state.equippedGear, state.activeEffects));
   const text = refunded > 0 ? `星盤退回 ${refunded} 點，花費 ${cost.toLocaleString()} 金幣` : '';
-  set({ character: next, ...(text ? { combatLogs: addLog(state.combatLogs, { text, type: 'system' }) } : {}) });
+  set({ character: next, skills, ...(text ? { combatLogs: addLog(state.combatLogs, { text, type: 'system' }) } : {}) });
   get().saveState();
   return true;
 }
@@ -917,11 +920,7 @@ export function createGameStore(session: Session) {
     }
 
     char.starChart = normalizeStarAllocation(char.starChart ?? [], char.className, char.level);
-
-    // Backfill quests for legacy characters
-    if (!char.quests) {
-      char.quests = [];
-    }
+    char.skills = withStarClassSkills(char.skills ?? [], char);
 
     // 讀檔防線：存檔裡的金幣曾被 NaN 汙染過，NaN 會沿著每次加減擴散出去
     const goldCorrupted = !Number.isFinite(char.gold) || shared.goldCorrupted;
@@ -1075,7 +1074,6 @@ export function createGameStore(session: Session) {
       currentRegion: 'neutral-town',
       currentFloor: null,
       skills: startingSkills,
-      quests: [],
       areaEnteredAt: gameNow(),
       areaKills: 0,
       restedExpMs: 0,
@@ -1199,6 +1197,15 @@ export function createGameStore(session: Session) {
 
   tickRegen: (elapsedMs) => {
     const loop = session.loop;
+    const rageChar = get().character;
+    if (rageChar && usesRage(rageChar.className) && (rageChar.rage ?? 0) > 0) {
+      const rageMax = getRageMax(getEffectiveGearArray(rageChar, get().activeEffects, get().equippedGear));
+      const decayed = tickRageDecay(rageChar.rage ?? 0, loop.rageOutOfCombatMs ?? 0, elapsedMs, get().phase === 'combat' || isInArpgCombat(session), rageMax);
+      loop.rageOutOfCombatMs = decayed.outOfCombatMs;
+      if (decayed.rage !== rageChar.rage) set({ character: { ...rageChar, rage: decayed.rage } });
+    } else {
+      loop.rageOutOfCombatMs = 0;
+    }
     loop.regenHpAcc += elapsedMs;
     loop.regenMpAcc += elapsedMs;
     if (loop.regenHpAcc >= HP_REGEN_INTERVAL_MS) {
@@ -1257,6 +1264,11 @@ export function createGameStore(session: Session) {
     if (targetSlot === 'ring1' && gear['ring1'] && !gear['ring2']) {
       targetSlot = 'ring2';
     }
+    // 戰士雙持（`06-equipment.md` § 6.4）：右手已有單手武器、左手空著時，單手武器進左手
+    if (targetSlot === 'rightHand' && !item.isTwoHanded && state.character && canDualWield(state.character)
+      && gear.rightHand && !gear.rightHand.isTwoHanded && !gear.leftHand) {
+      targetSlot = 'leftHand';
+    }
 
     /*
      * 雙手武器與副手的雙向互斥（`06-equipment.md` § 6.5）。
@@ -1277,6 +1289,11 @@ export function createGameStore(session: Session) {
         set({ combatLogs: addLog(state.combatLogs, { text: `無法裝備 ${item.name}，已裝備雙手武器`, type: 'system' }) });
         return;
       }
+    }
+    const armGuardBlock = elfArmGuardBlock(state.character?.className, item, gear);
+    if (armGuardBlock) {
+      set({ combatLogs: addLog(state.combatLogs, { text: `無法裝備 ${item.name}，${armGuardBlock}`, type: 'system' }) });
+      return;
     }
 
     // § 35.1：裝備中一樣佔格，所以換裝的佔格數不變；會溢出的只有「換上格數較少的腰帶」
@@ -1337,6 +1354,10 @@ export function createGameStore(session: Session) {
     item.equipped = false;
     if (slot === 'ring2') {
       item.slot = 'ring1';
+    }
+    // 雙持的左手武器卸下後回到右手欄位
+    if (slot === 'leftHand' && !isOffhandDefenseType(item.type) && item.type !== 'armor') {
+      item.slot = 'rightHand';
     }
     gear[slot] = null;
     session.repo.updateEquipment(item.id!, { equipped: false, slot: item.slot });
@@ -1590,6 +1611,10 @@ export function createGameStore(session: Session) {
       set({ combatLogs: addLog(state.combatLogs, { text: '沉默中，無法施展技能', type: 'system' }) });
       return false;
     }
+    if ((session.loop.channelUntil ?? 0) > gameNow()) {
+      set({ combatLogs: addLog(state.combatLogs, { text: '引導中，無法施展技能', type: 'system' }) });
+      return false;
+    }
     if (!skillMeetsWeaponRequirement(skill, weaponType)) {
       set({ combatLogs: addLog(state.combatLogs, { text: `${skill.name} 需要對應武器`, type: 'system' }) });
       return false;
@@ -1598,11 +1623,15 @@ export function createGameStore(session: Session) {
       set({ combatLogs: addLog(state.combatLogs, { text: `${skill.name} MP 不足`, type: 'system' }) });
       return false;
     }
+    if (!hasSkillRage(skill, char.rage ?? 0)) {
+      set({ combatLogs: addLog(state.combatLogs, { text: `${skill.name} 怒氣不足`, type: 'system' }) });
+      return false;
+    }
     if (isSkillHpBlocked(skill, char.hp)) {
       set({ combatLogs: addLog(state.combatLogs, { text: `${skill.name} 血量不足`, type: 'system' }) });
       return false;
     }
-    if (!canUseSkill(skill, char.mp, gameNow(), cooldownReduction)) {
+    if (!canUseSkill(skill, char.mp, gameNow(), cooldownReduction, undefined, char.rage ?? 0)) {
       set({ combatLogs: addLog(state.combatLogs, { text: `${skill.name} 冷卻中`, type: 'system' }) });
       return false;
     }
@@ -1637,8 +1666,9 @@ export function createGameStore(session: Session) {
     const skill = resolveSkill(baseSkill, allGear, char, state.activeEffects);
     const cooldownReduction = getSkillCooldownReduction(char, allGear, state.activeEffects);
     if (isPlayerSilenced(state.activeEffects, now)) return false;
+    if ((session.loop.channelUntil ?? 0) > now) return false;
     const effMaxMp = getEffectiveMaxMp(char, state.equippedGear, state.activeEffects);
-    if (!canUseSkill(skill, char.mp, now, cooldownReduction, char.hp)) return false;
+    if (!canUseSkill(skill, char.mp, now, cooldownReduction, char.hp, char.rage ?? 0)) return false;
     const mpCost = skill.mpCost;
 
     const newSkills = [...state.skills];
@@ -1667,7 +1697,8 @@ export function createGameStore(session: Session) {
     const hpCost = resolveSelfHpCost(skill, char.hp, getEffectiveMaxHp(char, state.equippedGear, state.activeEffects));
     const mpAfter = resolveMpAfterSelfCast(skill, char.mp, effMaxMp);
     const mpRestored = mpAfter - (char.mp - mpCost);
-    const newChar = { ...char, mp: mpAfter, hp: char.hp - hpCost };
+    const rageCast = resolveRageOnSelfCast(skill, char.rage ?? 0, getRageMax(allGear));
+    const newChar = { ...char, mp: mpAfter, hp: char.hp - hpCost, ...(char.rage !== undefined || skill.rageGain ? { rage: rageCast.rage } : {}) };
     // 魔力護盾施放時顯示當下減傷 %（`23-class-magic.md` § 23.5）
     const manaShieldMax = skill.buffModifiers?.find(m => m.stat === MANA_SHIELD_STAT)?.value;
     const parts = [
@@ -1689,7 +1720,7 @@ export function createGameStore(session: Session) {
         category: buffCategoryOf(skill),
         type: 'buff',
         target: 'player',
-        modifiers: skill.buffModifiers ?? [],
+        modifiers: rageCast.modifiers,
         startTime: now,
         duration: buffDuration,
         tags: [],
@@ -2096,7 +2127,7 @@ export function createGameStore(session: Session) {
       case 'refill_all_buffs': {
         const next = nextRefillBuff(action, {
           skills: state.skills, activeEffects: state.activeEffects, now,
-          mp: char.mp, hp: char.hp,
+          mp: char.mp, hp: char.hp, rage: char.rage ?? 0,
           cooldownReduction: getSkillCooldownReduction(char, allGear, state.activeEffects),
         });
         if (next) get().castSelfSkill(next);
@@ -2598,40 +2629,6 @@ export function createGameStore(session: Session) {
     saveGame(get(), session);
   },
 
-  acceptQuest: (questId) => {
-    const char = get().character;
-    if (!char) return;
-    const updated = acceptQuestAction(char, questId);
-    set({ character: updated });
-    saveGame(get(), session);
-  },
-
-  completeQuest: (questId) => {
-    const state = get();
-    const char = state.character;
-    if (!char) return;
-    const { character: updated, rewardItem } = completeQuestAction(char, questId);
-    if (!rewardItem) return;
-
-    const rewardItemId = getItemId(rewardItem);
-    if (rewardItemId == null) return;
-
-    let newBag = state.bagItems;
-    if (!hasBagItem(newBag, rewardItemId)
-      && getBagUsedSlots(newBag, state.inventory, state.equippedGear) >= getBagMaxSlots(state.equippedGear)) {
-      return;
-    }
-    newBag = addBagItem(newBag, rewardItemId, 1);
-
-    // Remove quest materials from bag
-    const questMaterialId = getItemId(QUEST_MATERIAL_NAME);
-    if (questMaterialId != null) newBag = newBag.filter(b => b.itemId !== questMaterialId);
-
-    const questStats = { ...get().statistics, questsCompleted: get().statistics.questsCompleted + 1 };
-    set({ character: updated, bagItems: newBag, statistics: questStats });
-    saveGame(get(), session);
-  },
-
   /** 只取傳入任務的 id，從自己的任務板取任務（§ 97.2） */
   acceptAdventurerQuest: (requested) => {
     const state = get();
@@ -2884,7 +2881,7 @@ export function createGameStore(session: Session) {
       const prerequisites = pickCraftPrerequisites(recipe, sources, prerequisiteIds);
       if (!prerequisites) return { ok: false, message: '請選擇前置裝備' };
 
-      const affixes = generateCraftAffixes(getAffixCategoryForSlot(recipe.slot, recipe.type), recipe);
+      const affixes = generateCraftAffixes(getAffixCategoryForSlot(recipe.slot, recipe.type), recipe, char.className);
       const fields = rollNewInstanceFields(recipe, { channel: 'craft', className: char.className, chosen: chosenAbility });
       return commitCraft(session, get, set, {
         recipe, kind: 'normal', materials: recipe.craftMaterials, prerequisites, goldCost: requirements.gold.need,
@@ -3049,6 +3046,7 @@ export function createGameStore(session: Session) {
     const ctx: SigilContext = {
       category: getAffixCategoryForSlot(item.slot, item.type),
       charLevel: char.level,
+      ownerClass: char.className,
       maxAffixTier: item.maxAffixTier,
       quality: item.quality ?? 0,
       weaponBaseDamage: getWeaponBaseDamage(item),
@@ -3166,29 +3164,6 @@ export function createGameStore(session: Session) {
     const plan = planStarChart(char.starChart ?? [], nodeIds, char.className, char.level);
     if ('error' in plan) return false;
     return commitStarChart(get, set, plan.allocated, plan.refunded);
-  },
-
-  learnClassSkill: (skillId) => {
-    const state = get();
-    const char = state.character;
-    if (!char) return false;
-
-    const def = CLASS_SKILLS.find(s => s.id === skillId && s.className === char.className);
-    if (!def) return false;
-    if (char.level < def.requiredLevel) return false;
-    if (state.skills.some(s => s.id === def.id)) return false;
-    if (findLearnedSameTierClassSkill(def, state.skills.map(s => s.id))) return false;
-    const sources = getCraftSources(state);
-    if (getMaterialTotal(sources, def.bookItemId) < 1) return false;
-
-    const skills = [...state.skills, { ...def.skill, lastUsedAt: 0 }];
-    set({
-      ...drawnMaterialsPatch(drawCraftMaterials([{ itemId: def.bookItemId, amount: 1 }], sources)),
-      skills,
-      character: { ...char, skills },
-    });
-    get().saveState();
-    return true;
   },
 
   learnBasicMagic: (skillId) => {
@@ -3512,7 +3487,7 @@ export function processMonsterDeath(
   logs.push({ text: `獲得 ${expGained} 經驗值`, type: 'system' });
   if (char.level > prevLevel) {
     logs.push({ text: `升級！等級 ${prevLevel} → ${char.level}`, type: 'system' });
-    // Lv30 開放時起點自動點上（`56-star-chart.md` § 56.1）
+    // 開放時起點自動點上（`56-star-chart.md` § 56.1）
     char.starChart = normalizeStarAllocation(char.starChart ?? [], char.className, char.level);
     const { equippedGear, activeEffects } = get();
     char.hp = getEffectiveMaxHp(char, equippedGear, activeEffects);
@@ -3563,7 +3538,7 @@ export function processMonsterDeath(
     const drops = !withDrops
       ? noDrops
       : rank !== 'normal'
-        ? await rollBossDrops(defeatedMonsterName, char.id!, areaLevel, { drop_rate: dropBonuses.drop_rate, gold_rate: dropBonuses.gold_rate, pressure_mult: pressureDropMult, affix_drop_mult: affixDropMult, affix_gold_mult: affixGoldExpMult }, session.repo, takeBetter, char.className, rank)
+        ? await rollBossDrops(defeatedMonsterName, char.id!, areaLevel, { drop_rate: dropBonuses.drop_rate, gold_rate: dropBonuses.gold_rate, pressure_mult: pressureDropMult, affix_drop_mult: affixDropMult, affix_gold_mult: affixGoldExpMult }, session.repo, takeBetter, char.className)
         : await rollDrops(dropAreaId, char.id!, { drop_rate: dropBonuses.drop_rate, gold_rate: dropBonuses.gold_rate, pressure_mult: pressureDropMult, affix_drop_mult: affixDropMult, affix_gold_mult: affixGoldExpMult }, false, dead.level, session.repo, takeBetter, char.className);
     // 天賦格走獨立實例表，不進 characterBag（`51-auto-talent.md` § 51.11）。
     // 不佔背包格，所以不需要容量檢查，撿不到的情況不存在。
@@ -3635,21 +3610,6 @@ export function processMonsterDeath(
     // 競技場的擊殺不計任務與懸賞進度（`55-arena.md` § 55.3）
     // 以擊殺當下的位置判定：同一 tick 死亡已被傳回城鎮時仍算競技場
     const inArena = dropRegion?.type === 'arena';
-
-    // 任務進度：跑腿（擊殺數）
-    if (!inArena) char2 = updateErrandProgress(char2, dropAreaId, 1);
-
-    // 任務進度：收集（素材掉落）
-    if (!inArena && rollQuestMaterialDrop(char2, defeatedMonsterName)) {
-      const questMaterialId = getItemId(QUEST_MATERIAL_NAME);
-      if (questMaterialId != null
-        && (hasBagItem(newBag, questMaterialId)
-          || getBagUsedSlots(newBag, newEquipInv, state2.equippedGear) < getBagMaxSlots(state2.equippedGear))) {
-        newBag = addBagItem(newBag, questMaterialId, 1);
-      }
-      char2 = updateCollectProgress(char2, 1);
-      logs2.push({ text: `獲得 ${QUEST_MATERIAL_NAME}`, type: 'loot' });
-    }
 
     // 冒險者工會任務進度
     let advQuests = inArena ? state2.adventurerQuests : updateAdvQuestProgress(state2.adventurerQuests, dropAreaId, defeatedMonsterName, 1);
@@ -3821,7 +3781,6 @@ async function writeSave(state: GameState, mapPos: { x: number; y: number }, ses
     mp: char.mp,
     gold: char.gold,
     skills: state.skills,
-    quests: char.quests ?? [],
     bonusAttributes: char.bonusAttributes,
     starChart: char.starChart ?? [],
     currentArea: char.currentArea,

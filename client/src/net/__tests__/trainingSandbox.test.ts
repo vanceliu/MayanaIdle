@@ -202,7 +202,7 @@ describe('沙盒中的戰鬥與量測', () => {
         exp: 0, expToNext: 1_000_000,
         baseAttributes: { STR: 30, AGI: 20, VIT: 20, SPI: 10, INT: 10, CHA: 10 },
         bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
-        skills: [], quests: [], areaEnteredAt: 0, createdAt: 0,
+        skills: [], areaEnteredAt: 0, createdAt: 0,
       } as Character,
       skills: [], combatLogs: [],
     });

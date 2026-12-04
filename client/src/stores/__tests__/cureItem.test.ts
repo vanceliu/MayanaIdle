@@ -35,7 +35,6 @@ function testCharacter(): Character {
     currentRegion: 'dawn-plains',
     currentFloor: null,
     skills: [],
-    quests: [],
     areaEnteredAt: NOW,
     createdAt: NOW,
     userId: 1,

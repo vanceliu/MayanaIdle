@@ -51,6 +51,8 @@ export interface ArpgEngineState {
    * （要等冷卻、等走進射程），每 tick 傳一次的話呼叫端無從得知哪一幀真的用掉了它。
    */
   manualSkillId: string | null;
+  /** 引導中的技能（`23-class-magic.md` § 23.9 旋風斬）：剩餘下數與下一下的時間 */
+  channel: { skill: Skill; ticksLeft: number; nextTickAt: number } | null;
 }
 
 export function createArpgEngine(): ArpgEngineState {
@@ -59,6 +61,7 @@ export function createArpgEngine(): ArpgEngineState {
     monsters: new Map(),
     active: false,
     manualSkillId: null,
+    channel: null,
   };
 }
 
@@ -96,13 +99,14 @@ function resolveManualAttackSkill(
   now: number,
   cooldownReduction: number,
   weaponType: string | undefined,
+  rage: number,
 ): Skill | null {
   if (!skillId) return null;
   const skill = skills.find(s => s.id === skillId);
   if (!skill || skill.type !== 'attack') return null;
   if (!skillMeetsWeaponRequirement(skill, weaponType)) return null;
   if (isSkillHpBlocked(skill, hp)) return null;
-  return canUseSkill(skill, mp, now, cooldownReduction) ? skill : null;
+  return canUseSkill(skill, mp, now, cooldownReduction, undefined, rage) ? skill : null;
 }
 
 export interface ArpgTickInput {
@@ -137,6 +141,10 @@ export interface PlayerAttackEvent {
   attackType?: MonsterAttackType;
   /** 突進落點（`41-arpg-combat.md` § 3.6）。目標已在相鄰格時不帶 */
   dashTo?: Position;
+  /** 普攻每下傷害倍率，無條件捨去（閃避反擊的等級，`56-star-chart.md` § 56.5）；省略為 1 */
+  damageScale?: number;
+  /** 引導的後續下數：不扣消耗、不重置冷卻（§ 23.9 旋風斬） */
+  channelTick?: boolean;
 }
 
 export interface MonsterAttackEvent {
@@ -208,7 +216,7 @@ export function tickArpgEngine(
    */
   // 沉默中無法施展技能（`24-buff-debuff.md` § 24.5.1a）
   let manualSkill = isPlayerSilenced(activeEffects) ? null : resolveManualAttackSkill(
-    engine.manualSkillId, skills, character.mp, character.hp, gameNow(), cooldownReduction, weaponType,
+    engine.manualSkillId, skills, character.mp, character.hp, gameNow(), cooldownReduction, weaponType, character.rage ?? 0,
   );
 
   let hasExecutableAction = true;
@@ -265,6 +273,21 @@ export function tickArpgEngine(
 
   // Tick player combat FSM（暈眩中暫停攻擊計時器）
   const playerStunned = isPlayerStunned(activeEffects);
+
+  // 引導（§ 23.9 旋風斬）：每隔一段時間自動打一下；暈眩中斷；期間不做出手判定
+  const now = gameNow();
+  const channel = engine.channel;
+  if (channel && playerStunned) engine.channel = null;
+  else if (channel && now >= channel.nextTickAt) {
+    const targetIds = resolveTargets(engine, { type: 'skill', skillId: channel.skill.id }, skills, playerPos, channel.skill.range ?? weaponRange);
+    if (targetIds.length > 0) {
+      events.push({ type: 'player_attack', action: { type: 'skill', skillId: channel.skill.id }, targetMonsterIds: targetIds, skill: channel.skill, attackType: attackConfig.attackType, channelTick: true });
+    }
+    channel.ticksLeft--;
+    channel.nextTickAt += channel.skill.channelIntervalMs ?? 0;
+    if (channel.ticksLeft <= 0) engine.channel = null;
+  }
+  const channeling = !!engine.channel;
   pruneUnreachable(engine.playerCtx, gameNow());
   const playerResult = tickPlayerCombat(
     engine.playerCtx,
@@ -287,7 +310,7 @@ export function tickArpgEngine(
     });
   }
 
-  if (playerResult.action === 'attack') {
+  if (playerResult.action === 'attack' && !channeling) {
     // Use combat script to decide attack action
     const scriptCtx: CombatScriptContext = {
       character,
@@ -376,6 +399,10 @@ export function tickArpgEngine(
             attackType: attackConfig.attackType,
             ...(retreatTo ? { dashTo: retreatTo } : {}),
           });
+          // 引導技：這一下是第 1 下，之後由引擎每隔一段時間自動補打
+          if (skill?.channelTicks && skill.channelTicks > 1) {
+            engine.channel = { skill, ticksLeft: skill.channelTicks - 1, nextTickAt: gameNow() + (skill.channelIntervalMs ?? 0) };
+          }
         }
       }
     } else {

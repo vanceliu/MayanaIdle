@@ -5,9 +5,10 @@ import { describe, it, expect } from 'vitest';
 import {
   STAR_CLASS_ORDER, STAR_EDGES, STAR_NODES, STAR_NODE_BY_ID,
   KEYSTONE_CAP, exceedsKeystoneCap, normalizeStarAllocation, planStarChart, starPathTo, starPoints,
-  starRefundCostPerPoint, starSkillLevel, starStartNodeId, sumStarEffects, unspentStarPoints,
+  starLearnedClassSkillIds, starRefundCostPerPoint, starSkillLevel, starStartNodeId, sumStarEffects, unspentStarPoints,
 } from '../starChart';
 import { CLASS_SKILLS } from '../classSkills';
+import type { ClassName } from '../character';
 
 
 describe('盤面結構（§ 56.6）', () => {
@@ -19,9 +20,9 @@ describe('盤面結構（§ 56.6）', () => {
     }
   });
 
-  it('節點數：起點 5、星點 269、星座 45、命星 17', () => {
+  it('節點數：起點 5、星點 234、星座 45、命星 17', () => {
     const count = (kind: string) => STAR_NODES.filter(n => n.kind === kind).length;
-    expect([count('start'), count('point'), count('constellation'), count('keystone')]).toEqual([5, 269, 45, 17]);
+    expect([count('start'), count('point'), count('constellation'), count('keystone')]).toEqual([5, 234, 45, 17]);
   });
 
   it('跨職業屬性支線：r360 → 星點 → 星座（死路）', () => {
@@ -108,7 +109,7 @@ describe('盤面結構（§ 56.6）', () => {
       expect(ends).toHaveLength(7);
     }
     const viaChain0 = new Set(starPathTo('knight-magic0-level1', new Set(['knight-start']))!.concat('knight-start', 'knight-keystone'));
-    expect(starPathTo('knight-magic6-level1', viaChain0)).toHaveLength(4);
+    expect(starPathTo('knight-magic6-level1', viaChain0)).toHaveLength(3);
     expect(normalizeStarAllocation([...viaChain0, 'knight-magic6-level1'], 'knight', 120)).not.toContain('knight-magic6-level1');
   });
 
@@ -119,41 +120,42 @@ describe('盤面結構（§ 56.6）', () => {
     }
   });
 
-  it('閃避反擊、冷卻縮減沒有技能節點；其餘職業技能各有 2 強化＋2 等級', () => {
-    for (const s of CLASS_SKILLS) {
+  it('每招職業技能一條技能線：生效（等級門檻＝學習等級）→ 等級 +1 → 等級 +1', () => {
+    // 戰士隨 season2 星盤開放，不在 Season 1 盤面（`04-character.md` § 4.13）
+    for (const s of CLASS_SKILLS.filter(d => d.className !== 'warrior')) {
       const nodes = STAR_NODES.filter(n => n.effects.some(e => e.key.startsWith(`skill:${s.id}:`)));
-      if (s.id === 'dodge-counter' || s.id === 'cd-reduce') expect(nodes).toHaveLength(0);
-      else expect(nodes).toHaveLength(4);
+      expect(nodes.map(n => n.effects[0].key), s.id).toEqual([`skill:${s.id}:learn`, `skill:${s.id}:level`, `skill:${s.id}:level`]);
+      expect(nodes[0].requiredLevel, s.id).toBe(s.requiredLevel);
+      expect(nodes.slice(1).every(n => n.requiredLevel === undefined), s.id).toBe(true);
     }
   });
 
-  it('裂傷斬、血濺咒殺的技能線節點顯示冷卻秒數變化；其餘技能照數值顯示', () => {
-    const texts = (i: number) => ['boost0', 'level0', 'boost1', 'level1'].map(k => STAR_NODE_BY_ID.get(`knight-magic${i}-${k}`)!.effects[0].text);
-    expect(texts(1)).toEqual([
-      '裂傷斬 冷卻 20s → 17s', '裂傷斬 等級 +1、冷卻 17s → 14s', '裂傷斬 冷卻 14s → 11s', '裂傷斬 等級 +1、冷卻 11s → 8s',
-    ]);
-    expect(texts(5)[3]).toBe('血濺咒殺 等級 +1、冷卻 14s → 12s');
-    expect(texts(0)).toEqual([undefined, undefined, undefined, undefined]);
+  it('技能線節點文字：生效顯示學會；等級含冷卻（逐招指定的顯示秒數變化）', () => {
+    const texts = (i: number) => ['learn', 'level0', 'level1'].map(k => STAR_NODE_BY_ID.get(`knight-magic${i}-${k}`)!.effects[0].text);
+    expect(texts(1)).toEqual(['學會 裂傷斬', '裂傷斬 等級 +1、冷卻 20s → 14s', '裂傷斬 等級 +1、冷卻 14s → 8s']);
+    expect(texts(5)[2]).toBe('血濺咒殺 等級 +1、冷卻 16s → 12s');
+    expect(texts(0)).toEqual(['學會 盾擊', '盾擊 等級 +1、冷卻 −10%', '盾擊 等級 +1、冷卻 −10%']);
+    expect(STAR_NODE_BY_ID.get('thief-magic6-level0')!.effects[0].text).toBeUndefined();
   });
 });
 
 describe('點數（§ 56.1）', () => {
-  it('Lv30 開放，Lv N 共 N − 29 點', () => {
-    expect(starPoints(29)).toBe(0);
-    expect(starPoints(30)).toBe(1);
-    expect(starPoints(75)).toBe(46);
-    expect(starPoints(120)).toBe(91);
+  it('Lv10 開放，Lv N 共 N − 9 點', () => {
+    expect(starPoints(9)).toBe(0);
+    expect(starPoints(10)).toBe(1);
+    expect(starPoints(75)).toBe(66);
+    expect(starPoints(120)).toBe(111);
   });
 
   it('洗點每點＝等級 × 1000', () => {
     expect(starRefundCostPerPoint(75)).toBe(75000);
   });
 
-  it('未點點數：未滿 Lv30 為 0；起點算已點', () => {
-    expect(unspentStarPoints({ level: 29 })).toBe(0);
-    expect(unspentStarPoints({ level: 30, starChart: [starStartNodeId('elf')] })).toBe(0);
-    expect(unspentStarPoints({ level: 33, starChart: [starStartNodeId('elf')] })).toBe(3);
-    expect(unspentStarPoints({ level: 33, starChart: [] })).toBe(4);
+  it('未點點數：未滿 Lv10 為 0；起點算已點', () => {
+    expect(unspentStarPoints({ level: 9 })).toBe(0);
+    expect(unspentStarPoints({ level: 10, starChart: [starStartNodeId('elf')] })).toBe(0);
+    expect(unspentStarPoints({ level: 13, starChart: [starStartNodeId('elf')] })).toBe(3);
+    expect(unspentStarPoints({ level: 13, starChart: [] })).toBe(4);
   });
 });
 
@@ -170,8 +172,8 @@ describe('存檔整理', () => {
   });
 
   it('未開放為空；超出點數依 BFS 順序截斷且仍相連', () => {
-    expect(normalizeStarAllocation(['knight-start'], 'knight', 29)).toEqual([]);
-    const a = normalizeStarAllocation(['knight-r360', 'knight-r300', 'knight-r240'], 'knight', 31);
+    expect(normalizeStarAllocation(['knight-start'], 'knight', 9)).toEqual([]);
+    const a = normalizeStarAllocation(['knight-r360', 'knight-r300', 'knight-r240'], 'knight', 11);
     expect(a).toEqual(['knight-start', 'knight-r360']);
   });
 });
@@ -235,7 +237,7 @@ describe('套用整份配點（§ 56.7）', () => {
   it('斷開、缺起點、超出點數、型別錯誤一律拒絕', () => {
     expect(planStarChart([], ['knight-start', 'knight-r300'], 'knight', 40)).toEqual({ error: 'invalid' });
     expect(planStarChart([], ['knight-r360'], 'knight', 40)).toEqual({ error: 'invalid' });
-    expect(planStarChart([], ['knight-start', 'knight-r360', 'knight-r300'], 'knight', 31)).toEqual({ error: 'points' });
+    expect(planStarChart([], ['knight-start', 'knight-r360', 'knight-r300'], 'knight', 11)).toEqual({ error: 'points' });
     expect(planStarChart([], 'knight-start', 'knight', 40)).toEqual({ error: 'shape' });
     expect(planStarChart([], [1], 'knight', 40)).toEqual({ error: 'shape' });
   });
@@ -258,5 +260,44 @@ describe('命星上限（§ 56.6）', () => {
     expect(planStarChart([], four, 'knight', 120)).toEqual({ error: 'keystones' });
     expect(normalizeStarAllocation(four, 'knight', 120).filter(id => keystoneIds.includes(id))).toHaveLength(3);
     expect(planStarChart([], three, 'knight', 120)).toMatchObject({ refunded: 0 });
+  });
+});
+
+describe('職業技能生效節點（§ 56.4、§ 56.5）', () => {
+  const line = (cls: ClassName, i: number) => [`${cls}-magic${i}-learn`, `${cls}-magic${i}-level0`, `${cls}-magic${i}-level1`];
+  const toHub = (cls: ClassName) => starPathTo(`${cls}-hub`, new Set([starStartNodeId(cls)]))!;
+  const withLine = (cls: ClassName, i: number) => [starStartNodeId(cls), ...toHub(cls), ...line(cls, i)];
+
+  it('等級未達生效節點門檻：整理時丟掉該節點與其後節點；路徑不經過', () => {
+    expect(normalizeStarAllocation(withLine('thief', 4), 'thief', 49)).not.toContain('thief-magic4-learn');
+    expect(normalizeStarAllocation(withLine('thief', 4), 'thief', 50)).toEqual(expect.arrayContaining(line('thief', 4)));
+    const atHub = new Set([starStartNodeId('thief'), ...toHub('thief')]);
+    expect(starPathTo('thief-magic4-level1', atHub, 49)).toBeNull();
+    expect(starPathTo('thief-magic4-level1', atHub, 50)).toHaveLength(3);
+  });
+
+  it('生效節點學會本職業技能；他職業的不算', () => {
+    expect(starLearnedClassSkillIds(withLine('thief', 4), 'thief')).toEqual(['backstab']);
+    expect(starLearnedClassSkillIds([starStartNodeId('knight'), ...toHub('thief'), ...line('thief', 4)], 'knight')).toEqual([]);
+  });
+
+  it('同職業同級的生效節點只能點一個（`23-class-magic.md` § 23.1）', () => {
+    const backstab = CLASS_SKILLS.find(d => d.id === 'backstab')!;
+    const sameTier = { ...backstab, id: 'test-same-tier' };
+    CLASS_SKILLS.push(sameTier);
+    try {
+      const fakeLearn = STAR_NODE_BY_ID.get('thief-magic3-learn')!;
+      const original = fakeLearn.effects[0];
+      fakeLearn.effects[0] = { ...original, key: 'skill:test-same-tier:learn' };
+      try {
+        const both = [...withLine('thief', 4), ...line('thief', 3)];
+        const kept = normalizeStarAllocation(both, 'thief', 120);
+        expect(kept.filter(id => id === 'thief-magic4-learn' || id === 'thief-magic3-learn')).toHaveLength(1);
+      } finally {
+        fakeLearn.effects[0] = original;
+      }
+    } finally {
+      CLASS_SKILLS.splice(CLASS_SKILLS.indexOf(sameTier), 1);
+    }
   });
 });

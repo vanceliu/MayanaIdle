@@ -99,7 +99,6 @@ describe('TownBlacksmith - Crafting', () => {
         currentRegion: 'neutral-town',
         currentFloor: null,
         skills: [],
-        quests: [],
         areaEnteredAt: Date.now(),
         createdAt: Date.now(),
         userId: 1,

@@ -13,7 +13,7 @@ function char(className: ClassName, level: number, extra: Partial<Character> = {
     name: 'T', className, level, exp: 0, expToNext: 100, hp: 1, mp: 1,
     baseAttributes: { ...CLASS_BASE_ATTRIBUTES[className] }, bonusAttributes: { ...zero },
     gold: 0, currentArea: 'neutral-town', currentZone: 'newbie-neutral', currentRegion: 'neutral-town',
-    currentFloor: null, skills: [], quests: [], areaEnteredAt: 0, createdAt: 0, userId: 1, ...extra,
+    currentFloor: null, skills: [], areaEnteredAt: 0, createdAt: 0, userId: 1, ...extra,
   };
 }
 

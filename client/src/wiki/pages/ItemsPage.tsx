@@ -1,9 +1,8 @@
 import { useState, useMemo } from 'react';
 import { ITEM_DEFINITIONS } from '../../db/seed';
-import { useDropSourceForItem, useRegions, getAreaDisplayName, getAreaDropRateText, getDropRate, formatRatePercent } from '../hooks/useWikiData';
+import { useDropSourceForItem, useRegions, getAreaDisplayName, getAreaDropRateText, getDropRate } from '../hooks/useWikiData';
 import { BUFF_POTION_BOSS_DROP_VALUE, BUFF_POTION_ITEM_IDS } from '../../models/buffPotion';
 import { DROP_TABLE_SEEDS, BOSS_DROP_TABLE_SEEDS, MONSTER_SEEDS } from '../../db/seed';
-import { ALL_CLASS_SKILL_BOOKS, getSkillBookLevels, SKILL_BOOK_DROP_RATE } from '../../systems/classSkillBookDrop';
 import { monsterRank } from '../../models/monster';
 import { MONSTER_RANK_LABEL } from '../monsterRankMark';
 import { Link, useParams } from 'react-router-dom';
@@ -188,42 +187,7 @@ function ItemDetail({ name }: { name: string }) {
     return BOSS_DROP_TABLE_SEEDS.filter(d => d.itemTemplateId === itemDef.id);
   }, [name]);
 
-  const skillBookEntry = ALL_CLASS_SKILL_BOOKS.find(b => b.itemId === item?.id);
-
   const regions = useRegions();
-
-  const skillBookDropSources = useMemo(() => {
-    if (!skillBookEntry) return [];
-    const bookLevel = skillBookEntry.level;
-    const sources: { label: string; area: string; rate: string }[] = [];
-    const matchedAreas = new Set<string>();
-
-    // 找出所有對應等級的區域
-    for (const region of regions) {
-      if (region.type === 'town') continue;
-      if (region.floors && region.floors.length > 0) {
-        for (const floor of region.floors) {
-          if (getSkillBookLevels(floor.levelMax).includes(bookLevel)) {
-            const areaId = `${region.id}-${floor.floor}f`;
-            matchedAreas.add(areaId);
-            sources.push({ label: getAreaDisplayName(areaId), area: areaId, rate: `基礎 ${formatRatePercent(SKILL_BOOK_DROP_RATE.normal)}` });
-          }
-        }
-      } else if (getSkillBookLevels(region.levelMax).includes(bookLevel)) {
-        matchedAreas.add(region.id);
-        sources.push({ label: getAreaDisplayName(region.id), area: region.id, rate: `基礎 ${formatRatePercent(SKILL_BOOK_DROP_RATE.normal)}` });
-      }
-    }
-
-    // 那些區域中的 Boss 與獨特魔物（`23-class-magic.md` § 23.1）
-    for (const m of MONSTER_SEEDS) {
-      const rank = monsterRank(m);
-      if (rank === 'normal' || !matchedAreas.has(m.area)) continue;
-      sources.push({ label: `${m.name}（${MONSTER_RANK_LABEL[rank]}）`, area: m.area, rate: `基礎 ${formatRatePercent(SKILL_BOOK_DROP_RATE[rank])}` });
-    }
-
-    return sources;
-  }, [skillBookEntry, regions]);
 
   const nonTownAreas = useMemo(() => {
     const townIds = new Set(regions.filter(r => r.type === 'town').map(r => r.id));
@@ -346,40 +310,7 @@ function ItemDetail({ name }: { name: string }) {
           </div>
         </>
       ) : (
-        !item.buyPrice && skillBookDropSources.length === 0 && bossDropSources.length === 0 && <p style={{ color: 'var(--text-dim)' }}>無掉落資料（可能為任務獎勵或特殊取得）</p>
-      )}
-
-      {skillBookDropSources.length > 0 && (
-        <>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: 8 }}>怪物掉落：</p>
-          <div className="wiki-table-wrap">
-            <table className="wiki-table">
-              <thead>
-                <tr>
-                  <th>區域</th>
-                  <th>掉落機率</th>
-                  <th>數量</th>
-                </tr>
-              </thead>
-              <tbody>
-                {skillBookDropSources.map((s, i) => (
-                  <tr key={`skill-${i}`}>
-                    <td>
-                      <Link className="wiki-link" to={`/wiki/maps/${s.area}`}>
-                        {s.label}
-                      </Link>
-                    </td>
-                    <td className="cell-number">{s.rate}</td>
-                    <td className="cell-number">1</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p style={{ color: 'var(--text-dim)', fontSize: 'var(--fs-xs)', marginTop: 4 }}>
-            不區分職業，從該級的共同池隨機一本；區域可掉多個級別時各級獨立判定
-          </p>
-        </>
+        !item.buyPrice && bossDropSources.length === 0 && <p style={{ color: 'var(--text-dim)' }}>無掉落資料（可能為任務獎勵或特殊取得）</p>
       )}
 
       {bossDropSources.length > 0 && (

@@ -1,10 +1,11 @@
 import { formatMagicAttack, getWeaponRange, isRangedWeapon, SLOT_NAMES } from '../models/equipment';
 import type { EquipmentInstance, EquipmentTemplate } from '../models/equipment';
-import { formatAffixDisplay, formatAffixDisplayParts, getAffixCategoryOf, getWeaponBaseDamage, isSpecialAffixType, isTierlessAffixType, shouldBoldAffix, AFFIX_SOCKETS, getAffixSockets, countSocketedAffixes, type Affix, type DisplayPart } from '../models/affix';
+import { isAffixVoidFor, formatAffixDisplay, formatAffixDisplayParts, getAffixCategoryOf, getWeaponBaseDamage, isSpecialAffixType, isTierlessAffixType, shouldBoldAffix, AFFIX_SOCKETS, getAffixSockets, countSocketedAffixes, type Affix, type DisplayPart } from '../models/affix';
 import { formatUniqueAffixDisplay } from '../models/uniqueAffix';
 import { formatAbilityDisplayParts } from '../models/ability';
 import { ATTRIBUTE_NAMES_ZH } from '../models/attributes';
 import { useGameStore } from '../stores/gameStore';
+import { CLASS_NAMES_ZH } from '../models/character';
 import { useAltHeld } from '../hooks/useAltHeld';
 import { getEffectiveGearArray, getUnmetAttributes, isAbilitySuppressed, isUniqueAffixSuppressed } from '../systems/gear';
 import { AttributeRequirement } from './AttributeRequirement';
@@ -108,6 +109,7 @@ export function EquipmentDetail({ item, hint, compact, templates }: EquipmentDet
   // 「裝備Tier」與「詞綴 Tier」同為 1~7 但意義不同，標籤必須寫清楚（`06-equipment-acquire.md` § 6A.1）
   const tierLevel = templates ? getEquipmentInstanceTierLevel(item, templates) : 0;
   const unmet = useUnmetAttributes(item);
+  const viewerClass = useGameStore(s => s.character?.className);
   const frozen = unmet.length > 0;
   const classMismatch = useClassMismatch(item.requiredClass);
   const uniqueSuppressed = useUniqueAffixSuppressed(item);
@@ -131,10 +133,11 @@ export function EquipmentDetail({ item, hint, compact, templates }: EquipmentDet
       // § 7.3.2 滾到該 Tier 上限的詞綴以粗體標示；額外屬性無 Tier，一律粗體
       <div
         key={key}
-        className={`equip-detail-affix tier-${affix.tier}${shouldBoldAffix(affix, affixCategory) ? ' max-roll' : ''}${affix.sealed ? ' sealed' : ''}`}
+        className={`equip-detail-affix tier-${affix.tier}${shouldBoldAffix(affix, affixCategory) ? ' max-roll' : ''}${affix.sealed ? ' sealed' : ''}${isAffixVoidFor(affix.type, viewerClass) ? ' void' : ''}`}
         title={isTierlessAffixType(affix.type) ? '印記只能重骰，不能升階' : undefined}
       >
         <DisplayParts parts={formatAffixDisplayParts(affix, item.quality, weaponBaseDamage, affixCategory)} showRange={showRange} />
+        {isAffixVoidFor(affix.type, viewerClass) && `（${CLASS_NAMES_ZH[viewerClass!]}無效）`}
       </div>
     )
   );

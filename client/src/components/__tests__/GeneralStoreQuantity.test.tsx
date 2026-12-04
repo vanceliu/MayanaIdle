@@ -29,7 +29,7 @@ function testCharacter(gold: number): Character {
     gold,
     currentArea: 'neutral-town', currentZone: 'newbie-neutral',
     currentRegion: 'neutral-town', currentFloor: null,
-    skills: [], quests: [],
+    skills: [],
     areaEnteredAt: 0, createdAt: 0, userId: 1, id: 1,
   };
 }

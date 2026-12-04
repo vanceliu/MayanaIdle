@@ -229,13 +229,13 @@ describe('BuffBar — 角色 Debuff（§ 24.8.2）', () => {
   });
 });
 
-describe('怒氣、平靜顯示當下數值（`07-affix-ability.md` § 7S.7）', () => {
+describe('堅毅、平靜顯示當下數值（`07-affix-ability.md` § 7S.7）', () => {
   it('以數值取代倒數秒數', () => {
     const now = Date.now();
     useGameStore.setState({
       character: null,
       activeEffects: [
-        createBuff({ category: 'ability-rage', name: '怒氣', startTime: now, duration: 8000,
+        createBuff({ category: 'ability-rage', name: '堅毅', startTime: now, duration: 8000,
           modifiers: [{ stat: 'rage_decay', value: 10, isPercent: false }] }),
         createBuff({ category: 'ability-calm', name: '平靜', startTime: now - 5500, duration: 3_600_000,
           modifiers: [{ stat: 'calm_rate', value: 7, isPercent: false }] }),

@@ -1,8 +1,6 @@
 import { EQUIPMENT_SEEDS } from '../db/seed/equipmentSeeds';
 import { isArmorEquipment } from '../models/equipment';
-import { getItemId } from '../models/items';
 import { SPELLBOOK_FRAGMENT_ID, SPELLBOOK_RECIPES } from '../models/magicAcademy';
-import { QUEST_MATERIAL_NAME } from '../models/quest';
 import { SIGIL_DEFINITIONS, SIGIL_USAGE_LABEL } from '../models/sigil';
 
 /**
@@ -59,7 +57,7 @@ const USAGE_MAP: Map<number, CraftUsage> = (() => {
 
 /**
  * 裝備配方以外的用途（`30-items.md` § 製作用途標記）：印記師加工、獨特製作、
- * 魔法學院合成、職業任務。**各自由來源資料反查，不手寫 id**。
+ * 魔法學院合成。**各自由來源資料反查，不手寫 id**。
  * 一個道具可同時有多種用途（魔法書碎片兼進 T4 配方）。
  */
 const SPECIAL_USES: Map<number, string[]> = (() => {
@@ -86,10 +84,6 @@ const SPECIAL_USES: Map<number, string[]> = (() => {
   }
 
   for (const id of [SPELLBOOK_FRAGMENT_ID, ...SPELLBOOK_RECIPES.map(r => r.materialItemId)]) add(id, '魔法學院合成魔法書');
-
-  const questMaterialId = getItemId(QUEST_MATERIAL_NAME);
-  if (questMaterialId == null) throw new Error(`任務素材不存在：${QUEST_MATERIAL_NAME}`);
-  add(questMaterialId, '冒險者工會職業任務');
 
   return uses;
 })();

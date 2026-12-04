@@ -19,6 +19,9 @@
  * 用法：npx vite-node scripts/simulateReaperFight.mts [--class=a,b] [--runs=N] [--proxy-samples=N] [--star=<policy>]
  */
 import { tickWorld } from '../src/systems/worldTick';
+import { RAGE_PER_HP_PERCENT, setRagePerHpPercent } from '../src/models/rage';
+import { setOffhandWeaponAffixPercent } from '../src/models/affix';
+import { getRageMax, setDualWieldAttackSpeedPercent } from '../src/systems/combat';
 import { createMapInstance, attachInstance } from '../src/systems/mapInstance';
 import { createMonsterFromTemplate } from '../src/systems/monsterSpawn';
 import { createMonsterCombatContext } from '../src/systems/monsterCombatFSM';
@@ -108,6 +111,15 @@ const HEAL_POWER = new Map((process.argv.find(a => a.startsWith('--heal-power=')
 const healPower = (s: { id: string; power: number }) => HEAL_POWER.get(s.id) ?? Math.round(s.power * HEAL_SCALE);
 /** 武器不帶隨機技能（對照用） */
 const NO_ABILITY = process.argv.includes('--no-ability');
+/** `--rage-per-hp=N`：戰士被命中時每 1% 最大 HP 得到的怒氣（`23-class-magic.md` § 23.9） */
+const RAGE_PER_HP_ARG = Number(process.argv.find(a => a.startsWith('--rage-per-hp='))?.split('=')[1]);
+if (Number.isFinite(RAGE_PER_HP_ARG) && RAGE_PER_HP_ARG > 0) setRagePerHpPercent(RAGE_PER_HP_ARG);
+/** `--dual-speed=N`：戰士雙持的攻速加成 %（`21-combat-formula.md` § 21.3） */
+const DUAL_SPEED_ARG = Number(process.argv.find(a => a.startsWith('--dual-speed='))?.split('=')[1]);
+if (Number.isFinite(DUAL_SPEED_ARG)) setDualWieldAttackSpeedPercent(DUAL_SPEED_ARG);
+/** `--offhand-affix=N`：雙持左手武器的詞綴計入比例 %（試算） */
+const OFFHAND_AFFIX_ARG = Number(process.argv.find(a => a.startsWith('--offhand-affix='))?.split('=')[1]);
+if (Number.isFinite(OFFHAND_AFFIX_ARG)) setOffhandWeaponAffixPercent(OFFHAND_AFFIX_ARG);
 const TRACE_LOG_LINES = 40;
 setProxySamples(Number.isFinite(PROXY_SAMPLES_ARG) && PROXY_SAMPLES_ARG > 0 ? PROXY_SAMPLES_ARG : 200);
 
@@ -136,6 +148,9 @@ interface FightResult {
   lowMpRatio: number;
   /** 直接傷害依來源（普攻／技能名） */
   damageBy: Record<string, number>;
+  /** 戰士：平均怒氣、怒氣超過上限一半的時間比例 */
+  rageAvg: number;
+  rageHalfRatio: number;
 }
 
 const MANA_SHIELD_LOG = /魔力護盾承擔 (\d+) 傷害/;
@@ -180,11 +195,14 @@ function fightOnce(setup: FightSetup, seed: number): FightResult {
 
     const r: FightResult = {
       won: false, died: false, ms: 0, minHpPercent: 100, damageTaken: 0, potionsUsed: 0,
-      dodges: 0, manaShieldAbsorbed: 0, counters: 0, lifesteal: 0, actions: {}, lowMpRatio: 0, damageBy: {},
+      dodges: 0, manaShieldAbsorbed: 0, counters: 0, lifesteal: 0, actions: {}, lowMpRatio: 0, damageBy: {}, rageAvg: 0, rageHalfRatio: 0,
     };
     const reaperHpBefore = () => reaper.currentHp;
     const maxMp = getEffectiveMaxMp(character, setup.gear, setup.effects);
     let lowMpTicks = 0;
+    let rageSum = 0;
+    let rageHalfTicks = 0;
+    const rageMax = getRageMax(Object.values(setup.gear));
     const trace: string[] = [];
     while (r.ms < FIGHT_TIMEOUT_MS) {
       useGameStore.setState({ combatLogs: [] });
@@ -232,6 +250,8 @@ function fightOnce(setup: FightSetup, seed: number): FightResult {
       }
       r.minHpPercent = Math.min(r.minHpPercent, (gs.character!.hp / maxHp) * 100);
       if (gs.character!.mp < maxMp * 0.1) lowMpTicks++;
+      rageSum += gs.character!.rage ?? 0;
+      if ((gs.character!.rage ?? 0) * 2 > rageMax) rageHalfTicks++;
       if (reaper.currentHp <= 0) {
         r.won = true;
         break;
@@ -239,6 +259,8 @@ function fightOnce(setup: FightSetup, seed: number): FightResult {
     }
     r.potionsUsed = ORANGE_POTIONS - getPotionCount(useGameStore.getState().bagItems, 'orange');
     r.lowMpRatio = lowMpTicks / Math.max(1, r.ms / TICK_MS);
+    r.rageAvg = rageSum / Math.max(1, r.ms / TICK_MS);
+    r.rageHalfRatio = rageHalfTicks / Math.max(1, r.ms / TICK_MS);
     return r;
   });
 }
@@ -398,6 +420,13 @@ for (const row of rows) {
   const dmgSum = Object.values(dmg).reduce((a, b) => a + b, 0) || 1;
   const winMs = row.results.filter(r => r.won).map(r => r.ms);
   console.log(`- 擊殺平均：${fmt(winMs.reduce((a, b) => a + b, 0) / Math.max(1, winMs.length) / 1000, 3)}s`);
+  if (row.results.some(r => r.rageAvg > 0)) {
+    const n = row.results.length;
+    console.log(`- 怒氣：平均 ${fmt(row.results.reduce((s, r) => s + r.rageAvg, 0) / n)}、超過上限一半 ${fmt(row.results.reduce((s, r) => s + r.rageHalfRatio, 0) / n * 100)}% 的時間（每 1% 最大 HP 得 ${RAGE_PER_HP_PERCENT} 點）`);
+  }
+  const perAction = Object.entries(totals).filter(([, c]) => c > 0)
+    .map(([k, c]) => `${k} ${fmt(row.results.reduce((sum, r) => sum + (r.damageBy[k] ?? 0), 0) / c)}`);
+  console.log(`- 每次出手平均傷害：${perAction.join('、')}`);
   console.log(`- 傷害來源：${['普攻', '職業技能', '基礎魔法', 'DoT／其他'].map(k => `${k} ${fmt(((dmg[k] ?? 0) / dmgSum) * 100)}%`).join('、')}`
     + `${Object.values(DOT_GROUP).filter(k => dmg[k]).map(k => `、${k} ${fmt((dmg[k] / dmgSum) * 100)}%`).join('')}`);
   console.log(`- 非武器部位攻擊詞綴排名：${row.ranking.join(' > ') || '（無）'}`);

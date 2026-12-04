@@ -6,7 +6,8 @@
  *
  * `gameLoopTick` 是本機（一人實例）的組合入口；server 由 `systems/worldTick.ts` 逐層呼叫。
  */
-import { starStat } from './combat';
+import { getRageMax, starStat } from './combat';
+import { usesRage } from '../models/rage';
 import { tickArenaRun } from './arenaRun';
 import { isInArena } from '../models/arena';
 import type { Position, MapData } from '../models/mapControl';
@@ -278,6 +279,7 @@ interface MoveSpeedCache {
   base: unknown;
   bonus: unknown;
   star: unknown;
+  rage: number | undefined;
   multiplier: number;
 }
 
@@ -289,16 +291,20 @@ export function getMoveSpeedMultiplier(session: Session): number {
   if (!character) return 1;
   const hit = moveSpeedCache.get(session);
   if (hit && hit.gear === equippedGear && hit.effects === activeEffects
-    && hit.base === character.baseAttributes && hit.bonus === character.bonusAttributes && hit.star === character.starChart) {
+    && hit.base === character.baseAttributes && hit.bonus === character.bonusAttributes && hit.star === character.starChart
+    && hit.rage === character.rage) {
     return hit.multiplier;
   }
   // 跑速詞綴＋星盤跑速%（不屈之星，`56-star-chart.md` § 56.6）
-  const bonus = collectAffixBonuses(getEffectiveGearArray(character, activeEffects, equippedGear)).move_speed
-    + starStat(character, 'moveSpeedPct');
+  const gearArray = getEffectiveGearArray(character, activeEffects, equippedGear);
+  const affixes = collectAffixBonuses(gearArray);
+  // 戰士專屬詞綴「怒氣跑速」：怒氣滿時（`07-affix.md` § 7.6）
+  const rageFull = usesRage(character.className) && (character.rage ?? 0) >= getRageMax(gearArray);
+  const bonus = affixes.move_speed + (rageFull ? affixes.rage_full_speed : 0) + starStat(character, 'moveSpeedPct');
   const multiplier = 1 + bonus / 100;
   moveSpeedCache.set(session, {
     gear: equippedGear, effects: activeEffects,
-    base: character.baseAttributes, bonus: character.bonusAttributes, star: character.starChart, multiplier,
+    base: character.baseAttributes, bonus: character.bonusAttributes, star: character.starChart, rage: character.rage, multiplier,
   });
   return multiplier;
 }

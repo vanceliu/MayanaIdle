@@ -27,7 +27,6 @@ function createTestCharacter(overrides: Partial<Character> = {}): Character {
     areaEnteredAt: Date.now(),
     createdAt: Date.now(),
     userId: 1,
-    quests: [],
     ...overrides,
   };
 }

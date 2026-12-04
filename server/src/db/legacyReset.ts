@@ -1,5 +1,5 @@
 /**
- * 星盤大改版的清檔遷移（`45-legacy-archive.md` § 45.1、§ 45.2）：
+ * 換季的清檔遷移（`45-legacy-archive.md` § 45.1、§ 45.2）：
  * 所有角色、帳號倉庫、公會產生完整文字快照寫入 `legacy_archives`，再清空遊玩資料；帳號保留。
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -7,25 +7,36 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { restrictFile } from '../secretFile';
 
-/** 執行清檔的 schema 版本 */
+/** 0.9.0 星盤大改版的清檔（封存 Season 0） */
 export const LEGACY_RESET_VERSION = 15;
+/** 1.0.0 換季的清檔（封存 Season 1） */
+export const SEASON2_RESET_VERSION = 18;
+/** 會清檔的 schema 版本 */
+export const SEASON_RESET_VERSIONS: readonly number[] = [LEGACY_RESET_VERSION, SEASON2_RESET_VERSION];
+/** 當季編號；建角寫入 `characters.season_id` */
+export const CURRENT_SEASON = 2;
+
+/** 從 `schemaBefore` 遷移到 `latest` 之間會不會清檔（清檔前要備份） */
+export function needsResetBackup(schemaBefore: number, latest: number): boolean {
+  return schemaBefore > 0 && SEASON_RESET_VERSIONS.some(v => v > schemaBefore && v <= latest);
+}
 
 /** 清檔前把資料庫整份複製到備份目錄；回傳備份檔路徑 */
 export function backupBeforeLegacyReset(db: DatabaseSync, dbPath: string, backupDir: string, now = new Date()): string {
   mkdirSync(backupDir, { recursive: true });
   db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-  const file = join(backupDir, `mayana-before-star-chart-${now.toISOString().replace(/[:.]/g, '-')}.sqlite`);
+  const file = join(backupDir, `mayana-before-season-reset-${now.toISOString().replace(/[:.]/g, '-')}.sqlite`);
   copyFileSync(dbPath, file);
   restrictFile(file);
   return file;
 }
 
-/** 清空的遊玩資料表；`users`、`sessions`、`server_meta`、`schema_version`、`legacy_archives` 保留 */
-export const LEGACY_RESET_TABLES = [
+/** 清空的遊玩資料表；`users`、`sessions`、`server_meta`、`schema_version`、`legacy_*`、`ip_allowlist` 保留 */
+export const LEGACY_RESET_TABLES: readonly string[] = [
   'characters', 'equipment_instances', 'character_bag', 'warehouses', 'warehouse_gold',
   'talent_slots', 'mailbox', 'character_prefs', 'bag_layouts', 'talent_bag_layouts', 'mail_purge',
   'guilds', 'guild_members', 'guild_warehouse_items', 'arena_records',
-] as const;
+];
 
 type Row = Record<string, unknown>;
 const parse = (rows: Row[]) => rows.map(r => ({ id: r.id, ...JSON.parse(String(r.data)) as Row }));
@@ -48,8 +59,29 @@ export function createLegacyArchiveTable(db: DatabaseSync): void {
   `);
 }
 
-/** `dataVersion`：封存時的 server schema 版本；`season`：被封存的這一季（遺產頁以 `Season N` 分組） */
-export function archiveAndResetForStarChart(db: DatabaseSync, dataVersion: number, season: number, now = Date.now()): void {
+export function createLegacyStarBoardTable(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS legacy_star_boards (
+      season INTEGER PRIMARY KEY,
+      archived_at INTEGER NOT NULL,
+      payload TEXT NOT NULL
+    );
+  `);
+}
+
+export interface SeasonResetOptions {
+  /** 封存時的 server schema 版本 */
+  dataVersion: number;
+  /** 被封存的這一季（遺產頁以 `Season N` 分組） */
+  season: number;
+  tables: readonly string[];
+  /** 該季凍結的星盤盤面 JSON；有封存角色時寫入 `legacy_star_boards` */
+  starBoard?: string;
+  now?: number;
+}
+
+export function archiveAndResetSeason(db: DatabaseSync, options: SeasonResetOptions): void {
+  const { dataVersion, season, tables, starBoard, now = Date.now() } = options;
   createLegacyArchiveTable(db);
   const insertRow = db.prepare(`INSERT INTO legacy_archives
     (user_id, type, label, class_name, level, data_version, season, archived_at, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -66,7 +98,8 @@ export function archiveAndResetForStarChart(db: DatabaseSync, dataVersion: numbe
   const guildMembers = all('SELECT character_id, guild_id, name, class_name, level, joined_at FROM guild_members');
   const guilds = all('SELECT id, name, leader_character_id, created_at, warehouse_gold FROM guilds');
 
-  for (const c of all('SELECT id, user_id, data FROM characters')) {
+  const characters = all('SELECT id, user_id, data FROM characters');
+  for (const c of characters) {
     const id = Number(c.id);
     const character = JSON.parse(String(c.data)) as Row;
     const membership = guildMembers.find(m => Number(m.character_id) === id);
@@ -114,5 +147,10 @@ export function archiveAndResetForStarChart(db: DatabaseSync, dataVersion: numbe
     insert.run(Number(leaderUser), 'guild', String(g.name), null, null, dataVersion, now, JSON.stringify(payload));
   }
 
-  for (const table of LEGACY_RESET_TABLES) db.exec(`DELETE FROM ${table}`);
+  if (starBoard && characters.length > 0) {
+    createLegacyStarBoardTable(db);
+    db.prepare('INSERT OR REPLACE INTO legacy_star_boards (season, archived_at, payload) VALUES (?, ?, ?)').run(season, now, starBoard);
+  }
+
+  for (const table of tables) db.exec(`DELETE FROM ${table}`);
 }

@@ -7,8 +7,6 @@ import { MONSTER_SEEDS } from '../../../db/seed';
 import { UNIQUE_MONSTER_DROPS } from '../../../db/seed/dropSeeds';
 import { getItemById } from '../../../models/items';
 import { UNIQUE_SPAWN_NOTE } from '../../monsterRankMark';
-import { formatRatePercent } from '../../hooks/useWikiData';
-import { ALL_CLASS_SKILL_BOOKS, SKILL_BOOK_DROP_RATE } from '../../../systems/classSkillBookDrop';
 
 /**
  * @vitest-environment jsdom
@@ -69,13 +67,5 @@ describe('道具頁的獨特材料', () => {
     expect(within(row).getAllByRole('cell')[1].textContent).toBe('10.0%');
     expect(screen.getAllByText(/獨特配方/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/無掉落資料/)).toBeNull();
-  });
-
-  it('職業技能書列出同區域獨特魔物的掉率（`23-class-magic.md` § 23.1）', () => {
-    const book = ALL_CLASS_SKILL_BOOKS.find(b => b.level === 3)!;
-    renderItem(getItemById(book.itemId)!.name);
-    const uniqueRows = screen.getAllByRole('link', { name: /（獨特魔物）$/ }).map(a => a.closest('tr') as HTMLElement);
-    expect(uniqueRows.length).toBeGreaterThan(0);
-    for (const row of uniqueRows) expect(within(row).getAllByRole('cell')[1].textContent).toBe(`基礎 ${formatRatePercent(SKILL_BOOK_DROP_RATE.unique)}`);
   });
 });

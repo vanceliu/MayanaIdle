@@ -9,6 +9,8 @@ import type { Attributes } from './attributes';
 import { ATTRIBUTE_KEYS } from './attributes';
 import type { ActiveEffect, StatModifier } from './effect';
 import { random } from '../core/rng';
+import type { ClassName } from './character';
+import { usesRage } from './rage';
 
 export type UniqueAffixType =
   // 武器（§ 7T.5）
@@ -157,9 +159,9 @@ export function getUniqueAffixPool(template: { id?: number; slot: string; tier?:
   return pool ? UNIQUE_AFFIX_POOLS[pool] : [];
 }
 
-/** 實例生成時抽一條（§ 7T.2）。非 T7 回 undefined */
-export function rollUniqueAffix(template: { id?: number; slot: string; tier?: number }): UniqueAffix | undefined {
-  const pool = getUniqueAffixPool(template);
+/** 實例生成時抽一條（§ 7T.2）。非 T7 回 undefined；戰士排除命中回魔（`07-affix.md` § 7.6） */
+export function rollUniqueAffix(template: { id?: number; slot: string; tier?: number }, ownerClass?: ClassName): UniqueAffix | undefined {
+  const pool = getUniqueAffixPool(template).filter(t => !(ownerClass && usesRage(ownerClass) && t === 'hit_mana'));
   if (pool.length === 0) return undefined;
   const type = pool[Math.floor(random() * pool.length)];
   const range = getUniqueAffixDefinition(type).range;
