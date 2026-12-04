@@ -525,20 +525,30 @@ export function syncMonsterContexts(
   }
 }
 
-/** 引擎狀態 → 戰鬥腳本看到的怪（只留活怪，帶 id 與位置） */
-function buildScriptMonsters(engine: ArpgEngineState): ScriptMonsterView[] {
+function toScriptMonster(id: string, m: ArpgMonster): ScriptMonsterView {
+  return {
+    id,
+    instance: m.instance,
+    position: m.mapMonster.position,
+    casting: m.combatCtx.state === 'casting',
+  };
+}
+
+/** 引擎狀態 → 天賦判定看到的怪（只留活怪，帶 id 與位置） */
+export function buildScriptMonsters(engine: ArpgEngineState): ScriptMonsterView[] {
   const views: ScriptMonsterView[] = [];
   for (const [id, m] of engine.monsters) {
-    if (m.instance.currentHp > 0) {
-      views.push({
-        id,
-        instance: m.instance,
-        position: m.mapMonster.position,
-        casting: m.combatCtx.state === 'casting',
-      });
-    }
+    if (m.instance.currentHp > 0) views.push(toScriptMonster(id, m));
   }
   return views;
+}
+
+/** FSM 當前目標（常駐天賦的目標條件用，`51-auto-talent.md` § 51.4.6）。沒有或已死亡時為 undefined */
+export function getCurrentTargetView(engine: ArpgEngineState): ScriptMonsterView | undefined {
+  const id = engine.playerCtx.targetMonsterId;
+  const m = id ? engine.monsters.get(id) : undefined;
+  if (!id || !m || m.instance.currentHp <= 0) return undefined;
+  return toScriptMonster(id, m);
 }
 
 function resolveTargets(

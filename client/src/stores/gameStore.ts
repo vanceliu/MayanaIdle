@@ -82,6 +82,7 @@ import type { CharacterStatistics } from '../models/statistics';
 import { createDefaultStatistics, normalizeStatistics } from '../models/statistics';
 import { getHpRegen, getMpRegen, HP_REGEN_INTERVAL_MS, MP_REGEN_INTERVAL_MS } from '../systems/regen';
 import { evaluatePersistentScript, evaluateEmergencyRetreat, skillMeetsWeaponRequirement, type PersistentScriptContext, type EmergencyRetreatContext } from '../systems/scriptRunner';
+import { buildScriptMonsters, getCurrentTargetView } from '../systems/arpgEngine';
 import { pushSelfCastFx } from '../systems/selfCastFx';
 import { shareBuffWithParty, shareHealWithParty, teammateHpPercents } from '../systems/partySupport';
 import type { ScriptRule, EmergencyRetreat } from '../models/scriptEngine';
@@ -1996,6 +1997,9 @@ export function createGameStore(session: Session) {
       hpHistory: hpSamples,
       weightPercent: getWeightPercent(char, allGear, state.bagItems, state.activeEffects),
       teammateHpPercents: teammateHpPercents(session),
+      // 進地圖（`attachInstance`）前 session 還沒有戰鬥狀態
+      target: session.combat ? getCurrentTargetView(session.combat.engine) : undefined,
+      monsters: session.combat ? buildScriptMonsters(session.combat.engine) : undefined,
     };
 
     // 規則來自天賦格（`51-auto-talent.md`），不再讀 template 的規則陣列

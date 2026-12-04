@@ -196,7 +196,7 @@ details summary { cursor: pointer; color: var(--text-dim); font-size: 12px; marg
 `;
 
 const SCRIPT = String.raw`
-const S = { token: localStorage.getItem('mayana.adminToken'), tab: 'status', data: {}, msg: null, err: false };
+const S = { token: localStorage.getItem('mayana.adminToken'), tab: 'status', data: {}, msg: null, err: false, charUser: null };
 const el = (q) => document.querySelector(q);
 
 async function api(path, body, method) {
@@ -231,7 +231,10 @@ async function load() {
     if (S.tab === 'players') S.data.players = (await api('players')).players;
     if (S.tab === 'users' || S.tab === 'mail') S.data.users = await api('users');
     if (S.tab === 'users') S.data.allowlist = (await api('ip-allowlist')).entries;
-    if (S.tab === 'characters' || S.tab === 'mail') S.data.characters = (await api('characters')).characters;
+    if (S.tab === 'characters' || S.tab === 'mail') {
+      const byUser = S.tab === 'characters' && S.charUser ? '?userId=' + S.charUser.id : '';
+      S.data.characters = (await api('characters' + byUser)).characters;
+    }
     if (S.tab === 'config') S.data.config = (await api('config')).keys;
     render();
   });
@@ -292,7 +295,7 @@ function body() {
       '<h2>帳號</h2>' +
       '<table><tr><th>ID</th><th>帳號</th><th>角色數</th><th>狀態</th><th></th></tr>' +
       d.users.map(u => '<tr><td>' + u.id + '</td><td>' + esc(u.username) + '</td>' +
-        '<td>' + u.characters + '</td>' +
+        '<td>' + (u.characters ? '<button onclick="doUserCharacters(' + u.id + ')">' + u.characters + '</button>' : '0') + '</td>' +
         '<td>' + (u.online ? '<span class="pill on">在線</span> ' : '') +
         (u.bannedUntil ? '<span class="pill warn">封鎖中</span>' : '') +
         (u.hasPassword ? '' : ' <span class="pill">未設密碼</span>') +
@@ -303,10 +306,13 @@ function body() {
   }
   if (S.tab === 'characters') {
     const list = S.data.characters || [];
-    return '<div class="row"><input id="q" placeholder="搜尋角色名稱"><button onclick="doSearch()">搜尋</button></div>' +
-      '<table><tr><th>ID</th><th>名稱</th><th>職業</th><th>等級</th><th>位置</th><th>金幣</th><th></th></tr>' +
-      list.map(c => '<tr><td>' + c.id + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.className) + '</td><td>' + c.level + '</td>' +
-        '<td>' + esc(c.regionId) + '</td><td>' + c.gold + '</td>' +
+    return '<div class="row"><input id="q" placeholder="搜尋角色名稱或帳號"><button onclick="doSearch()">搜尋</button></div>' +
+      (S.charUser ? '<div class="row"><span>帳號 ' + esc(S.charUser.username) + ' 的角色</span>' +
+        '<button onclick="clearUserFilter()">清除篩選</button></div>' : '') +
+      '<table><tr><th>ID</th><th>名稱</th><th>帳號</th><th>職業</th><th>等級</th><th>位置</th><th></th></tr>' +
+      list.map(c => '<tr><td>' + c.id + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.username) + '</td>' +
+        '<td>' + esc(c.className) + '</td><td>' + c.level + '</td>' +
+        '<td>' + esc(c.regionId) + '</td>' +
         '<td><button onclick="doDetail(' + c.id + ')">查看</button></td></tr>').join('') + '</table>';
   }
   if (S.tab === 'mail') {
@@ -373,7 +379,7 @@ function detailModal() {
     '<div class="detail-top"><div class="kv2">' +
       kv('職業', v.className) + kv('等級', c.level) + kv('金幣', (c.gold ?? 0).toLocaleString()) + kv('經驗', c.exp) +
       (v.combat ? kv('HP 上限', v.combat.maxHp) + kv('MP 上限', v.combat.maxMp) : '') +
-      kv('位置', c.regionId + (c.floor ? '（' + c.floor + 'F）' : '')) + kv('ID', c.id) + kv('帳號 ID', c.userId) + kv('UUID', c.uuid) +
+      kv('位置', c.regionId + (c.floor ? '（' + c.floor + 'F）' : '')) + kv('ID', c.id) + kv('帳號', c.username ?? '-') + kv('帳號 ID', c.userId) + kv('UUID', c.uuid) +
       kv('建立', time(c.createdAt)) + kv('最後上線', time(c.lastSeenAt)) +
     '</div><div class="pawn">' + v.appearanceSvg + '</div></div>' +
     grid('裝備中', items.equipped) + grid('背包', items.bag) + (items.storage.length ? grid('倉庫', items.storage) : '') +
@@ -500,7 +506,14 @@ function render() {
   el('#app').innerHTML = view() + (S.msg ? '<div class="msg' + (S.err ? ' err' : '') + '">' + esc(S.msg) + '</div>' : '') + detailModal();
 }
 
-window.go = (tab) => { S.tab = tab; S.msg = null; S.data.character = null; load(); };
+window.go = (tab) => { S.tab = tab; S.msg = null; S.data.character = null; S.charUser = null; load(); };
+window.doUserCharacters = (id) => {
+  const u = (S.data.users ? S.data.users.users : []).find(x => x.id === id);
+  S.tab = 'characters'; S.msg = null; S.data.character = null;
+  S.charUser = { id, username: u ? u.username : '#' + id };
+  load();
+};
+window.clearUserFilter = () => { S.charUser = null; load(); };
 window.doLogin = () => guard(async () => {
   const r = await api('login', { username: el('#u').value, password: el('#p').value });
   S.token = r.token; localStorage.setItem('mayana.adminToken', r.token); S.msg = null; load();
@@ -539,7 +552,7 @@ window.doRemoveAllow = (i) => guard(async () => {
   await api('ip-allowlist/remove', { ip });
   say('已移除 ' + ip); load();
 });
-window.doSearch =() => guard(async () => { S.data.characters = (await api('characters?q=' + encodeURIComponent(el('#q').value))).characters; render(); });
+window.doSearch =() => guard(async () => { S.charUser = null; S.data.characters = (await api('characters?q=' + encodeURIComponent(el('#q').value))).characters; render(); });
 window.doDetail = (id) => guard(async () => { S.data.character = await api('character?id=' + id); render(); });
 function placeTip(html, r) {
   const tip = el('#tip');

@@ -8,6 +8,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.9.15',
+    date: '2026-12-04',
+    changes: [
+      '常駐天賦可判斷目標：HP、Boss、獨特魔物、debuff、詠唱、距離等',
+      '常駐天賦可判斷場上：指定種族／元素、怪物平均 HP',
+      '可設定「目標詠唱時開盾」這類針對怪物動作的 buff',
+    ],
+  },
+  {
     version: '0.9.14',
     date: '2026-11-27',
     changes: [
@@ -43,17 +52,6 @@ export const PATCH_NOTES: PatchNote[] = [
       '冰霧強化吃技能元素傷害與技能回血',
       '星盤點滿後，技能數值仍顯示黃色',
       '「暗」屬性改名為「闇」',
-    ],
-  },
-  {
-    version: '0.9.10',
-    date: '2026-11-23',
-    changes: [
-      '新增 36 種獨特魔物，有專屬掉落與獨特材料',
-      '鐵匠鋪新增「獨特製作」，製作保證高 Tier 的 (獨) 裝備',
-      '競技場入場改為只收金幣',
-      '懸賞改為每份 6 張（普通 3、Boss 3）',
-      '騎士、妖精職業技能改為 I／II／III 等級',
     ],
   },
 ];

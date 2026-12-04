@@ -1,4 +1,4 @@
-import { COMBAT_CONDITION_HINTS, DEFAULT_NEAR_SELF_RADIUS, SCRIPT_DEBUFF_LABELS } from '../models/scriptEngine';
+import { COMBAT_CONDITION_HINTS, DEFAULT_NEAR_SELF_RADIUS, SCRIPT_DEBUFF_LABELS, TARGET_CONDITION_TYPES, FIELD_CONDITION_TYPES } from '../models/scriptEngine';
 import type { TalentRuleDef } from '../models/talent';
 
 /**
@@ -64,7 +64,14 @@ export const COMBAT_ACTION_DESC: Record<string, string> = {
   close_in: '貼近目標到指定距離',
 };
 
+/** 常駐的目標條件（§ 51.4.6）：只看交戰中的當前目標，不取最近的一隻 */
+const NO_TARGET_NOTE = '。沒有交戰中的當前目標時不成立';
+
 export const PERSISTENT_CONDITION_DESC: Record<string, string> = {
+  ...Object.fromEntries(TARGET_CONDITION_TYPES.map(t => [t, COMBAT_CONDITION_DESC[t] + NO_TARGET_NOTE])),
+  ...Object.fromEntries(FIELD_CONDITION_TYPES.map(t => [t, COMBAT_CONDITION_DESC[t]])),
+  monster_hp_below: `當前目標的 HP 百分比${NO_TARGET_NOTE}`,
+  monster_hp_above: `當前目標的 HP 百分比${NO_TARGET_NOTE}`,
   always: '無條件觸發',
   hp_below: '自身 HP 百分比',
   hp_above: '自身 HP 百分比',

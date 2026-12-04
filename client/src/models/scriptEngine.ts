@@ -42,15 +42,97 @@ export const MONSTER_DEBUFF_TAG_LABELS: Record<string, string> = {
   taunt: '挑釁',
 };
 
+// === Target Condition Types ===
+
+/**
+ * 目標血量／身分／狀態／距離條件（`51-auto-talent.md` § 51.4.6）：戰鬥 ∪ 常駐，判定的是主目標。
+ * 主目標的解析規則兩邊不同，見 `systems/scriptRunner.ts` 的 `checkTargetCondition`。
+ */
+export const TARGET_CONDITION_TYPES = [
+  'monster_hp_below',
+  'monster_hp_above',
+  'target_attack_type',
+  'target_race',
+  'target_element',
+  'target_size',
+  'target_is_boss',
+  /** 目標是獨特魔物（`25-monster-system.md` § 25.13） */
+  'target_is_unique',
+  'target_defense',
+  'target_level_diff',
+  'target_range_gt',
+  'target_has_debuff',
+  'target_lacks_debuff',
+  /** 目標帶有／沒有指定強化詞綴（`25-monster-system.md` § 25.12.6） */
+  'target_has_affix',
+  'target_lacks_affix',
+  'target_cc_immune',
+  'target_shielded',
+  /** 目標正在詠唱前搖（`25-monster-system.md` § 25.11） */
+  'target_casting',
+  'target_distance',
+] as const;
+
+export type TargetConditionType = typeof TARGET_CONDITION_TYPES[number];
+
+export function isTargetCondition<C extends { type: string }>(
+  condition: C,
+): condition is C & { type: TargetConditionType } {
+  return (TARGET_CONDITION_TYPES as readonly string[]).includes(condition.type);
+}
+
+export const TARGET_CONDITION_LABELS: Record<TargetConditionType, string> = {
+  monster_hp_below: '目標 HP 低於',
+  monster_hp_above: '目標 HP 高於',
+  target_attack_type: '目標攻擊型別 ＝',
+  target_race: '目標種族 ＝',
+  target_element: '目標元素 ＝',
+  target_size: '目標體型 ＝',
+  target_is_boss: '目標是 Boss',
+  target_is_unique: '目標是獨特魔物',
+  target_defense: '目標防禦',
+  target_level_diff: '目標等級 － 自身',
+  target_range_gt: '目標射程 大於',
+  target_has_debuff: '目標身上有指定 debuff',
+  target_lacks_debuff: '目標身上沒有指定 debuff',
+  target_has_affix: '目標帶有指定強化詞綴',
+  target_lacks_affix: '目標沒有指定強化詞綴',
+  target_cc_immune: '目標控場免疫中',
+  target_shielded: '目標無敵中／帶護盾',
+  target_casting: '目標正在詠唱',
+  target_distance: '目標距離',
+};
+
+/** 場上條件（§ 51.4.6）：戰鬥 ∪ 常駐，看全場活著的怪，不看目標 */
+export const FIELD_CONDITION_TYPES = [
+  /** 場上存在指定種族／元素的怪 */
+  'field_has_race',
+  /** 場上怪物平均 HP 低於 X% */
+  'field_avg_hp_below',
+] as const;
+
+export type FieldConditionType = typeof FIELD_CONDITION_TYPES[number];
+
+export function isFieldCondition<C extends { type: string }>(
+  condition: C,
+): condition is C & { type: FieldConditionType } {
+  return (FIELD_CONDITION_TYPES as readonly string[]).includes(condition.type);
+}
+
+export const FIELD_CONDITION_LABELS: Record<FieldConditionType, string> = {
+  field_has_race: '場上存在指定種族／元素',
+  field_avg_hp_below: '場上怪物平均 HP 低於',
+};
+
 // === Combat Script Types ===
 
 export type CombatConditionType =
   | 'always'
+  | TargetConditionType
+  | FieldConditionType
   | 'monster_count_gte'
   | 'monsters_near_self_gte'
   | 'aoe_hit_count_gte'
-  | 'monster_hp_below'
-  | 'monster_hp_above'
   | 'mp_above'
   | 'mp_below'
   | 'skill_ready'
@@ -68,32 +150,7 @@ export type CombatConditionType =
   | 'buff_not_active'
   | 'speed_not_active'
   | 'debuff_active'
-  // === 戰鬥專屬，§ 51.4.6 ===
-  | 'target_distance'
-  | 'target_attack_type'
-  | 'target_race'
-  | 'target_element'
-  | 'target_size'
-  | 'target_is_boss'
-  /** 目標是獨特魔物（`25-monster-system.md` § 25.13） */
-  | 'target_is_unique'
-  | 'target_defense'
-  | 'target_level_diff'
-  | 'target_range_gt'
-  | 'hp_dropped_recently'
-  | 'target_has_debuff'
-  | 'target_lacks_debuff'
-  /** 目標帶有／沒有指定強化詞綴（`25-monster-system.md` § 25.12.6） */
-  | 'target_has_affix'
-  | 'target_lacks_affix'
-  /** 場上存在指定種族／元素的怪（§ 51.4.6 T6） */
-  | 'field_has_race'
-  /** 場上怪物平均 HP 低於 X%（§ 51.4.6 T6） */
-  | 'field_avg_hp_below'
-  | 'target_cc_immune'
-  | 'target_shielded'
-  /** 目標正在詠唱前搖（`25-monster-system.md` § 25.11） */
-  | 'target_casting';
+  | 'hp_dropped_recently';
 
 /** 數值比較方向。「目標距離 大於／小於 N」這種一條鑲材兩個方向的用它 */
 export type CompareMode = 'gt' | 'lt';
@@ -167,11 +224,11 @@ export interface CombatRule {
 
 export const COMBAT_CONDITION_LABELS: Record<CombatConditionType, string> = {
   always: '永遠',
+  ...TARGET_CONDITION_LABELS,
+  ...FIELD_CONDITION_LABELS,
   monster_count_gte: '攻擊範圍內怪物數 ≥',
   monsters_near_self_gte: '自身周圍怪物數 ≥',
   aoe_hit_count_gte: '本招命中數 ≥',
-  monster_hp_below: '目標 HP 低於',
-  monster_hp_above: '目標 HP 高於',
   mp_above: 'MP 高於',
   mp_below: 'MP 低於',
   skill_ready: '技能就緒',
@@ -186,26 +243,7 @@ export const COMBAT_CONDITION_LABELS: Record<CombatConditionType, string> = {
   buff_not_active: 'Buff 未激活',
   speed_not_active: '加速未激活',
   debuff_active: '狀態異常',
-  target_distance: '目標距離',
-  target_attack_type: '目標攻擊型別 ＝',
-  target_race: '目標種族 ＝',
-  target_element: '目標元素 ＝',
-  target_size: '目標體型 ＝',
-  target_is_boss: '目標是 Boss',
-  target_is_unique: '目標是獨特魔物',
-  target_defense: '目標防禦',
-  target_level_diff: '目標等級 － 自身',
-  target_range_gt: '目標射程 大於',
   hp_dropped_recently: 'HP 在 N 秒內下降超過',
-  field_has_race: '場上存在指定種族／元素',
-  field_avg_hp_below: '場上怪物平均 HP 低於',
-  target_has_debuff: '目標身上有指定 debuff',
-  target_lacks_debuff: '目標身上沒有指定 debuff',
-  target_has_affix: '目標帶有指定強化詞綴',
-  target_lacks_affix: '目標沒有指定強化詞綴',
-  target_cc_immune: '目標控場免疫中',
-  target_shielded: '目標無敵中／帶護盾',
-  target_casting: '目標正在詠唱',
 };
 
 /** 條件的補充說明，滑鼠移上去看得到（`03-combat.md` § 3.12） */
@@ -260,7 +298,10 @@ export type PersistentConditionType =
   | 'buff_remaining_below'
   | 'potion_cooldown_ready'
   | 'party_hp_below'
-  | 'hp_dropped_recently';
+  | 'hp_dropped_recently'
+  // 目標與場上條件（戰鬥 ∪ 常駐，§ 51.4.6）
+  | TargetConditionType
+  | FieldConditionType;
 
 export type PersistentActionType =
   | 'potion' | 'speed_potion' | 'buff_skill' | 'heal_skill' | 'cure_item'
@@ -276,9 +317,9 @@ export interface PersistentCondition {
   debuffType?: ScriptDebuffCondition;
   /** `monsters_near_self_gte` 用：以角色為圓心的半徑（格） */
   radius?: number;
-  /** `weapon_type_is`／`current_area_is`／`ability_meter` 用 */
+  /** `weapon_type_is`／`current_area_is`／`ability_meter`／目標與場上條件用 */
   match?: string;
-  /** `ability_meter` 用 */
+  /** `ability_meter`／`target_defense`／`target_level_diff`／`target_distance` 用 */
   compare?: CompareMode;
   /** `item_count_below`／`potion_cooldown_ready` 用。存 id 不存名稱（§ 99.1.7） */
   itemId?: number;
@@ -336,6 +377,8 @@ export const PERSISTENT_CONDITION_LABELS: Record<PersistentConditionType, string
   potion_cooldown_ready: '指定藥水冷卻已完成',
   party_hp_below: '隊友 HP 低於',
   hp_dropped_recently: 'HP 在 N 秒內下降超過',
+  ...TARGET_CONDITION_LABELS,
+  ...FIELD_CONDITION_LABELS,
 };
 
 export const PERSISTENT_ACTION_LABELS: Record<PersistentActionType, string> = {

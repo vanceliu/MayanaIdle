@@ -570,6 +570,8 @@ interface ScriptTemplate {
 | `speed_not_active` | — | 加速效果未激活 |
 | `skill_ready` | skillId | 指定技能冷卻完畢 |
 | `debuff_active` | debuffType | 指定狀態生效中（poison / bleed / curse_weaken / slow；curse_weaken 含沉默） |
+| `TARGET_CONDITION_TYPES` | 依條件 | 目標條件，與戰鬥共用 `checkTargetCondition`；目標＝`PersistentScriptContext.target`（`arpgEngine.getCurrentTargetView`），未帶時不成立 |
+| `FIELD_CONDITION_TYPES` | 依條件 | 場上條件，與戰鬥共用 `checkFieldCondition`；怪物＝`PersistentScriptContext.monsters`（`arpgEngine.buildScriptMonsters`） |
 
 ### 常駐天賦動作類型
 

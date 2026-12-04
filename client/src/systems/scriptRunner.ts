@@ -5,7 +5,10 @@ import type {
 } from '../models/scriptEngine';
 import { getMaxHp, getMaxMp } from './maxHpMp';
 import type { MonsterAffixId } from '../models/monsterAffix';
-import { SCRIPT_DEBUFF_TYPES, DEFAULT_NEAR_SELF_RADIUS } from '../models/scriptEngine';
+import {
+  SCRIPT_DEBUFF_TYPES, DEFAULT_NEAR_SELF_RADIUS,
+  isTargetCondition, isFieldCondition, type TargetConditionType, type FieldConditionType,
+} from '../models/scriptEngine';
 import type { MapData, Position } from '../models/mapControl';
 import { resolveActionTargets, resolvePrimaryTarget, type TargetCandidate } from './targeting';
 import { getDistance } from './lineOfSight';
@@ -196,6 +199,13 @@ function checkCombatCondition(
   const { skills, now } = ctx;
   const mpPercent = (): number => { const maxMp = maxMpOf(ctx); return maxMp > 0 ? (ctx.character.mp / maxMp) * 100 : 100; };
 
+  if (isTargetCondition(condition)) {
+    return checkTargetCondition(condition, getPrimaryTarget(ctx), {
+      character: ctx.character, activeEffects: ctx.activeEffects ?? [], now, playerPos: ctx.playerPos,
+    });
+  }
+  if (isFieldCondition(condition)) return checkFieldCondition(condition, ctx.monsters);
+
   switch (condition.type) {
     case 'always':
       return true;
@@ -225,16 +235,6 @@ function checkCombatCondition(
       const randomHits = action.type === 'skill' ? skills.find(s => s.id === action.skillId)?.randomHits : undefined;
       const count = randomHits ? Math.min(hits.length, randomHits) : hits.length;
       return count >= (condition.value ?? 1);
-    }
-    case 'monster_hp_below': {
-      const target = getPrimaryTarget(ctx);
-      if (!target) return false;
-      return (target.instance.currentHp / target.instance.maxHp) * 100 < (condition.value ?? 50);
-    }
-    case 'monster_hp_above': {
-      const target = getPrimaryTarget(ctx);
-      if (!target) return false;
-      return (target.instance.currentHp / target.instance.maxHp) * 100 > (condition.value ?? 50);
     }
     case 'mp_above':
       return mpPercent() > (condition.value ?? 0);
@@ -290,73 +290,61 @@ function checkCombatCondition(
       return ctx.character.currentArea === condition.match
         || ctx.character.currentRegion === condition.match;
 
-    // === 戰鬥專屬條件（§ 51.4.6）===
-    case 'target_distance': {
-      const target = getPrimaryTarget(ctx);
-      if (!target) return false;
-      const d = getDistance(ctx.playerPos, target.position);
-      return compareValue(d, condition.value ?? 0, condition.compare);
-    }
-    case 'target_attack_type': {
-      const target = getPrimaryTarget(ctx);
-      return !!target && target.instance.attackType === condition.match;
-    }
-    case 'target_race': {
-      const target = getPrimaryTarget(ctx);
-      return !!target && target.instance.race === condition.match;
-    }
-    /*
-     * 場上判定（§ 51.4.6 T6）：看的是**全場活著的怪**，不是當前目標。
-     * `match` 同時吃種族與元素 —— 兩者的取值不重疊，不必分成兩個條件。
-     */
-    case 'field_has_race':
-      return ctx.monsters.some(
-        m => m.instance.race === condition.match || m.instance.element === condition.match,
-      );
-    case 'field_avg_hp_below': {
-      if (ctx.monsters.length === 0) return false;
-      const total = ctx.monsters.reduce(
-        (sum, m) => sum + (m.instance.maxHp > 0 ? (m.instance.currentHp / m.instance.maxHp) * 100 : 0),
-        0,
-      );
-      return total / ctx.monsters.length < (condition.value ?? 0);
-    }
-    case 'target_element': {
-      const target = getPrimaryTarget(ctx);
-      return !!target && target.instance.element === condition.match;
-    }
-    case 'target_size': {
-      const target = getPrimaryTarget(ctx);
-      return !!target && target.instance.size === condition.match;
-    }
-    case 'target_is_boss': {
-      const target = getPrimaryTarget(ctx);
-      return !!target && target.instance.isBoss;
-    }
-    case 'target_is_unique': {
-      const target = getPrimaryTarget(ctx);
-      return !!target && target.instance.isUnique === true;
-    }
-    case 'target_defense': {
-      const target = getPrimaryTarget(ctx);
-      if (!target) return false;
-      return compareValue(target.instance.defense, condition.value ?? 0, condition.compare);
-    }
-    case 'target_level_diff': {
-      const target = getPrimaryTarget(ctx);
-      if (!target) return false;
-      const diff = target.instance.level - ctx.character.level;
-      return compareValue(diff, condition.value ?? 0, condition.compare);
-    }
-    case 'target_range_gt': {
-      const target = getPrimaryTarget(ctx);
-      return !!target && target.instance.attackRange > (condition.value ?? 0);
-    }
+    default:
+      return false;
+  }
+}
+
+type TargetCondition = Pick<CombatCondition, 'value' | 'match' | 'compare'> & { type: TargetConditionType };
+type FieldCondition = Pick<CombatCondition, 'value' | 'match'> & { type: FieldConditionType };
+
+/** 目標條件看的自身狀態。`playerPos` 未帶時 `target_distance` 不成立 */
+interface TargetJudgeSelf {
+  character: Character;
+  activeEffects: ActiveEffect[];
+  now: number;
+  playerPos?: Position;
+}
+
+/**
+ * 目標條件（`51-auto-talent.md` § 51.4.6），戰鬥與常駐共用。沒有目標時一律不成立。
+ * 主目標由呼叫端解析：戰鬥＝FSM 目標，未選定時退回最近的一隻；常駐＝FSM 目標，不退回。
+ */
+function checkTargetCondition(
+  condition: TargetCondition,
+  target: ScriptMonsterView | null,
+  self: TargetJudgeSelf,
+): boolean {
+  if (!target) return false;
+  const m = target.instance;
+  const { character, activeEffects, now } = self;
+
+  switch (condition.type) {
+    case 'monster_hp_below':
+      return (m.currentHp / m.maxHp) * 100 < (condition.value ?? 50);
+    case 'monster_hp_above':
+      return (m.currentHp / m.maxHp) * 100 > (condition.value ?? 50);
+    case 'target_attack_type':
+      return m.attackType === condition.match;
+    case 'target_race':
+      return m.race === condition.match;
+    case 'target_element':
+      return m.element === condition.match;
+    case 'target_size':
+      return m.size === condition.match;
+    case 'target_is_boss':
+      return m.isBoss;
+    case 'target_is_unique':
+      return m.isUnique === true;
+    case 'target_defense':
+      return compareValue(m.defense, condition.value ?? 0, condition.compare);
+    case 'target_level_diff':
+      return compareValue(m.level - character.level, condition.value ?? 0, condition.compare);
+    case 'target_range_gt':
+      return m.attackRange > (condition.value ?? 0);
     case 'target_has_debuff':
     case 'target_lacks_debuff': {
-      const target = getPrimaryTarget(ctx);
-      if (!target) return false;
-      const has = (ctx.activeEffects ?? []).some(e =>
+      const has = activeEffects.some(e =>
         e.target === 'monster'
         && e.targetMonsterId === target.id
         && now - e.startTime < e.duration
@@ -365,28 +353,39 @@ function checkCombatCondition(
     }
     case 'target_has_affix':
     case 'target_lacks_affix': {
-      const target = getPrimaryTarget(ctx);
-      if (!target) return false;
-      const affixes = target.instance.affixes ?? [];
+      const affixes = m.affixes ?? [];
       const has = condition.match ? affixes.includes(condition.match as MonsterAffixId) : affixes.length > 0;
       return condition.type === 'target_has_affix' ? has : !has;
     }
-    case 'target_cc_immune': {
-      const target = getPrimaryTarget(ctx);
+    case 'target_cc_immune':
       // § 24.6：被控場後 10 秒內免疫。免疫窗內放控場技是純浪費 MP
-      return !!target && (target.instance.ccImmuneUntil ?? 0) > now;
-    }
-    case 'target_shielded': {
-      const target = getPrimaryTarget(ctx);
-      return !!target && hasActiveShield(ctx.activeEffects ?? [], now, 'monster', target.id);
-    }
-    case 'target_casting': {
-      const target = getPrimaryTarget(ctx);
-      return target?.casting === true;
-    }
+      return (m.ccImmuneUntil ?? 0) > now;
+    case 'target_shielded':
+      return hasActiveShield(activeEffects, now, 'monster', target.id);
+    case 'target_casting':
+      return target.casting === true;
+    case 'target_distance':
+      if (!self.playerPos) return false;
+      return compareValue(getDistance(self.playerPos, target.position), condition.value ?? 0, condition.compare);
+  }
+}
 
-    default:
-      return false;
+/**
+ * 場上條件（§ 51.4.6），戰鬥與常駐共用：看全場活著的怪，不看目標。
+ * `match` 同時吃種族與元素 —— 兩者的取值不重疊，不必分成兩個條件。
+ */
+function checkFieldCondition(condition: FieldCondition, monsters: ScriptMonsterView[]): boolean {
+  switch (condition.type) {
+    case 'field_has_race':
+      return monsters.some(m => m.instance.race === condition.match || m.instance.element === condition.match);
+    case 'field_avg_hp_below': {
+      if (monsters.length === 0) return false;
+      const total = monsters.reduce(
+        (sum, m) => sum + (m.instance.maxHp > 0 ? (m.instance.currentHp / m.instance.maxHp) * 100 : 0),
+        0,
+      );
+      return total / monsters.length < (condition.value ?? 0);
+    }
   }
 }
 
@@ -487,17 +486,17 @@ export interface PersistentScriptContext {
    * 共用鑲材兩邊都鑲得進去，常駐這側缺欄位就等於那些鑲材鑲了也不會成立。
    */
   playerPos?: Position;
-  /**
-   * 只餵**位置**，不是完整的 `MonsterInstance` ——
-   * 常駐這側唯一用到怪物的條件是「周圍幾隻」，數個數不必知道牠們是什麼。
-   * 完整實例只存在於 `PixiGame` 的 ref 裡，硬要傳得先把戰鬥狀態搬進 store。
-   */
+  /** `monsters_near_self_gte` 用：場上所有怪的位置 */
   monsterPositions?: Position[];
   weaponType?: string;
   weightPercent?: number;
   hpHistory?: HpSample[];
   /** 同實例存活隊友的 HP 百分比，不含自己（`51-auto-talent.md` § 51.4.7 隊友 HP）。未帶＝沒有隊友 */
   teammateHpPercents?: number[];
+  /** 目標條件用（§ 51.4.6）：FSM 當前目標，活著才帶。未帶＝目標條件一律不成立，不退回最近的一隻 */
+  target?: ScriptMonsterView;
+  /** 場上條件用（§ 51.4.6）：場上活著的怪。未帶＝沒有怪 */
+  monsters?: ScriptMonsterView[];
 }
 
 export function evaluatePersistentScript(rules: PersistentRule[], ctx: PersistentScriptContext): PersistentAction | null {
@@ -516,6 +515,13 @@ function checkPersistentCondition(condition: PersistentCondition, ctx: Persisten
   const { character, skills, now, activeEffects } = ctx;
   const hpPercent = (): number => (character.hp / maxHpOf(ctx)) * 100;
   const mpPercent = (): number => { const maxMp = maxMpOf(ctx); return maxMp > 0 ? (character.mp / maxMp) * 100 : 100; };
+
+  if (isTargetCondition(condition)) {
+    return checkTargetCondition(condition, ctx.target ?? null, {
+      character, activeEffects, now, playerPos: ctx.playerPos,
+    });
+  }
+  if (isFieldCondition(condition)) return checkFieldCondition(condition, ctx.monsters ?? []);
 
   switch (condition.type) {
     case 'always':

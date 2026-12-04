@@ -178,8 +178,14 @@ describe('talentStore（`51-auto-talent.md`）', () => {
     }
 
     it('戰鬥專屬的放不進常駐格', () => {
-      expect(canPlaceRule('monster_hp_below', slot('persistent'), 0)).toBe(false);
-      expect(canPlaceRule('monster_hp_below', slot('combat'), 0)).toBe(true);
+      expect(canPlaceRule('monster_count_gte', slot('persistent'), 0)).toBe(false);
+      expect(canPlaceRule('monster_count_gte', slot('combat'), 0)).toBe(true);
+    });
+
+    it('目標條件兩種格子都放得進去', () => {
+      expect(canPlaceRule('target_casting', slot('persistent'), 0)).toBe(true);
+      expect(canPlaceRule('target_is_boss', slot('persistent'), 0)).toBe(true);
+      expect(canPlaceRule('monster_hp_below', slot('persistent'), 0)).toBe(true);
     });
 
     it('共用的兩種格子都放得進去', () => {
@@ -214,7 +220,7 @@ describe('talentStore（`51-auto-talent.md`）', () => {
       const id = await addSlot(1, 'persistent');
       await load();
 
-      await useTalentStore.getState().setEntry(id, 0, 'monster_hp_below');
+      await useTalentStore.getState().setEntry(id, 0, 'monster_count_gte');
 
       expect(slotById(id).conditions[0]).toBeNull();
     });

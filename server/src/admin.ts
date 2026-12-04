@@ -341,13 +341,22 @@ function buildRoutes(deps: AdminDeps): Record<string, (ctx: Ctx) => Promise<void
     },
 
     // ---------- 角色查詢（唯讀） ----------
+    /** `q` 比對角色名稱與帳號（部分符合）；`userId` 只列該帳號的角色 */
     '/admin/api/characters': async ({ res, url }) => {
       const q = (url.searchParams.get('q') ?? '').toLowerCase();
-      const rows = db.prepare('SELECT id, user_id, uuid, data FROM characters ORDER BY id').all() as { id: number; user_id: number; uuid: string; data: string }[];
+      const userIdParam = url.searchParams.get('userId');
+      const userId = userIdParam ? Number(userIdParam) : null;
+      const rows = db.prepare(
+        'SELECT c.id, c.user_id, c.uuid, c.data, u.username FROM characters c LEFT JOIN users u ON u.id = c.user_id ORDER BY c.id',
+      ).all() as { id: number; user_id: number; uuid: string; data: string; username: string | null }[];
       const list = rows.map(r => {
         const c = JSON.parse(r.data) as Character;
-        return { id: r.id, userId: r.user_id, uuid: r.uuid, name: c.name, className: c.className, level: c.level, regionId: c.currentRegion, gold: c.gold };
-      }).filter(c => !q || c.name.toLowerCase().includes(q));
+        return {
+          id: r.id, userId: r.user_id, username: r.username ?? '', uuid: r.uuid,
+          name: c.name, className: c.className, level: c.level, regionId: c.currentRegion,
+        };
+      }).filter(c => (userId === null || c.userId === userId)
+        && (!q || c.name.toLowerCase().includes(q) || c.username.toLowerCase().includes(q)));
       json(res, 200, { characters: list });
     },
 
@@ -378,7 +387,7 @@ function buildRoutes(deps: AdminDeps): Record<string, (ctx: Ctx) => Promise<void
             .map(k => ({ label: LEADERBOARD_LABELS[k as LeaderboardField] ?? k, value: statistics[k] })),
         },
         character: {
-          id: row.id, uuid: row.uuid, userId: row.user_id,
+          id: row.id, uuid: row.uuid, userId: row.user_id, username: auth.findById(row.user_id)?.username ?? null,
           name: char.name, className: char.className, level: char.level, exp: char.exp,
           gold: char.gold, regionId: char.currentRegion, floor: char.currentFloor,
           createdAt: char.createdAt, lastSeenAt: char.lastSeenAt ?? null,

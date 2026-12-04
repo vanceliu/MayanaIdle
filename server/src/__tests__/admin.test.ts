@@ -218,7 +218,8 @@ describe('管理介面 API', () => {
     }));
 
     const list = await call('/admin/api/characters');
-    expect(list.body.characters[0]).toMatchObject({ name: '測試角', level: 7, gold: 123 });
+    expect(list.body.characters[0]).toMatchObject({ name: '測試角', level: 7, userId: 1, username: 'host' });
+    expect(list.body.characters[0]).not.toHaveProperty('gold');
     expect((await call('/admin/api/characters?q=不存在')).body.characters).toEqual([]);
 
     db.prepare('INSERT INTO equipment_instances (owner_id, data) VALUES (?, ?)')
@@ -228,6 +229,7 @@ describe('管理介面 API', () => {
 
     const detail = await call(`/admin/api/character?id=${id}`);
     expect(detail.body.character.name).toBe('測試角');
+    expect(detail.body.character).toMatchObject({ username: 'host', gold: 123 });
     expect(detail.body.statistics.monstersKilled).toBe(42);
     expect(detail.body.view.className).toBe('騎士');
     expect(detail.body.view.appearanceSvg).toMatch(/^<svg [^>]*viewBox="[-\d. ]+">.*<path /);
@@ -252,6 +254,23 @@ describe('管理介面 API', () => {
     expect(talent.templates[0].types[0].slots).toHaveLength(1);
     expect(detail.body.talentSlots).toHaveLength(1);
     expect((await call('/admin/api/character?id=999')).status).toBe(404);
+  });
+
+  it('角色查詢的帳號對應：搜尋比對角色名稱與帳號，userId 只列該帳號的角色', async () => {
+    const player = await auth.register('alice', 'alicepw1');
+    const insert = db.prepare('INSERT INTO characters (user_id, uuid, name_key, data) VALUES (?, ?, ?, ?)');
+    for (const [userId, name] of [[1, '主機角'], [player.id, '愛麗絲一號'], [player.id, '愛麗絲二號']] as const) {
+      insert.run(userId, `uuid-${name}`, name, JSON.stringify({ name, className: 'knight', level: 1, gold: 0, currentRegion: 'dawn-plains', createdAt: 1 }));
+    }
+    const names = async (query: string) =>
+      (await call(`/admin/api/characters${query}`)).body.characters.map((c: { name: string }) => c.name);
+
+    expect(await names('?q=ALI')).toEqual(['愛麗絲一號', '愛麗絲二號']);
+    expect(await names('?q=主機')).toEqual(['主機角']);
+    expect(await names(`?userId=${player.id}`)).toEqual(['愛麗絲一號', '愛麗絲二號']);
+    expect(await names(`?userId=${player.id}&q=二號`)).toEqual(['愛麗絲二號']);
+    expect(await names('?userId=999')).toEqual([]);
+    expect((await call('/admin/api/users')).body.users.find((u: { id: number }) => u.id === player.id).characters).toBe(2);
   });
 
   it('角色查詢的物品格：存檔只有 templateId，名稱與部位依模板補上；裝備中、背包、倉庫分開', async () => {
@@ -331,6 +350,14 @@ describe('管理介面 API', () => {
     const inside = await call('/admin/api/config/save', { body: { values: { 'backup-dir': join(dataDir, 'my-backups') } } });
     expect(inside.status).toBe(200);
     expect(config.backupDir).toBe(join(dataDir, 'my-backups'));
+  });
+
+  it('管理頁的內嵌腳本語法正確', () => {
+    const html = adminPage('test', '1.0.0');
+    const script = html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'));
+
+    expect(script).toContain('doUserCharacters');
+    expect(() => new Function(script)).not.toThrow();
   });
 
   it('管理頁標題的伺服器名稱經過跳脫', () => {
