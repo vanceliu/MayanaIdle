@@ -102,6 +102,20 @@ describe('背包「天賦」分頁（§ 35.21）', () => {
     expect(cells()).toEqual(['T3', 'T2', 'T1', 'T4']);
   });
 
+  it('tooltip 寫總格數；T3 起註明戰鬥、常駐可自由分配（`51-auto-talent.md` § 51.3）', () => {
+    openTalentTab();
+    const tierCell = (tier: string) =>
+      [...document.querySelectorAll('[data-testid="bag-talent-tab"] .bag-cell-tier')].find(el => el.textContent === tier)!;
+
+    fireEvent.mouseEnter(tierCell('T1').closest('.bag-cell')!);
+    expect(screen.getByText('共 2 格：條件 1 ＋ 動作 1')).toBeDefined();
+    expect(screen.queryByText('戰鬥、常駐可自由分配條件與動作')).toBeNull();
+
+    fireEvent.mouseEnter(tierCell('T3').closest('.bag-cell')!);
+    expect(screen.getByText('共 4 格：條件 3 ＋ 動作 1')).toBeDefined();
+    expect(screen.getByText('戰鬥、常駐可自由分配條件與動作')).toBeDefined();
+  });
+
   it('可依階級篩選（§ 35.21.1）', () => {
     openTalentTab();
     fireEvent.change(screen.getByLabelText('階級'), { target: { value: '1' } });

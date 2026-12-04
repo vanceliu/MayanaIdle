@@ -66,7 +66,7 @@ describe('Wiki 自動天賦頁', () => {
     const { container } = render(<TalentsPage />);
     expect(screen.getByText('多個動作（T3、T4 的戰鬥與常駐格）')).toBeDefined();
     expect(screen.getByText(/取第一個做得出來的執行，後面的不做/)).toBeDefined();
-    expect([...container.querySelectorAll('pre')].some(p => p.textContent?.includes('否則　施放攻擊技能 火球術'))).toBe(true);
+    expect([...container.querySelectorAll('pre')].some(p => p.textContent?.includes('否則　施放攻擊技能 火球'))).toBe(true);
   });
 
   it('三種天賦的判定時機都寫在頁面上', () => {

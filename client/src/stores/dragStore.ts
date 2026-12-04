@@ -34,7 +34,7 @@ export interface DropTarget {
   index: number;
   /**
    * 第二層索引（`data-drop-sub`）。天賦格要兩個座標：`index` ＝ 天賦格 id、
-   * `sub` ＝ 第幾個條件槽（`null` ＝ 實作槽，`51-auto-talent.md` § 51.3）。
+   * `sub` ＝ 第幾個條件槽（`null` ＝ 第 1 個動作槽，−n ＝ 第 n＋1 個動作槽，`51-auto-talent.md` § 51.3）。
    * 其餘目標一律 null。
    */
   sub: number | null;

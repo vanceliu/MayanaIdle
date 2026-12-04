@@ -10,6 +10,7 @@ import {
   isSlotInstalled,
   slotActions,
   supportsExtraActions,
+  talentSlotCapacity,
   type TalentGroup,
   type TalentRuleDef,
   type TalentSlot,
@@ -525,7 +526,8 @@ export function TalentTypeEditor({ type }: { type: TalentType }) {
                   <li key={tier}>
                     <button onClick={() => { void installSlot(id, type, templateId); setAdding(false); }}>
                       <span className="talent-slot-tier">T{tier}</span>
-                      {tier} 個條件槽
+                      共 {talentSlotCapacity(tier)} 格
+                      {supportsExtraActions({ tier, assignedType: type }) && '・可分配'}
                       <span className="talent-add-count">×{count}</span>
                     </button>
                   </li>

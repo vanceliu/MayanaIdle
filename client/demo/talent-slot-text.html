@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>天賦格格數文字 Demo — MayanaIdle</title>
+<!--
+  天賦格的格數文字（`51-auto-talent.md` § 51.3）：背包「天賦」分頁的 tooltip、天賦面板的安裝選單。
+  class 與 App.css 相同；.demo-* 只是這頁的排版。
+
+  用 Vite dev server 開：`npm run dev` 後開
+  http://localhost:5173/MayanaIdle/demo/talent-slot-text.html
+-->
+<link rel="stylesheet" href="../src/App.css">
+<style>
+body {
+  margin: 0; padding: 24px 16px;
+  background: var(--bg-deepest); color: var(--text-primary); font-family: var(--font-body);
+}
+.demo-title { font-family: var(--font-display); color: var(--accent-primary); margin: 0 0 4px; }
+.demo-note { color: var(--text-dim); font-size: var(--fs-sm); margin: 0 0 16px; line-height: 1.8; max-width: 900px; }
+.demo-section { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text-secondary); }
+.demo-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px; max-width: 1100px; }
+.demo-col h3 { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--accent-gold); }
+.demo-tips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* tooltip 平時是 position: fixed 跟著滑鼠，這裡改成靜態排開 */
+.demo-tips .bag-tooltip { position: static; }
+.demo-menu-card {
+  width: 260px; box-sizing: border-box; padding: 8px;
+  background: var(--bg-panel); border: var(--border-width) solid var(--outline-dark); border-radius: var(--radius-md);
+}
+.demo-menu-card + .demo-menu-card { margin-top: 8px; }
+.demo-menu-card .talent-slot-menu { position: static; }
+.demo-menu-label { font-size: var(--fs-xs); color: var(--text-dim); margin-bottom: 4px; }
+</style>
+</head>
+<body>
+  <h1 class="demo-title">天賦格格數文字</h1>
+  <p class="demo-note">
+    左欄是現在的文字，右欄是建議。T3、T4 在戰鬥與常駐可以自由分配條件與動作，補給維持固定（§ 51.3）。<br>
+    安裝選單在哪個分頁打開，就依那個分頁決定要不要標「可分配」；背包 tooltip 不知道會裝到哪，所以 T3、T4 一律註明「戰鬥、常駐可自由分配」。
+  </p>
+  <div id="root"></div>
+  <script type="module" src="./talentSlotTextDemo.tsx"></script>
+</body>
+</html>

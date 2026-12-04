@@ -101,6 +101,24 @@ describe('天賦編輯器的多個動作', () => {
     expect(removeActionSlot).toHaveBeenLastCalledWith(1, 2);
   });
 
+  it('安裝選單寫總格數；戰鬥、常駐的 T3 起標「可分配」，補給不標', () => {
+    const spare = (id: number, tier: TalentSlotTier): TalentSlot => ({
+      id, characterId: 1, tier, assignedType: null, templateId: null, order: null, enabled: true,
+      conditions: [], action: null,
+    });
+    useTalentStore.setState({ characterId: 1, slots: [spare(11, 1), spare(12, 3)] } as never);
+    const { unmount } = render(<TalentTypeEditor type="combat" />);
+    fireEvent.click(screen.getByTitle('安裝天賦格到「戰鬥」'));
+    expect(screen.getByText('共 2 格')).toBeDefined();
+    expect(screen.getByText('共 4 格・可分配')).toBeDefined();
+    unmount();
+
+    render(<TalentTypeEditor type="supply" />);
+    fireEvent.click(screen.getByTitle('安裝天賦格到「補給」'));
+    expect(screen.getByText('共 4 格')).toBeDefined();
+    expect(screen.queryByText(/可分配/)).toBeNull();
+  });
+
   it('一定能執行的動作後面的動作標示排不到', () => {
     mount(slot('combat', 4, [null, null], [{ ruleId: 'normal_attack', params: null }, null, null]));
     expect(screen.getAllByLabelText('前面的動作一定能執行，這個永遠輪不到')).toHaveLength(2);

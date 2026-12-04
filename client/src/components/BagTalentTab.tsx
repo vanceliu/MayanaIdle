@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTalentStore, availableSlots } from '../stores/talentStore';
 import { BagTooltip, anchorOf, type AnchorRect } from './BagTooltip';
-import type { TalentSlotTier, TalentType } from '../models/talent';
+import { defaultConditionCount, talentSlotCapacity, type TalentSlotTier, type TalentType } from '../models/talent';
 import {
   buildTalentBagCells,
   buildTalentBagLayout,
@@ -85,7 +85,11 @@ export function BagTalentTab({ rows, order, onReorder }: {
       <div className="bag-tooltip-content">
         <div className="tooltip-name">天賦格</div>
         <div className="tooltip-stat">階級: T{cell.tier}</div>
-        <div className="tooltip-stat">條件槽 {cell.tier} ＋ 動作槽 1</div>
+        <div className="tooltip-stat">
+          共 {talentSlotCapacity(cell.tier)} 格：條件 {defaultConditionCount(cell.tier)} ＋ 動作 1
+        </div>
+        {/* 背包裡還不知道會裝到哪個類型（§ 51.3） */}
+        {cell.tier >= 3 && <div className="tooltip-stat">戰鬥、常駐可自由分配條件與動作</div>}
         <div className="tooltip-count">數量: {cell.count}</div>
         <div className="tooltip-hint">拖到天賦面板安裝</div>
       </div>
