@@ -26,7 +26,7 @@ import {
   SLOT_GRANT_LEVEL_INTERVAL,
   STARTING_SLOT_COUNT,
   TALENT_INSTALL_MAX,
-  conditionSlotCount,
+  talentSlotCapacity,
   type TalentType,
   type TalentSlotTier,
 } from '../../models/talent';
@@ -107,21 +107,25 @@ export function TalentsPage() {
       <section style={{ marginBottom: 32 }}>
         <h3 style={SECTION_TITLE}>天賦格</h3>
         <p style={noteStyle}>
-          一個<strong>天賦格</strong>就是一條規則：幾個條件槽 ＋ 1 個動作槽。
+          一個<strong>天賦格</strong>就是一條規則：幾個條件槽 ＋ 動作槽。
           <strong>條件與動作全部內建</strong>，創角起就全部可選，不必去刷。
           要煩惱的只有一件事 —— 你有幾個天賦格、階級多高。
         </p>
         <div className="wiki-table-wrap">
           <table className="wiki-table">
             <thead>
-              <tr><th>天賦格</th><th>條件槽</th><th>動作槽</th></tr>
+              <tr><th>天賦格</th><th>總格數</th><th>條件槽／動作槽</th></tr>
             </thead>
             <tbody>
               {([1, 2, 3, 4] as TalentSlotTier[]).map(tier => (
                 <tr key={tier}>
                   <td>T{tier}</td>
-                  <td>{conditionSlotCount(tier)}</td>
-                  <td>1</td>
+                  <td>{talentSlotCapacity(tier)}</td>
+                  <td>
+                    {tier < 3
+                      ? `固定 ${tier}／1`
+                      : `戰鬥、常駐：自由分配，各至少 1（預設 ${tier}／1）；補給：固定 ${tier}／1`}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -142,9 +146,40 @@ export function TalentsPage() {
 
         <h4 style={subTitleStyle}>要多幾條規則，還是少幾條複雜的</h4>
         <p style={noteStyle}>
-          合成把低階 ×{FUSE_INPUT_COUNT} 換成高階 ×1：規則數量少一條，換到那一條能多掛一個條件。
-          一個 T4 格要吃 8 個 T1 格 —— 這是整個系統唯一要衡量的取捨。
+          合成把低階 ×{FUSE_INPUT_COUNT} 換成高階 ×1：規則數量少一條，換到那一條能多掛一個條件，
+          T3 起還能改成多掛一個動作。一個 T4 格要吃 8 個 T1 格 —— 這是整個系統唯一要衡量的取捨。
         </p>
+
+        <h4 style={subTitleStyle}>多個動作（T3、T4 的戰鬥與常駐格）</h4>
+        <ul style={noteStyle}>
+          <li>
+            動作由左到右判定，<strong>取第一個做得出來的執行，後面的不做</strong>。
+            每次判定仍然只做一件事 —— 這是「備援」，不是依序全部做一遍。
+          </li>
+          <li>
+            同一格的條件由所有動作共用；「攻擊範圍內怪物數」「本招命中數」這種看招式射程的條件，
+            對每個動作各自判定。
+          </li>
+          <li>某個動作的技能或道具還沒選，只跳過那一個，同格其他動作照常判定。</li>
+          <li>
+            普通攻擊、不動作、切換目標、走位<strong>一定做得出來</strong>，
+            排在它們後面的動作永遠輪不到，編輯器會淡化並標 ⚠。
+          </li>
+          <li>
+            調整分配：動作列尾端「＋ 動作槽」把最後一個條件槽改成動作槽（條件至少留 1 格）；
+            第 2 個以後的動作槽上的「−」把它改回條件槽。被改掉的格子有內容時會先確認，確認後清除。
+          </li>
+          <li>補給天賦不開放多動作；多動作的格子改裝到補給時，多出來的動作清空，恢復預設分配。</li>
+        </ul>
+        <pre style={codeStyle}>{`戰鬥 T3（2 條件＋2 動作）
+  攻擊範圍內怪物數 ≥ 3、MP 高於 30%
+  → 施放攻擊技能 暴風雪　否則　施放攻擊技能 火球術
+  暴風雪冷卻中或 MP 不夠時改放火球術
+
+常駐 T3（1 條件＋3 動作）
+  HP 低於 50%
+  → 使用藥水 紅色藥水　否則　使用藥水 橙色藥水　否則　施放治癒 治癒術
+  紅水用完喝橙水；藥水都在冷卻或用完時放治癒`}</pre>
       </section>
 
       <section style={{ marginBottom: 32 }}>

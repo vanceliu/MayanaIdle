@@ -132,6 +132,46 @@ describe('天賦與緊急撤退驗證', () => {
     });
   });
 
+  describe('多個動作（`51-auto-talent.md` § 51.3.0）', () => {
+    async function t3CombatSlot(c: Client): Promise<number> {
+      const id = await repo.addTalentSlot({ characterId: c.characterId, tier: 3, assignedType: null, templateId: null, order: null, enabled: true, conditions: [null, null, null], action: null });
+      await c.session.talent.getState().load(c.characterId);
+      await c.act('talent', 'installSlot', id, 'combat', 'default');
+      return id;
+    }
+    const slotOf = async (c: Client, id: number) => (await repo.listTalentSlots(c.characterId)).find(s => s.id === id)!;
+
+    it('遠端可以增減動作槽並設定多出來的動作', async () => {
+      const c = await enter();
+      const id = await t3CombatSlot(c);
+
+      await c.act('talent', 'addActionSlot', id);
+      await c.act('talent', 'setEntry', id, { action: 1 }, 'normal_attack');
+      expect((await slotOf(c, id)).extraActions).toEqual([{ ruleId: 'normal_attack', params: null }]);
+      expect((await slotOf(c, id)).conditions).toHaveLength(2);
+
+      await c.act('talent', 'removeActionSlot', id, 1);
+      expect((await slotOf(c, id)).extraActions).toEqual([]);
+      expect((await slotOf(c, id)).conditions).toHaveLength(3);
+    });
+
+    it.each([
+      ['索引為字串', { action: '1' }],
+      ['多帶欄位', { action: 1, extra: true }],
+      ['超出動作槽數', { action: 5 }],
+    ])('格位%s：整格不變', async (_label, pos) => {
+      const c = await enter();
+      const id = await t3CombatSlot(c);
+      await c.act('talent', 'addActionSlot', id);
+      const before = await slotOf(c, id);
+
+      await c.act('talent', 'setEntry', id, pos, 'normal_attack');
+      await c.act('talent', 'removeActionSlot', id, '1');
+
+      expect(await slotOf(c, id)).toEqual(before);
+    });
+  });
+
   describe('installSlot', () => {
     async function freeSlots(c: Client, count: number): Promise<number[]> {
       const ids: number[] = [];

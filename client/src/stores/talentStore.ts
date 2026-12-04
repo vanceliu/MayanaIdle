@@ -13,9 +13,13 @@ import {
   STARTING_SLOT_COUNT,
   TALENT_INSTALL_MAX,
   TALENT_TYPES,
+  actionSlotCount,
   conditionSlotCount,
+  defaultConditionCount,
   emptyConditions,
   isSlotInstalled,
+  slotActions,
+  supportsExtraActions,
   type TalentSlot,
   type TalentSlotEntry,
   type TalentSlotTier,
@@ -41,16 +45,46 @@ export interface TalentState {
   reorderSlot: (slotId: number, toOrder: number) => Promise<void>;
   toggleSlot: (slotId: number) => Promise<void>;
 
-  /** 設定或清空一個槽位。`slotIndex` 為 null ＝ 動作槽；`ruleId` 為 null ＝ 清空 */
-  setEntry: (slotId: number, slotIndex: number | null, ruleId: string | null) => Promise<void>;
-  setEntryParams: (slotId: number, slotIndex: number | null, params: Record<string, unknown>) => Promise<void>;
+  /** 設定或清空一個槽位（格位見 `TalentSlotPos`）；`ruleId` 為 null ＝ 清空 */
+  setEntry: (slotId: number, slotIndex: TalentSlotPos, ruleId: string | null) => Promise<void>;
+  setEntryParams: (slotId: number, slotIndex: TalentSlotPos, params: Record<string, unknown>) => Promise<void>;
+
+  /** 最後一個條件槽 → 動作槽（§ 51.3.0），該條件槽的內容清除。條件至少保留 1 格 */
+  addActionSlot: (slotId: number) => Promise<void>;
+  /** 第 `actionIndex`＋1 個動作槽（≥ 1）→ 條件槽，補在條件列最後，該動作槽的內容清除 */
+  removeActionSlot: (slotId: number, actionIndex: number) => Promise<void>;
 
   fuseSlots: (tier: TalentSlotTier) => Promise<TalentSlot | null>;
 }
 
-/** 格位編號：null ＝ 動作槽，否則為條件槽的非負整數索引 */
-function isSlotIndex(value: unknown): value is number | null {
-  return value === null || (Number.isSafeInteger(value) && (value as number) >= 0);
+/** 格位：非負整數＝條件槽；null＝第 1 個動作槽；`{ action: n }`＝第 n＋1 個動作槽（§ 51.3.0） */
+export type TalentSlotPos = number | null | { action: number };
+
+function isSlotPos(value: unknown): value is TalentSlotPos {
+  if (value === null) return true;
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0;
+  if (typeof value !== 'object' || Object.keys(value).length !== 1) return false;
+  const n = (value as { action?: unknown }).action;
+  return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+}
+
+/** 動作槽的索引；條件槽為 null */
+function actionIndexOf(pos: TalentSlotPos): number | null {
+  if (pos === null) return 0;
+  return typeof pos === 'number' ? null : pos.action;
+}
+
+/** 補齊到目前分配的條件槽數。舊存檔的陣列可能短於應有長度（§ 51.9） */
+function paddedConditions(slot: TalentSlot): (TalentSlotEntry | null)[] {
+  const conditions = [...slot.conditions];
+  while (conditions.length < conditionSlotCount(slot)) conditions.push(null);
+  return conditions;
+}
+
+function entryAt(slot: TalentSlot, pos: TalentSlotPos): TalentSlotEntry | null {
+  const actionIndex = actionIndexOf(pos);
+  if (actionIndex === null) return slot.conditions[pos as number] ?? null;
+  return slotActions(slot)[actionIndex] ?? null;
 }
 
 /** 完全沒安裝在任何天賦配置裡的天賦格。合成只能吃這一種（§ 51.5.2） */
@@ -77,41 +111,62 @@ export function availableSlots(slots: TalentSlot[], templateId: string): TalentS
 export function canPlaceRule(
   ruleId: string,
   slot: TalentSlot,
-  slotIndex: number | null,
+  slotIndex: TalentSlotPos,
 ): boolean {
   const def = getTalentRuleDef(ruleId);
   if (!def || def.blocked) return false;
   if (!isSlotInstalled(slot)) return false;
   if (!def.appliesTo.includes(slot.assignedType!)) return false;
 
-  const wantKind = slotIndex === null ? 'action' : 'condition';
+  const actionIndex = actionIndexOf(slotIndex);
+  const wantKind = actionIndex === null ? 'condition' : 'action';
   if (def.kind !== wantKind) return false;
-  if (slotIndex !== null && (slotIndex < 0 || slotIndex >= conditionSlotCount(slot.tier))) return false;
-  return true;
+  if (actionIndex === null) {
+    const index = slotIndex as number;
+    return index >= 0 && index < conditionSlotCount(slot);
+  }
+  return actionIndex < actionSlotCount(slot);
 }
 
-/** 換類型時留不下來的槽位一律清空（§ 51.3.2） */
-function keepApplicable(slot: TalentSlot, type: TalentType): Pick<TalentSlot, 'conditions' | 'action'> {
+type SlotContent = Pick<TalentSlot, 'conditions' | 'action' | 'extraActions'>;
+
+/**
+ * 換類型時留不下來的槽位一律清空（§ 51.3.2）。
+ * 新類型不支援多動作時，第 2 個以後的動作槽清空並改回條件槽（預設分配，§ 51.3）。
+ */
+function keepApplicable(slot: TalentSlot, type: TalentType): SlotContent {
   const applies = (e: TalentSlotEntry | null) =>
     e !== null && (getTalentRuleDef(e.ruleId)?.appliesTo.includes(type) ?? false);
-  return {
-    conditions: slot.conditions.map(c => (applies(c) ? c : null)),
-    action: applies(slot.action) ? slot.action : null,
-  };
+  const keep = (e: TalentSlotEntry | null) => (applies(e) ? e : null);
+  if (supportsExtraActions({ tier: slot.tier, assignedType: type })) {
+    return {
+      conditions: slot.conditions.map(keep),
+      action: keep(slot.action),
+      extraActions: (slot.extraActions ?? []).map(keep),
+    };
+  }
+  const conditions = slot.conditions.map(keep);
+  while (conditions.length < defaultConditionCount(slot.tier)) conditions.push(null);
+  return { conditions, action: keep(slot.action), extraActions: [] };
 }
 
 /** 寫回單一槽位後的完整欄位 */
 function withEntry(
   slot: TalentSlot,
-  slotIndex: number | null,
+  slotIndex: TalentSlotPos,
   entry: TalentSlotEntry | null,
-): Pick<TalentSlot, 'conditions' | 'action'> {
-  if (slotIndex === null) return { conditions: slot.conditions, action: entry };
-  const conditions = [...slot.conditions];
-  // 舊存檔的陣列可能短於 tier（§ 51.9），補齊再寫
-  while (conditions.length < conditionSlotCount(slot.tier)) conditions.push(null);
-  conditions[slotIndex] = entry;
-  return { conditions, action: slot.action };
+): SlotContent {
+  const actionIndex = actionIndexOf(slotIndex);
+  const extraActions = slot.extraActions ?? [];
+  if (actionIndex === 0) return { conditions: slot.conditions, action: entry, extraActions };
+  if (actionIndex !== null) {
+    const extras = [...extraActions];
+    extras[actionIndex - 1] = entry;
+    return { conditions: slot.conditions, action: slot.action, extraActions: extras };
+  }
+  const conditions = paddedConditions(slot);
+  conditions[slotIndex as number] = entry;
+  return { conditions, action: slot.action, extraActions };
 }
 
 export function createTalentStore(session: Session) {
@@ -226,7 +281,7 @@ export function createTalentStore(session: Session) {
    */
   setEntry: async (slotId, slotIndex, ruleId) => {
     const { characterId, slots } = get();
-    if (characterId === null || !isSlotIndex(slotIndex)) return;
+    if (characterId === null || !isSlotPos(slotIndex)) return;
     const slot = slots.find(s => s.id === slotId);
     if (!slot) return;
 
@@ -241,14 +296,38 @@ export function createTalentStore(session: Session) {
 
   setEntryParams: async (slotId, slotIndex, params) => {
     const { characterId, slots } = get();
-    if (characterId === null || !isSlotIndex(slotIndex)) return;
+    if (characterId === null || !isSlotPos(slotIndex)) return;
     const slot = slots.find(s => s.id === slotId);
     if (!slot) return;
-    const current = slotIndex === null ? slot.action : slot.conditions[slotIndex] ?? null;
+    const current = entryAt(slot, slotIndex);
     if (!current) return;
     const clean = sanitizeParams(current.ruleId, params);
     if (!clean) return;
     await session.repo.updateTalentSlot(slotId, withEntry(slot, slotIndex, { ...current, params: clean }));
+    await get().load(characterId);
+  },
+
+  addActionSlot: async slotId => {
+    const { characterId, slots } = get();
+    if (characterId === null) return;
+    const slot = slots.find(s => s.id === slotId);
+    if (!slot || !supportsExtraActions(slot) || conditionSlotCount(slot) <= 1) return;
+    await session.repo.updateTalentSlot(slotId, {
+      conditions: paddedConditions(slot).slice(0, -1),
+      extraActions: [...(slot.extraActions ?? []), null],
+    });
+    await get().load(characterId);
+  },
+
+  removeActionSlot: async (slotId, actionIndex) => {
+    const { characterId, slots } = get();
+    if (characterId === null || !Number.isSafeInteger(actionIndex)) return;
+    const slot = slots.find(s => s.id === slotId);
+    if (!slot || actionIndex < 1 || actionIndex >= actionSlotCount(slot)) return;
+    await session.repo.updateTalentSlot(slotId, {
+      conditions: [...paddedConditions(slot), null],
+      extraActions: (slot.extraActions ?? []).filter((_, i) => i !== actionIndex - 1),
+    });
     await get().load(characterId);
   },
 

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>天賦格多動作 Demo — MayanaIdle</title>
+<!--
+  T3／T4 天賦格的條件槽與動作槽自由分配（`51-auto-talent.md` § 51.3）。
+  天賦列沿用 App.css 的 class；.demo-* 是這頁新增、待定案的樣式。
+
+  用 Vite dev server 開：`npm run dev` 後開
+  http://localhost:5173/MayanaIdle/demo/talent-multi-action.html
+-->
+<link rel="stylesheet" href="../src/App.css">
+<style>
+body {
+  margin: 0; padding: 24px 16px;
+  background: var(--bg-deepest); color: var(--text-primary); font-family: var(--font-body);
+}
+.demo-title { font-family: var(--font-display); color: var(--accent-primary); margin: 0 0 4px; }
+.demo-note { color: var(--text-dim); font-size: var(--fs-sm); margin: 0 0 16px; line-height: 1.8; max-width: 900px; }
+.demo-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; font-size: var(--fs-sm); }
+.demo-card {
+  width: min(640px, 100%); box-sizing: border-box;
+  background: var(--bg-panel); border: var(--border-width) solid var(--outline-dark);
+  border-radius: var(--radius-md); padding: 12px;
+}
+.demo-type { margin: 12px 0 6px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.demo-type:first-child { margin-top: 0; }
+
+/* 列首的 tier 與分配 */
+.demo-tier {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 3.2em; font-size: var(--fs-xs); color: var(--text-dim);
+}
+.demo-tier b { color: var(--accent-gold); }
+
+/* 動作之間的「否則」 */
+.demo-else { color: var(--text-dim); font-size: var(--fs-xs); }
+
+/* 方案 B：動作列尾端的 ＋ 動作槽、多出來的動作槽上的 − */
+.demo-slot-btn {
+  min-height: var(--talent-cell-height); padding: 0 8px; box-sizing: border-box;
+  border: var(--border-width) dashed var(--outline-dark); border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-dim); font-size: var(--fs-xs); cursor: pointer;
+}
+.demo-slot-btn:hover { border-style: solid; border-color: var(--accent-primary); color: var(--text-primary); }
+.demo-slot-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.demo-slot-btn:disabled:hover { border-style: dashed; border-color: var(--outline-dark); color: var(--text-dim); }
+
+/* 方案 A：列尾的分配切換 */
+.demo-split {
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px; font-size: var(--fs-xs);
+}
+.demo-split button {
+  padding: 0 6px; border: var(--border-width) solid var(--outline-dark); border-radius: var(--radius-sm);
+  background: var(--bg-inset); color: var(--text-secondary); font-size: var(--fs-xs); cursor: pointer;
+}
+.demo-split button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* 排不到的動作 */
+.demo-unreachable { opacity: 0.45; }
+.demo-unreachable-mark { color: var(--accent-gold); font-size: var(--fs-sm); cursor: help; }
+
+.demo-fixed { font-size: var(--fs-xs); color: var(--text-dim); }
+.demo-log { margin-top: 12px; font-size: var(--fs-xs); color: var(--text-dim); min-height: 1.6em; }
+</style>
+</head>
+<body>
+  <h1 class="demo-title">天賦格多動作</h1>
+  <p class="demo-note">
+    T1／T2 維持「N 條件＋1 動作」；戰鬥與常駐的 T3（共 4 格）、T4（共 5 格）可以自由分配，條件與動作各至少 1 格。補給不開放，維持 N 條件＋1 動作。<br>
+    動作由左到右判定，取第一個「可執行」的執行，後面的不做；每次判定仍只做一件事。中間以「否則」連接。<br>
+    條件槽可留空（恆成立）。改分配時，被轉換的格子若有內容會先確認再清除。<br>
+    普通攻擊、不動作、切換目標、走位一定能執行，排在它後面的動作永遠輪不到，會淡化並標 ⚠。<br>
+    上方切換兩種調整分配的方式比較；按 ✕ 可清空格子，看清除確認與排不到的標示如何變化。
+  </p>
+  <div id="root"></div>
+  <script type="module" src="./talentMultiActionDemo.tsx"></script>
+</body>
+</html>

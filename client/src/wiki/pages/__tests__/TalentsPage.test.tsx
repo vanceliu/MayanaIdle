@@ -53,6 +53,22 @@ describe('Wiki 自動天賦頁', () => {
     }
   });
 
+  it('天賦格表列出總格數與分配規則（`51-auto-talent.md` § 51.3）', () => {
+    render(<TalentsPage />);
+    const rows = screen.getAllByRole('row').filter(r => /^T\d$/.test(r.querySelector('td')?.textContent ?? ''));
+    expect(rows.map(r => [...r.querySelectorAll('td')].slice(0, 2).map(td => td.textContent))).toEqual([
+      ['T1', '2'], ['T2', '3'], ['T3', '4'], ['T4', '5'],
+    ]);
+    expect(rows[2].textContent).toContain('自由分配');
+  });
+
+  it('多個動作的執行方式與範例寫在頁面上（§ 51.3.0）', () => {
+    const { container } = render(<TalentsPage />);
+    expect(screen.getByText('多個動作（T3、T4 的戰鬥與常駐格）')).toBeDefined();
+    expect(screen.getByText(/取第一個做得出來的執行，後面的不做/)).toBeDefined();
+    expect([...container.querySelectorAll('pre')].some(p => p.textContent?.includes('否則　施放攻擊技能 火球術'))).toBe(true);
+  });
+
   it('三種天賦的判定時機都寫在頁面上', () => {
     render(<TalentsPage />);
     expect(screen.getByText('戰鬥天賦', { selector: 'h3' })).toBeDefined();

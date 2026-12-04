@@ -9315,6 +9315,64 @@ button.active {
   color: var(--text-dim);
 }
 
+/* 列首：tier 與條件＋動作分配（§ 51.10） */
+.talent-row-tier {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 3.2em;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.talent-row-tier b {
+  color: var(--accent-gold);
+}
+
+/* 多個動作（§ 51.3.0）：每個動作與前面的「否則」一起換行 */
+.talent-action-item {
+  display: contents;
+}
+
+.talent-action-else {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.talent-action-unreachable {
+  color: var(--accent-gold);
+  font-size: var(--fs-sm);
+  cursor: help;
+}
+
+.talent-slot.is-unreachable {
+  opacity: 0.45;
+}
+
+.talent-action-add {
+  min-height: var(--talent-cell-height);
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: var(--border-width) dashed var(--outline-dark);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.talent-action-add:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.talent-action-add:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 /* 空槽必須看得出來 —— 玩家要知道還能鑲幾個（§ 51.10） */
 .talent-slot {
   display: inline-flex;

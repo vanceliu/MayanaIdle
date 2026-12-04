@@ -213,7 +213,7 @@ export const ACTION_ALLOWLIST: Record<ActionStore, ReadonlySet<string>> = {
   // 試驗場木樁在 client 本機沙盒（`97-selfhosted-server.md` § 97.2）
   mapMonster: new Set(),
   combatCommand: new Set(['requestTarget']),
-  talent: new Set(['installSlot', 'uninstallSlot', 'reorderSlot', 'toggleSlot', 'setEntry', 'setEntryParams', 'fuseSlots']),
+  talent: new Set(['installSlot', 'uninstallSlot', 'reorderSlot', 'toggleSlot', 'setEntry', 'setEntryParams', 'addActionSlot', 'removeActionSlot', 'fuseSlots']),
   mailbox: new Set(['claim', 'claimAll', 'remove', 'purgeClaimed']),
   // 組隊（`97-selfhosted-server.md` § 97.7.3）：判定在 server 的 PartyManager
   party: new Set(['invite', 'accept', 'decline', 'leave', 'kick', 'transferLeader', 'setDropMode', 'clearMessage']),

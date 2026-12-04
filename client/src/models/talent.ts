@@ -22,11 +22,16 @@ export const TALENT_TYPE_LABELS: Record<TalentType, string> = {
 
 export type TalentRuleKind = 'condition' | 'action';
 
-/** 天賦格 tier ＝ 條件槽數（§ 51.3）。**tier 只存在於天賦格**（§ 51.4.2） */
+/** 天賦格 tier（§ 51.3）。**tier 只存在於天賦格**（§ 51.4.2） */
 export type TalentSlotTier = 1 | 2 | 3 | 4;
 
-/** 天賦格 tier → 條件槽數。動作槽恆為 1 */
-export function conditionSlotCount(tier: TalentSlotTier): number {
+/** 天賦格 tier → 總格數（條件槽＋動作槽） */
+export function talentSlotCapacity(tier: TalentSlotTier): number {
+  return tier + 1;
+}
+
+/** 預設分配的條件槽數（N 條件＋1 動作）。新取得、合成、改裝到補給時用 */
+export function defaultConditionCount(tier: TalentSlotTier): number {
   return tier;
 }
 
@@ -139,8 +144,33 @@ export interface TalentSlot {
    * 拆下天賦格時**原樣保留**，重新安裝到同類型即復原（§ 51.3.4）。
    */
   conditions: (TalentSlotEntry | null)[];
-  /** 動作槽。未設為 null —— 該天賦格不參與判定（§ 51.3.1） */
+  /** 第 1 個動作槽。全部動作槽都未設時，該天賦格不參與判定（§ 51.3.1） */
   action: TalentSlotEntry | null;
+  /**
+   * 第 2 個以後的動作槽，空槽為 null（§ 51.3.0）。只有 T3、T4 的戰鬥與常駐格可以有；
+   * 欄位不存在視為空陣列。條件槽數＝總格數－動作槽數。
+   */
+  extraActions?: (TalentSlotEntry | null)[];
+}
+
+/** 動作槽，依判定順序 */
+export function slotActions(slot: Pick<TalentSlot, 'action' | 'extraActions'>): (TalentSlotEntry | null)[] {
+  return [slot.action, ...(slot.extraActions ?? [])];
+}
+
+type SlotShape = Pick<TalentSlot, 'tier' | 'extraActions'>;
+
+export function actionSlotCount(slot: SlotShape): number {
+  return 1 + (slot.extraActions?.length ?? 0);
+}
+
+export function conditionSlotCount(slot: SlotShape): number {
+  return talentSlotCapacity(slot.tier) - actionSlotCount(slot);
+}
+
+/** 可以有多個動作：T3、T4 的戰鬥與常駐格（§ 51.3） */
+export function supportsExtraActions(slot: Pick<TalentSlot, 'tier' | 'assignedType'>): boolean {
+  return slot.tier >= 3 && (slot.assignedType === 'combat' || slot.assignedType === 'persistent');
 }
 
 /** 已安裝 ＝ 指派了類型。未安裝的躺在背包，不進判定 */
@@ -151,13 +181,13 @@ export function isSlotInstalled(slot: TalentSlot): boolean {
 /** 這個天賦格有沒有被設定過。信箱對帳只收全新的格（`52-mailbox.md` § 52.2.3.1） */
 export function isSlotPristine(slot: TalentSlot): boolean {
   return !isSlotInstalled(slot)
-    && slot.action === null
+    && slotActions(slot).every(a => a === null)
     && slot.conditions.every(c => c === null);
 }
 
-/** 空白的槽位陣列。天賦格新建與 tier 變動時用 */
+/** 預設分配的空白條件槽陣列。天賦格新建與 tier 變動時用 */
 export function emptyConditions(tier: TalentSlotTier): (TalentSlotEntry | null)[] {
-  return Array.from({ length: conditionSlotCount(tier) }, () => null);
+  return Array.from({ length: defaultConditionCount(tier) }, () => null);
 }
 
 // === 取得 ===

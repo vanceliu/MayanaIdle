@@ -1,12 +1,15 @@
 import { useState, useRef } from 'react';
 import { useGameStore } from '../stores/gameStore';
-import { useTalentStore, availableSlots } from '../stores/talentStore';
+import { useTalentStore, availableSlots, type TalentSlotPos } from '../stores/talentStore';
 import {
   TALENT_GROUPS,
   TALENT_GROUP_LABELS,
   TALENT_TYPE_LABELS,
+  actionSlotCount,
   conditionSlotCount,
   isSlotInstalled,
+  slotActions,
+  supportsExtraActions,
   type TalentGroup,
   type TalentRuleDef,
   type TalentSlot,
@@ -17,7 +20,7 @@ import { selectableRules } from '../db/seed/talentSeeds';
 import { getTalentAffixIcon } from '../models/iconMap';
 import { GameIcon } from './GameIcon';
 import { useIsDragOver, useIsDragging, useDragStore, hitTestDropTarget } from '../stores/dragStore';
-import { slotSkipReason, type SlotSkipReason } from '../systems/talentRules';
+import { firstUnreachableActionIndex, slotSkipReason, type SlotSkipReason } from '../systems/talentRules';
 import { PersistentSettings } from './PersistentSettings';
 import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
 import { useLatestSent } from '../hooks/useLatestSent';
@@ -208,35 +211,49 @@ function RuleMenu({
   );
 }
 
-/** 一個槽位。空的可點開選單，有東西的可清空 */
+/** 格位 → 拖曳落點的 sub：條件槽為索引，第 1 個動作槽為 null，第 n＋1 個動作槽為 −n */
+function dropSubOf(pos: TalentSlotPos): number | null {
+  if (pos === null || typeof pos === 'number') return pos;
+  return pos.action === 0 ? null : -pos.action;
+}
+
+/** 一個槽位。空的可點開選單，有東西的可清空；`extra` 接在槽位尾端（動作槽的「−」） */
 function Slot({
-  slot, slotIndex, entry,
-}: { slot: TalentSlot; slotIndex: number | null; entry: TalentSlotEntry | null }) {
+  slot, slotIndex, entry, dim = false, extra = null,
+}: {
+  slot: TalentSlot;
+  slotIndex: TalentSlotPos;
+  entry: TalentSlotEntry | null;
+  dim?: boolean;
+  extra?: React.ReactNode;
+}) {
   const [picking, setPicking] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   useDismissOnOutside(wrapRef, picking, () => setPicking(false));
   const setEntry = useTalentStore(s => s.setEntry);
   const setEntryParams = useTalentStore(s => s.setEntryParams);
+  const kind = slotIndex === null || typeof slotIndex === 'object' ? 'action' : 'condition';
+  const sub = dropSubOf(slotIndex);
   // 參數整份覆寫：連續修改以本機最後送出的參數為基準（`97-selfhosted-server.md` § 97.2）
-  const params = useLatestSent<Record<string, unknown>>(entry?.params ?? {}, `${slot.id}:${slotIndex}:${entry?.ruleId}`);
+  const params = useLatestSent<Record<string, unknown>>(entry?.params ?? {}, `${slot.id}:${kind}:${sub}:${entry?.ruleId}`);
   const writeParam = (key: string, value: unknown) =>
     params.send({ ...params.latest(), [key]: value }, next => setEntryParams(slot.id!, slotIndex, next));
   // 放置目標以 DOM 屬性宣告自己（`stores/dragStore.ts`），不必在 store 註冊
   const dropProps = {
     'data-drop-kind': 'talent-slot',
     'data-drop-index': String(slot.id),
-    'data-drop-sub': slotIndex === null ? 'action' : String(slotIndex),
+    'data-drop-sub': sub === null ? 'action' : String(sub),
   };
-  const isOver = useIsDragOver('talent-slot', slot.id!, slotIndex);
+  const isOver = useIsDragOver('talent-slot', slot.id!, sub);
   const dragging = useIsDragging();
 
   if (entry) {
-    const def = selectableRules(slot.assignedType!, slotIndex === null ? 'action' : 'condition')
+    const def = selectableRules(slot.assignedType!, kind)
       .find(d => d.ruleId === entry.ruleId);
     const fields = visibleParamFields(getParamFields(entry.ruleId), params.latest());
     return (
       <div
-        className={`talent-slot is-filled${isOver ? ' drag-over' : ''}${dragging ? ' can-drop' : ''}`}
+        className={`talent-slot is-filled${isOver ? ' drag-over' : ''}${dragging ? ' can-drop' : ''}${dim ? ' is-unreachable' : ''}`}
         {...dropProps}
       >
         {def && <RuleIcon def={def} />}
@@ -258,6 +275,7 @@ function Slot({
         >
           ✕
         </button>
+        {extra}
       </div>
     );
   }
@@ -265,19 +283,91 @@ function Slot({
   return (
     <div className="talent-slot-wrap" ref={wrapRef}>
       <button
-        className={`talent-slot is-empty${isOver ? ' drag-over' : ''}${dragging ? ' can-drop' : ''}`}
+        className={`talent-slot is-empty${isOver ? ' drag-over' : ''}${dragging ? ' can-drop' : ''}${dim ? ' is-unreachable' : ''}`}
         onClick={() => setPicking(v => !v)}
         title="從清單選擇"
         {...dropProps}
       >
-        {slotIndex === null ? '＋ 動作' : '＋ 條件'}
+        {kind === 'action' ? '＋ 動作' : '＋ 條件'}
       </button>
+      {extra}
       {picking && slot.assignedType && (
         <RuleMenu
           type={slot.assignedType}
-          kind={slotIndex === null ? 'action' : 'condition'}
+          kind={kind}
           onPick={ruleId => { void setEntry(slot.id!, slotIndex, ruleId); setPicking(false); }}
         />
+      )}
+    </div>
+  );
+}
+
+const UNREACHABLE_HINT = '前面的動作一定能執行，這個永遠輪不到';
+
+/**
+ * 動作列（§ 51.3.0）：多個動作以「否則」連接，依序取第一個可執行的。
+ * T3／T4 的戰鬥與常駐格可增減動作槽，被轉換的格子有內容時先確認。
+ */
+function ActionSlots({ slot }: { slot: TalentSlot }) {
+  const addActionSlot = useTalentStore(s => s.addActionSlot);
+  const removeActionSlot = useTalentStore(s => s.removeActionSlot);
+  const multi = supportsExtraActions(slot);
+  const actions = multi ? slotActions(slot) : [slot.action];
+  const unreachableFrom = multi ? firstUnreachableActionIndex(slot) : null;
+  const conditionCount = conditionSlotCount(slot);
+
+  function addSlot() {
+    const last = slot.conditions[conditionCount - 1] ?? null;
+    if (last && !window.confirm(`最後一個條件槽「${ruleLabel(last.ruleId)}」會被清除，確定改成動作槽？`)) return;
+    void addActionSlot(slot.id!);
+  }
+
+  function removeSlot(index: number) {
+    const entry = actions[index];
+    if (entry && !window.confirm(`動作槽「${ruleLabel(entry.ruleId)}」會被清除，確定改回條件槽？`)) return;
+    void removeActionSlot(slot.id!, index);
+  }
+
+  return (
+    <div className="talent-row-act">
+      <span className="talent-row-arrow">→</span>
+      {actions.map((entry, i) => {
+        const unreachable = unreachableFrom !== null && i >= unreachableFrom;
+        const minus = multi && i > 0 ? (
+          <button
+            className="talent-slot-remove"
+            onClick={() => removeSlot(i)}
+            title="改回條件槽"
+            aria-label="改回條件槽"
+          >
+            −
+          </button>
+        ) : null;
+        return (
+          <span key={i} className="talent-action-item">
+            {i > 0 && <span className="talent-action-else">否則</span>}
+            {unreachable && (
+              <span className="talent-action-unreachable" title={UNREACHABLE_HINT} aria-label={UNREACHABLE_HINT}>⚠</span>
+            )}
+            <Slot
+              slot={slot}
+              slotIndex={i === 0 ? null : { action: i }}
+              entry={entry}
+              dim={unreachable}
+              extra={minus}
+            />
+          </span>
+        );
+      })}
+      {multi && (
+        <button
+          className="talent-action-add"
+          onClick={addSlot}
+          disabled={conditionCount <= 1}
+          title={conditionCount <= 1 ? '條件至少保留 1 格' : '把最後一個條件槽改成動作槽'}
+        >
+          ＋ 動作槽
+        </button>
       )}
     </div>
   );
@@ -347,17 +437,18 @@ function SlotRow({ slot, order }: { slot: TalentSlot; order: number }) {
       <label className="talent-row-enable" title={slot.enabled ? '停用這一列' : '啟用這一列'}>
         <input type="checkbox" checked={slot.enabled} onChange={() => toggleSlot(slot.id!)} />
       </label>
+      <span className="talent-row-tier">
+        <b>T{slot.tier}</b>
+        {supportsExtraActions(slot) ? `${conditionSlotCount(slot)}＋${actionSlotCount(slot)}` : '固定'}
+      </span>
       {/* 條件一行、動作一行，條件多時換行 */}
       <div className="talent-row-slots">
         <div className="talent-row-conds">
-          {Array.from({ length: conditionSlotCount(slot.tier) }, (_, i) => (
+          {Array.from({ length: conditionSlotCount(slot) }, (_, i) => (
             <Slot key={i} slot={slot} slotIndex={i} entry={slot.conditions[i] ?? null} />
           ))}
         </div>
-        <div className="talent-row-act">
-          <span className="talent-row-arrow">→</span>
-          <Slot slot={slot} slotIndex={null} entry={slot.action} />
-        </div>
+        <ActionSlots slot={slot} />
       </div>
       <button
         className="talent-row-uninstall"

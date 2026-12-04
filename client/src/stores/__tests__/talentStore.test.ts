@@ -396,6 +396,113 @@ describe('talentStore（`51-auto-talent.md`）', () => {
     });
   });
 
+  describe('多個動作（§ 51.3.0）', () => {
+    const store = () => useTalentStore.getState();
+
+    it('T3／T4 的戰鬥與常駐格可以把條件槽改成動作槽，條件至少保留 1 格', async () => {
+      const id = await addSlot(3, 'combat');
+      await load();
+
+      await store().addActionSlot(id);
+      await store().addActionSlot(id);
+      expect(slotById(id).conditions).toHaveLength(1);
+      expect(slotById(id).extraActions).toEqual([null, null]);
+
+      await store().addActionSlot(id);
+      expect(slotById(id).conditions).toHaveLength(1);
+      expect(slotById(id).extraActions).toHaveLength(2);
+    });
+
+    it('T1／T2 與補給格不能加動作槽', async () => {
+      const t2 = await addSlot(2, 'combat');
+      const supply = await addSlot(4, 'supply');
+      await load();
+
+      await store().addActionSlot(t2);
+      await store().addActionSlot(supply);
+
+      expect(slotById(t2).extraActions ?? []).toEqual([]);
+      expect(slotById(supply).extraActions ?? []).toEqual([]);
+      expect(slotById(supply).conditions).toHaveLength(4);
+    });
+
+    it('改成動作槽時清除最後一個條件槽的內容；改回條件槽時清除該動作並補在條件列最後', async () => {
+      const id = await addSlot(4, 'persistent');
+      await load();
+      await store().setEntry(id, 0, 'hp_below');
+      await store().setEntry(id, 3, 'mp_below');
+
+      await store().addActionSlot(id);
+      expect(slotById(id).conditions.map(c => c?.ruleId ?? null)).toEqual(['hp_below', null, null]);
+
+      await store().addActionSlot(id);
+      await store().setEntry(id, { action: 1 }, 'potion');
+      await store().setEntry(id, { action: 2 }, 'buff_skill');
+      await store().removeActionSlot(id, 1);
+
+      expect(slotById(id).extraActions?.map(a => a?.ruleId ?? null)).toEqual(['buff_skill']);
+      expect(slotById(id).conditions.map(c => c?.ruleId ?? null)).toEqual(['hp_below', null, null]);
+    });
+
+    it('第 1 個動作槽不能移除，動作至少 1 格', async () => {
+      const id = await addSlot(3, 'combat');
+      await load();
+      await store().addActionSlot(id);
+
+      await store().removeActionSlot(id, 0);
+      await store().removeActionSlot(id, 2);
+      expect(slotById(id).extraActions).toHaveLength(1);
+
+      await store().removeActionSlot(id, 1);
+      expect(slotById(id).extraActions).toEqual([]);
+      expect(slotById(id).conditions).toHaveLength(3);
+    });
+
+    it('多出來的動作槽可以設定與改參數，只收動作', async () => {
+      const id = await addSlot(3, 'combat');
+      await load();
+      await store().addActionSlot(id);
+
+      await store().setEntry(id, { action: 1 }, 'hp_below');
+      expect(slotById(id).extraActions?.[0]).toBeNull();
+
+      await store().setEntry(id, { action: 1 }, 'skill');
+      await store().setEntryParams(id, { action: 1 }, { skillId: 'fireball' });
+      expect(slotById(id).extraActions?.[0]).toEqual({ ruleId: 'skill', params: { skillId: 'fireball' } });
+      expect(canPlaceRule('skill', slotById(id), { action: 2 })).toBe(false);
+      expect(canPlaceRule('hp_below', slotById(id), 2)).toBe(false);
+    });
+
+    it('格位參數格式不對一律拒絕', async () => {
+      const id = await addSlot(3, 'combat');
+      await load();
+      await store().addActionSlot(id);
+
+      for (const bad of [{ action: -1 }, { action: 1.5 }, { action: 1, extra: 1 }, 'action', -1]) {
+        await store().setEntry(id, bad as never, 'skill');
+      }
+      expect(slotById(id).extraActions).toEqual([null]);
+      expect(slotById(id).action).toBeNull();
+    });
+
+    it('改裝到補給時多出來的動作清空，恢復預設分配；改裝到常駐則保留', async () => {
+      const id = await addSlot(3, 'combat');
+      await load();
+      await store().setEntry(id, 0, 'hp_below');
+      await store().addActionSlot(id);
+      await store().setEntry(id, { action: 1 }, 'normal_attack');
+
+      await store().installSlot(id, 'persistent', 'default');
+      expect(slotById(id).extraActions).toEqual([null]);
+      expect(slotById(id).conditions).toHaveLength(2);
+
+      await store().setEntry(id, { action: 1 }, 'potion');
+      await store().installSlot(id, 'supply', 'default');
+      expect(slotById(id).extraActions).toEqual([]);
+      expect(slotById(id).conditions).toHaveLength(3);
+    });
+  });
+
   describe('天賦配置之間的換裝（§ 51.3.2）', () => {
     it('別份配置佔用的天賦格，在這一頁算可動用；本頁用掉的不算', async () => {
       const here = await addSlot(1, 'combat', 'default');

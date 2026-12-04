@@ -472,7 +472,8 @@ function talentSection(talent) {
     ? '<span class="talent-entry ' + cls + '">' + esc(e.name) + (e.params.length ? '<span class="p">' + esc(e.params.join('、')) + '</span>' : '') + '</span>'
     : '<span class="talent-entry empty ' + cls + '">' + (cls === 'act' ? '未設動作' : '空條件') + '</span>';
   const slot = (s, n) => '<div class="talent-slot' + (s.enabled ? '' : ' off') + '"><span class="no">#' + n + ' T' + s.tier + '</span>' +
-    s.conditions.map(c => entry(c, 'cond')).join('') + '<span class="talent-arrow">→</span>' + entry(s.action, 'act') +
+    s.conditions.map(c => entry(c, 'cond')).join('') + '<span class="talent-arrow">→</span>' +
+    s.actions.map(a => entry(a, 'act')).join('<span class="talent-arrow">否則</span>') +
     (s.enabled ? '' : '<span class="talent-off">停用</span>') + '</div>';
   const tabs = '<div class="talent-tabs">' + talent.templates.map((t, i) =>
     '<button class="' + (i === activeIndex ? 'on' : '') + '" onclick="pickTalent(this, ' + i + ')">' + esc(t.name) +

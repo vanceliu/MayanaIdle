@@ -8,9 +8,9 @@
  * 這也是 `16-tech-frontend-architecture.md` § 32.18 要的分工：
  * runner 只看天賦格設了什麼，不查持有清單。
  */
-import type { CombatRule, PersistentRule } from '../models/scriptEngine';
+import { isAlwaysExecutableCombatAction, type CombatRule, type PersistentRule } from '../models/scriptEngine';
 import type { VillageRule } from '../models/villageScript';
-import { isSlotInstalled, type TalentSlot, type TalentSlotEntry, type TalentType } from '../models/talent';
+import { isSlotInstalled, slotActions, supportsExtraActions, type TalentSlot, type TalentSlotEntry, type TalentType } from '../models/talent';
 import { getTalentRuleDef } from '../db/seed/talentSeeds';
 import { getParamFields } from '../models/talentParams';
 
@@ -75,13 +75,20 @@ function isUnresolved(part: Record<string, unknown>, ruleId: string): boolean {
 /** 這個天賦格不參與判定的原因（§ 51.3.1）。null ＝ 有參與 */
 export type SlotSkipReason = 'no-action' | 'unresolved';
 
-/** 組出單一天賦格的規則；不參與判定時回傳原因 */
-function buildSlotRule(slot: TalentSlot): BuiltRule | SlotSkipReason {
-  if (!slot.action) return 'no-action';
-
-  const action = toRulePart(slot.action);
-  if (!action) return 'no-action';
-  if (isUnresolved(action, slot.action.ruleId)) return 'unresolved';
+/**
+ * 組出單一天賦格的規則；不參與判定時回傳原因。
+ *
+ * 多個動作（§ 51.3.0）展開成共用條件的相鄰規則，依序取第一個可執行的就是引擎原本的判定順序。
+ * 未選定的動作只略過自己；全部略過時整格不參與。
+ */
+function buildSlotRules(slot: TalentSlot): BuiltRule[] | SlotSkipReason {
+  const entries = supportsExtraActions(slot) ? slotActions(slot) : [slot.action];
+  const placed = entries
+    .map((entry, index) => ({ entry, index, part: entry ? toRulePart(entry) : null }))
+    .filter((a): a is { entry: TalentSlotEntry; index: number; part: Record<string, unknown> } => a.part !== null);
+  if (placed.length === 0) return 'no-action';
+  const actions = placed.filter(a => !isUnresolved(a.part, a.entry.ruleId));
+  if (actions.length === 0) return 'unresolved';
 
   const conditions: Record<string, unknown>[] = [];
   for (const entry of slot.conditions) {
@@ -93,17 +100,28 @@ function buildSlotRule(slot: TalentSlot): BuiltRule | SlotSkipReason {
     conditions.push(part);
   }
 
-  return {
-    id: `slot-${slot.id}`,
+  return actions.map(({ index, part }) => ({
+    id: index === 0 ? `slot-${slot.id}` : `slot-${slot.id}-${index}`,
     enabled: slot.enabled,
     conditions,
-    action,
-  };
+    action: part,
+  }));
+}
+
+/**
+ * 多動作的戰鬥格裡，從這個索引起的動作永遠輪不到：前面有一定能執行的動作（§ 51.3.0）。
+ * 沒有排不到的動作時為 null。
+ */
+export function firstUnreachableActionIndex(slot: TalentSlot): number | null {
+  if (slot.assignedType !== 'combat') return null;
+  const actions = slotActions(slot);
+  const blocker = actions.findIndex(a => a !== null && isAlwaysExecutableCombatAction(a.ruleId));
+  return blocker >= 0 && blocker < actions.length - 1 ? blocker + 1 : null;
 }
 
 /** 編輯器用：這一列有沒有進判定 */
 export function slotSkipReason(slot: TalentSlot): SlotSkipReason | null {
-  const built = buildSlotRule(slot);
+  const built = buildSlotRules(slot);
   return typeof built === 'string' ? built : null;
 }
 
@@ -123,8 +141,10 @@ export function buildRules(
   return slots
     .filter(s => isSlotInstalled(s) && s.assignedType === type && s.templateId === templateId)
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-    .map(buildSlotRule)
-    .filter((r): r is BuiltRule => typeof r !== 'string');
+    .flatMap(slot => {
+      const built = buildSlotRules(slot);
+      return typeof built === 'string' ? [] : built;
+    });
 }
 
 export function buildCombatRules(slots: TalentSlot[], templateId: string): CombatRule[] {

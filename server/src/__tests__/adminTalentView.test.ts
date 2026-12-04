@@ -30,8 +30,8 @@ describe('管理介面角色查詢的天賦配置（`97-selfhosted-server.md` §
     });
     const [main, boss] = view.templates;
     expect([main.active, boss.active]).toEqual([false, true]);
-    expect(main.types[1].slots.map(s => s.action?.name)).toEqual(['施放攻擊技能', '普通攻擊']);
-    expect(main.types[1].slots[0].action?.params).toEqual(['盾擊']);
+    expect(main.types[1].slots.map(s => s.actions[0]?.name)).toEqual(['施放攻擊技能', '普通攻擊']);
+    expect(main.types[1].slots[0].actions[0]?.params).toEqual(['盾擊']);
     expect(main.types[0].slots).toEqual([]);
     expect(boss.types[0].slots).toHaveLength(1);
     expect(view.uninstalled).toBe(1);
@@ -50,7 +50,18 @@ describe('管理介面角色查詢的天賦配置（`97-selfhosted-server.md` §
       { name: 'HP 低於', params: ['30%'] },
       { name: expect.any(String), params: ['下降超過 40%', '在 3秒內'] },
     ]);
-    expect(entry.action).toEqual({ name: '施放攻擊技能', params: ['未選擇'] });
+    expect(entry.actions).toEqual([{ name: '施放攻擊技能', params: ['未選擇'] }]);
+  });
+
+  it('多個動作依判定順序列出，空槽為 null', () => {
+    const [entry] = buildTalentView([slot({
+      tier: 3,
+      conditions: [null, null],
+      action: { ruleId: 'skill', params: { skillId: 'shield-bash' } },
+      extraActions: [null],
+    })], {}).templates[0].types[1].slots;
+    expect(entry.conditions).toEqual([null, null]);
+    expect(entry.actions).toEqual([{ name: '施放攻擊技能', params: ['盾擊'] }, null]);
   });
 
   it('緊急撤退：關閉、任意卷軸、指定城鎮', () => {

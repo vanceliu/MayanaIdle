@@ -356,13 +356,14 @@ seed 資料，運行期不查 DB。一律**用 id 查表，不可用名字查**�
 |---|---|
 | `id` | 天賦格 id |
 | `characterId` | 持有角色。**不跨角色轉移**，不進倉庫表 |
-| `tier` | T1~T4，決定條件槽數（1~4） |
+| `tier` | T1~T4，決定總格數（2~5，`51-auto-talent.md` § 51.3） |
 | `assignedType` | 指派給哪個類型：`combat`／`persistent`／`supply`。**null ＝ 未安裝** |
 | `templateId` | 屬於哪一組天賦配置。未安裝時為 null |
 | `order` | 判定順序。未安裝時為 null |
 | `enabled` | 啟用／停用 |
-| `conditions` | 條件槽陣列，每項為 `{ ruleId, params }`。長度上限＝`tier`，空槽為 null |
-| `action` | 動作槽 `{ ruleId, params }`，未設為 null |
+| `conditions` | 條件槽陣列，每項為 `{ ruleId, params }`。長度＝`tier`－`extraActions` 長度，空槽為 null |
+| `action` | 第 1 個動作槽 `{ ruleId, params }`，未設為 null |
+| `extraActions` | 第 2 個以後的動作槽陣列，空槽為 null。只有 T3、T4 的戰鬥與常駐格可以有；欄位不存在視為空陣列 |
 
 **條件與動作是天賦格上的欄位，不是獨立實體。** 同一個 `ruleId` 可出現在任意多個天賦格，
 各自帶不同 `params`（`51-auto-talent.md` § 51.5.1）。
@@ -370,7 +371,7 @@ seed 資料，運行期不查 DB。一律**用 id 查表，不可用名字查**�
 
 **未安裝的天賦格躺在背包「天賦」分頁，不進判定**（`51-auto-talent.md` § 51.3.4）。
 安裝＝指派類型。改類型走拆下再安裝，拆下時 `assignedType`／`templateId`／`order`
-一併清回 null，`conditions`／`action` **原樣保留**，重新安裝到同類型即復原。
+一併清回 null，`conditions`／`action`／`extraActions` **原樣保留**，重新安裝到同類型即復原。
 
 `templateId` 是單一值 —— **同一個天賦格不可能同時在兩份天賦配置裡**。
 安裝一個已屬於別份配置的天賦格等於搬家，那一份就少一格

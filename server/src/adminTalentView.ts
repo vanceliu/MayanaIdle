@@ -3,7 +3,7 @@
  * 每份配置列出常駐／戰鬥／補給天賦格（同遊戲分頁順序）與緊急撤退；條件與動作名稱同遊戲（`models/talentLabels.ts`）。
  */
 import type { TalentSlot, TalentSlotEntry, TalentType } from '../../client/src/models/talent';
-import { TALENT_TYPE_LABELS } from '../../client/src/models/talent';
+import { TALENT_TYPE_LABELS, slotActions } from '../../client/src/models/talent';
 import { ruleLabel } from '../../client/src/models/talentLabels';
 import {
   AFFIX_TYPE_OPTIONS, EQUIP_TYPE_OPTIONS, POTION_BUFF_OPTIONS, getParamFields, visibleParamFields, type ParamField,
@@ -29,7 +29,8 @@ export interface TalentSlotView {
   enabled: boolean;
   /** 條件槽，空槽為 null */
   conditions: (TalentEntryView | null)[];
-  action: TalentEntryView | null;
+  /** 動作槽，依判定順序（多個動作，`51-auto-talent.md` § 51.3.0），空槽為 null */
+  actions: (TalentEntryView | null)[];
 }
 
 export interface TalentTemplateView {
@@ -122,7 +123,7 @@ export function buildTalentView(slots: TalentSlot[], prefs: TalentPrefs): Talent
         slots: slots
           .filter(s => s.assignedType === type && s.templateId === t.id)
           .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-          .map(s => ({ tier: s.tier, enabled: s.enabled, conditions: s.conditions.map(entryView), action: entryView(s.action) })),
+          .map(s => ({ tier: s.tier, enabled: s.enabled, conditions: s.conditions.map(entryView), actions: slotActions(s).map(entryView) })),
       })),
       retreat: retreatText(t),
     })),

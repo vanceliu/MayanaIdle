@@ -183,6 +183,11 @@ export const NON_ATTACK_ACTIONS: readonly CombatActionType[] = [
   'keep_distance', 'close_in',
 ];
 
+/** 戰鬥中一定能執行的動作：多動作格裡排在它後面的動作永遠輪不到（`51-auto-talent.md` § 51.3.0） */
+export function isAlwaysExecutableCombatAction(type: string): boolean {
+  return type === 'normal_attack' || (NON_ATTACK_ACTIONS as readonly string[]).includes(type);
+}
+
 export function isNonAttackAction(type: CombatActionType): boolean {
   return NON_ATTACK_ACTIONS.includes(type);
 }
