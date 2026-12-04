@@ -81,10 +81,13 @@ export function resolveActionTargets(params: ResolveTargetsParams): string[] {
       const aoeRadius = skill.aoeRadius ?? 3;
       const maxTargets = skill.maxTargets ?? 1;
 
-      // self 模式：以角色為圓心、範圍內全打（無數量上限）
+      // self 模式：以角色為圓心、範圍內全打；有 `maxTargets` 時取最近的 N 隻（§ 23.9 旋風斬）
       if (skill.aoeCenter === 'self') {
-        return candidates
-          .filter(c => getDistance(playerPos, c.position) <= aoeRadius)
+        const inRange = candidates.filter(c => getDistance(playerPos, c.position) <= aoeRadius);
+        if (skill.maxTargets === undefined) return inRange.map(c => c.id);
+        return inRange
+          .sort((a, b) => getDistance(playerPos, a.position) - getDistance(playerPos, b.position))
+          .slice(0, skill.maxTargets)
           .map(c => c.id);
       }
 

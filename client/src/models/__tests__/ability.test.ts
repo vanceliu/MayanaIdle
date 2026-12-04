@@ -153,7 +153,7 @@ describe('同技能多件（§ 7S.3）', () => {
     expect(findClassSkillAbility(mana, 'priest', 'blood-mana')).toBe(mana[1].ability);
   });
 
-  it('同種類只有一件生效：數值取最大、怒氣衰減取最小', async () => {
+  it('同種類只有一件生效：數值取最大、堅毅衰減取最小', async () => {
     const { maxAbilityParam, minAbilityParam } = await import('../ability');
     const gear: { slot: string; ability: Ability }[] = [
       { slot: 'ring1', ability: { type: 'thorns', params: { percent: 30 } } },
@@ -186,6 +186,16 @@ describe('顯示（§ 7S.7）', () => {
       .toBe('束縛箭強化：束縛箭冷卻 −1.5 秒、定身 +2.0 秒');
     expect(formatAbilityDisplay({ type: 'holy_domain_boost', params: { mp: 10, cooldown: 7000 } }))
       .toBe('神聖領域強化：神聖領域 MP 消耗 −10、冷卻 −7 秒');
+  });
+
+  it('鋼鐵護盾強化以相對 40% 的提高 % 顯示，儲存值不變', async () => {
+    const { formatAbilityTemplate } = await import('../ability');
+    const display = (reduction: number) => formatAbilityDisplay({ type: 'iron_shield_boost', params: { reduction } });
+    expect(display(42)).toBe('鋼鐵護盾強化：鋼鐵護盾減傷提高 5%');
+    expect(display(43)).toBe('鋼鐵護盾強化：鋼鐵護盾減傷提高 7.5%');
+    expect(display(50)).toBe('鋼鐵護盾強化：鋼鐵護盾減傷提高 25%');
+    expect(formatAbilityRange(getAbilityDefinition('iron_shield_boost')!)).toBe('5~25%');
+    expect(formatAbilityTemplate(getAbilityDefinition('iron_shield_boost')!)).toBe('鋼鐵護盾減傷提高 5~25%');
   });
 
   it('Wiki 數值欄', () => {

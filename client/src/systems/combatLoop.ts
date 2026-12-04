@@ -53,7 +53,7 @@ import {
 import { getEffectiveGearArray } from './gear';
 import { gameNow } from '../core/clock';
 import { pick, random } from '../core/rng';
-import { resolveSkills } from '../models/skillStar';
+import { applyStarLevel, resolveSkills } from '../models/skillStar';
 import { syncCalmEffect } from './abilityCombat';
 import { findClassSkillAbility } from '../models/ability';
 import { abortCast } from './monsterCombatFSM';
@@ -344,7 +344,8 @@ function tryDodgeCounter(session: Session, instance: MapInstance, event: Monster
   const gs = session.game.getState();
   const character = gs.character;
   if (!character || character.hp <= 0) return;
-  if (!gs.skills.some(s => s.counterOnDodge)) return;
+  const counter = gs.skills.find(s => s.counterOnDodge);
+  if (!counter) return;
   if ((event.attackType ?? 'melee') !== 'melee') return;
   if (isPlayerStunned(gs.activeEffects)) return;
 
@@ -360,11 +361,13 @@ function tryDodgeCounter(session: Session, instance: MapInstance, event: Monster
   if (getWeightStatus(character, allGear, gs.bagItems, gs.activeEffects).overweight) return;
 
   const logs: CombatLog[] = [{ text: '閃避反擊！', type: 'player' }];
+  // 反擊普攻傷害依星盤等級（`56-star-chart.md` § 56.5）
+  const damageScale = applyStarLevel(counter, character).counterDamageScale ?? 1;
   resolvePlayerStrike({
     session, instance,
     event: {
       type: 'player_attack', action: { type: 'normal_attack' }, targetMonsterIds: [event.monsterId],
-      attackType: weaponType === 'bow' ? 'ranged' : 'melee',
+      attackType: weaponType === 'bow' ? 'ranged' : 'melee', damageScale,
     },
     attackerPos: playerPos, character, allGear, activeEffects: gs.activeEffects, skills: gs.skills,
     visuals, logs, now: gameNow(),
@@ -379,7 +382,7 @@ function tryDodgeCounter(session: Session, instance: MapInstance, event: Monster
       session, instance,
       event: {
         type: 'player_attack', action: { type: 'normal_attack' }, targetMonsterIds: [event.monsterId],
-        attackType: weaponType === 'bow' ? 'ranged' : 'melee',
+        attackType: weaponType === 'bow' ? 'ranged' : 'melee', damageScale,
       },
       attackerPos: playerPos, character: after.character, allGear, activeEffects: after.activeEffects, skills: after.skills,
       visuals, logs, now: gameNow(),

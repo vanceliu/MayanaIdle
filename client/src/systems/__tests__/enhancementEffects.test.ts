@@ -18,7 +18,6 @@ function char(overrides: Partial<Character> = {}): Character {
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     gold: 0, currentArea: 'dawn-plains', currentZone: 'newbie-neutral',
     currentRegion: 'dawn-plains', currentFloor: null, skills: [],
-    quests: [],
     areaEnteredAt: Date.now(), createdAt: Date.now(), userId: 1,
     ...overrides,
   };

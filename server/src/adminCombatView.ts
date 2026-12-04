@@ -7,7 +7,7 @@ import type { EquipmentInstance, EquippedGear } from '../../client/src/models/eq
 import { characterStatSheet, type StatGroupData } from '../../client/src/systems/characterStatSheet';
 import { getEffectiveGearArray } from '../../client/src/systems/gear';
 import { getMaxHp, getMaxMp } from '../../client/src/systems/maxHpMp';
-import { calculateHealAmount, getBasicAttackElement, getEquippedWeapon, previewSkillPhysicalDamage } from '../../client/src/systems/combat';
+import { calculateHealAmount, getBasicAttackElement, getEquippedWeapon, getSkillCooldownReduction, previewSkillPhysicalDamage } from '../../client/src/systems/combat';
 import { getSkillTemplate } from '../../client/src/models/skillTemplate';
 import { resolveSkill, resolveSkillWithoutStars, skillCategoryLabel, starLevelRoman, starLevelSuffix } from '../../client/src/models/skillStar';
 import { skillTooltipLines, skillTooltipTagRows, type SkillTagRow, type SkillTooltipLine } from '../../client/src/models/skillTooltipText';
@@ -71,6 +71,7 @@ export function buildCombatView(
           base, shown, references: [floor],
           healOf: power => calculateHealAmount(char, power, gear, []),
           physicalOf: (scale, normal) => previewSkillPhysicalDamage(char, gear, [], scale, normal),
+          cooldownReduction: getSkillCooldownReduction(char, gear, []),
         }),
       },
     }];

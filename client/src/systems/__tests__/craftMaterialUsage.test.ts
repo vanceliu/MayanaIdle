@@ -15,7 +15,6 @@ import { getItemId } from '../../models/items';
 import { UNIQUE_CRAFT_MATERIAL_POOLS } from '../../models/uniqueCraft';
 import { UNIQUE_MONSTER_DROPS } from '../../db/seed/dropSeeds';
 import { SPELLBOOK_FRAGMENT_ID, SPELLBOOK_RECIPES } from '../../models/magicAcademy';
-import { QUEST_MATERIAL_NAME } from '../../models/quest';
 
 /** 測試以名稱閱讀，實際傳的是 id */
 const id = (name: string) => getItemId(name)!;
@@ -169,11 +168,6 @@ describe('裝備配方以外的用途（`30-items.md` § 製作用途標記）',
 
   it('魔法書碎片同時列出配方與魔法學院', () => {
     expect(formatMaterialUsage(SPELLBOOK_FRAGMENT_ID)).toBe('T4 配方、魔法學院合成魔法書');
-  });
-
-  it('任務素材標為職業任務', () => {
-    expect(hasMaterialUsage(id(QUEST_MATERIAL_NAME))).toBe(true);
-    expect(formatMaterialUsage(id(QUEST_MATERIAL_NAME))).toBe('冒險者工會職業任務');
   });
 });
 

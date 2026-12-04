@@ -13,8 +13,16 @@ import { CLASS_NAMES_ZH, type ClassName } from '../models/character';
 import { STAR_KIND_LABEL, starFilterTerms, starNodeMatches } from '../models/starFilter';
 import { STAR_NODE_RADIUS as NODE_RADIUS, starEffectText, starMixId as mixId, starMixPairs, starNodeFill as nodeFill } from '../models/starDisplay';
 
+/** 盤面取景半徑下限；盤面節點超出時依實際範圍放大 */
 const BOARD_HALF = 990;
-const MIX_PAIRS = starMixPairs(STAR_NODES);
+
+/** 盤面資料：預設為現行星盤；遺產頁傳入該季封存盤面（`45-legacy-archive.md` § 45.3） */
+export interface StarBoardData {
+  nodes: readonly StarNode[];
+  edges: readonly (readonly [string, string])[];
+}
+const CURRENT_BOARD: StarBoardData = { nodes: STAR_NODES, edges: STAR_EDGES };
+const CURRENT_MIX_PAIRS = starMixPairs(STAR_NODES);
 
 interface View { scale: number; tx: number; ty: number }
 const INITIAL_VIEW: View = { scale: 1, tx: 0, ty: 0 };
@@ -43,9 +51,9 @@ const NodeDot = memo(function NodeDot({ node, state, handlers }: { node: StarNod
       {node.kind === 'keystone' && <circle className="star-node-halo" r={NODE_RADIUS.keystone + 6} />}
       {state.includes('is-match') && <circle className="star-node-match" r={NODE_RADIUS[node.kind] + 7} />}
       <circle r={NODE_RADIUS[node.kind]} style={{ fill: nodeFill(node) }} />
-      {(node.kind !== 'point' || node.showLabel) && (
+      {(node.kind !== 'point' || node.showLabel) && node.showLabel !== false && (
         <text className="star-node-label" y={NODE_RADIUS[node.kind] + 16}>
-          {node.kind === 'start' ? CLASS_NAMES_ZH[node.classId!] : node.name}
+          {node.kind === 'start' ? CLASS_NAMES_ZH[node.classId!] ?? node.name : node.name}
         </text>
       )}
     </g>
@@ -62,21 +70,31 @@ export interface StarChartBoardProps {
   remaining: number;
   /** 洗點每點費用 */
   costPerPoint: number;
-  /** 未開放：只能看，不能點 */
+  /** 只能看，不能點（未開放、遺產） */
   locked?: boolean;
+  /** 顯示的盤面；省略為現行星盤。非現行盤面須搭配 `locked` */
+  board?: StarBoardData;
+  /** 角色等級：路徑不經未達門檻的節點（§ 56.5）；省略為不限 */
+  level?: number;
   /** 點未點的節點＝配點；點已點的節點＝取消 */
   onActivate: (nodeId: string, action: 'allocate' | 'refund') => void;
   /** tooltip 底部的附加內容（技能節點的技能預覽） */
   renderNodeDetail?: (node: StarNode, allocated: ReadonlySet<string>) => ReactNode;
 }
 
-export function StarChartBoard({ classId, allocated, committed, remaining, costPerPoint, locked = false, onActivate, renderNodeDetail }: StarChartBoardProps) {
+export function StarChartBoard({ classId, allocated, committed, remaining, costPerPoint, locked = false, board = CURRENT_BOARD, level, onActivate, renderNodeDetail }: StarChartBoardProps) {
+  const nodeById = useMemo(
+    () => (board === CURRENT_BOARD ? STAR_NODE_BY_ID : new Map(board.nodes.map(n => [n.id, n]))),
+    [board],
+  );
+  const mixPairs = useMemo(() => (board === CURRENT_BOARD ? CURRENT_MIX_PAIRS : starMixPairs(board.nodes)), [board]);
+  const boardHalf = useMemo(() => Math.max(BOARD_HALF, ...board.nodes.map(n => Math.max(Math.abs(n.x), Math.abs(n.y)) + 40)), [board]);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const matches = useMemo(() => {
     const terms = starFilterTerms(filter);
-    return terms.length === 0 ? null : new Set(STAR_NODES.filter(n => starNodeMatches(n, terms)).map(n => n.id));
-  }, [filter]);
+    return terms.length === 0 ? null : new Set(board.nodes.filter(n => starNodeMatches(n, terms)).map(n => n.id));
+  }, [filter, board]);
   const [view, setView] = useState<View>(INITIAL_VIEW);
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
@@ -94,21 +112,22 @@ export function StarChartBoard({ classId, allocated, committed, remaining, costP
   }, []);
 
   const start = starStartNodeId(classId);
-  const focus = focusId ? STAR_NODE_BY_ID.get(focusId)! : null;
+  const focus = focusId ? nodeById.get(focusId) ?? null : null;
   const preview = useMemo(() => {
     if (!focusId || locked) return { path: [] as string[], removal: [] as string[] };
     if (allocated.has(focusId)) {
       return { path: [], removal: focusId === start ? [] : starRefundSet(focusId, allocated, classId) };
     }
-    return { path: starPathTo(focusId, allocated) ?? [], removal: [] };
-  }, [focusId, allocated, start, classId, locked]);
+    return { path: starPathTo(focusId, allocated, level) ?? [], removal: [] };
+  }, [focusId, allocated, start, classId, locked, level]);
   const pathSet = new Set(preview.path);
   const removalSet = new Set(preview.removal);
   const reachable = useMemo(() => {
     const set = new Set<string>();
+    if (locked) return set;
     for (const id of allocated) for (const nb of starNeighbors(id)) if (!allocated.has(nb)) set.add(nb);
     return set;
-  }, [allocated]);
+  }, [allocated, locked]);
 
   function activate(id: string) {
     if (lastPointerType.current === 'touch' && focusId !== id) {
@@ -135,7 +154,7 @@ export function StarChartBoard({ classId, allocated, committed, remaining, costP
 
   function toBoard(clientX: number, clientY: number) {
     const rect = svgRef.current!.getBoundingClientRect();
-    const k = (BOARD_HALF * 2) / Math.min(rect.width, rect.height);
+    const k = (boardHalf * 2) / Math.min(rect.width, rect.height);
     return { x: (clientX - rect.left - rect.width / 2) * k, y: (clientY - rect.top - rect.height / 2) * k };
   }
 
@@ -206,7 +225,7 @@ export function StarChartBoard({ classId, allocated, committed, remaining, costP
   /** 節點在盤面內的像素位置；依所在象限往盤面內側展開 */
   function tooltipStyle(n: StarNode): CSSProperties {
     if (boardSize.width === 0) return { display: 'none' };
-    const k = (BOARD_HALF * 2) / Math.min(boardSize.width, boardSize.height);
+    const k = (boardHalf * 2) / Math.min(boardSize.width, boardSize.height);
     const px = boardSize.width / 2 + (view.tx + view.scale * n.x) / k;
     const py = boardSize.height / 2 + (view.ty + view.scale * n.y) / k;
     const gap = (NODE_RADIUS[n.kind] * view.scale) / k + 8;
@@ -220,13 +239,14 @@ export function StarChartBoard({ classId, allocated, committed, remaining, costP
   }
 
   function focusStatus(n: StarNode): string {
+    if (locked) return '';
+    if (!allocated.has(n.id) && level !== undefined && (n.requiredLevel ?? 0) > level) return `需要等級 ${n.requiredLevel}`;
     if (allocated.has(n.id)) {
       if (n.id === start) return '職業起點，不可退回';
       const paid = committed ? preview.removal.filter(id => committed.has(id)).length : preview.removal.length;
       const fee = paid > 0 ? `，其中 ${paid} 點需洗點費 ${(paid * costPerPoint).toLocaleString()} 金幣` : '';
       return `點一下取消 ${preview.removal.length} 點${fee}`;
     }
-    if (locked) return '';
     const need = preview.path.length;
     if (need === 0) return '無法到達';
     return need <= remaining ? `需要 ${need} 點` : `需要 ${need} 點（點數不足）`;
@@ -236,7 +256,7 @@ export function StarChartBoard({ classId, allocated, committed, remaining, costP
     <div className={`star-board${locked ? ' is-locked' : ''}${matches ? ' is-filtering' : ''}`}>
       <svg
         ref={svgRef}
-        viewBox={`${-BOARD_HALF} ${-BOARD_HALF} ${BOARD_HALF * 2} ${BOARD_HALF * 2}`}
+        viewBox={`${-boardHalf} ${-boardHalf} ${boardHalf * 2} ${boardHalf * 2}`}
         onWheel={onWheel}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -244,7 +264,7 @@ export function StarChartBoard({ classId, allocated, committed, remaining, costP
         onPointerLeave={() => setFocusId(f => (lastPointerType.current === 'mouse' ? null : f))}
       >
         <defs>
-          {MIX_PAIRS.map(pair => (
+          {mixPairs.map(pair => (
             <linearGradient key={mixId(pair)} id={mixId(pair)}>
               <stop offset="50%" style={{ stopColor: `var(--star-${pair[0]})` }} />
               <stop offset="50%" style={{ stopColor: `var(--star-${pair[1]})` }} />
@@ -252,10 +272,12 @@ export function StarChartBoard({ classId, allocated, committed, remaining, costP
           ))}
         </defs>
         <g transform={`translate(${view.tx} ${view.ty}) scale(${view.scale})`}>
-          {STAR_EDGES.map(([a, b]) => (
-            <EdgeLine key={`${a}|${b}`} a={STAR_NODE_BY_ID.get(a)!} b={STAR_NODE_BY_ID.get(b)!} state={edgeState(a, b)} />
-          ))}
-          {STAR_NODES.map(n => (
+          {board.edges.map(([a, b]) => {
+            const na = nodeById.get(a);
+            const nb = nodeById.get(b);
+            return na && nb ? <EdgeLine key={`${a}|${b}`} a={na} b={nb} state={edgeState(a, b)} /> : null;
+          })}
+          {board.nodes.map(n => (
             <NodeDot key={n.id} node={n} state={`${nodeState(n)}${n.id === start ? ' is-own-start' : ''}`} handlers={handlers} />
           ))}
         </g>
@@ -269,7 +291,7 @@ export function StarChartBoard({ classId, allocated, committed, remaining, costP
                 {starEffectText(e)}{isStarEffectActive(e, focus, classId) ? '' : '（不生效）'}
               </li>
             ))}
-            {focus.flags?.map(f => <li key={f}>{STAR_FLAG_LABEL[f]}</li>)}
+            {focus.flags?.map(f => <li key={f}>{STAR_FLAG_LABEL[f] ?? f}</li>)}
           </ul>
           {focusStatus(focus) && <p className="star-status">{focusStatus(focus)}</p>}
           {renderNodeDetail?.(focus, allocated)}

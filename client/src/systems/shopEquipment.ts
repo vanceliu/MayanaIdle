@@ -39,6 +39,7 @@ export async function createShopEquipment(
         maxTier: SHOP_MAX_AFFIX_TIER,
         uniformTier: true,
         noSpecialAffix: true,
+        ownerClass,
         ...(isWeapon ? { weaponBaseDamage: getWeaponBaseDamage(template) } : {}),
       },
     );

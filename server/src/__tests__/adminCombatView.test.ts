@@ -10,7 +10,7 @@ const knight = (over: Partial<Character> = {}): Character => ({
   userId: 1, name: '騎士', className: 'knight', level: 40, exp: 0, expToNext: 1, hp: 1, mp: 1,
   baseAttributes: CLASS_BASE_ATTRIBUTES.knight, bonusAttributes: { STR: 4, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
   gold: 0, currentArea: 'dawn-plains', currentZone: 'dawn-plains', currentRegion: 'dawn-plains', currentFloor: null,
-  skills: [{ id: 'shield-bash' } as Character['skills'][number]], quests: [], areaEnteredAt: 0, createdAt: 0, ...over,
+  skills: [{ id: 'shield-bash' } as Character['skills'][number]], areaEnteredAt: 0, createdAt: 0, ...over,
 });
 
 let weapon: EquipmentInstance;

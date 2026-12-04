@@ -26,7 +26,6 @@ describe('QuestTracker（按鈕在 PanelDock、內容走可拖曳浮動視窗，
         currentRegion: 'dawn-plains',
         currentFloor: null,
         skills: [],
-        quests: [],
         areaEnteredAt: Date.now(),
         createdAt: Date.now(),
         userId: 1,

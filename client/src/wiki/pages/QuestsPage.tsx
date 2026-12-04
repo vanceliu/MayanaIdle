@@ -28,7 +28,7 @@ export function QuestsPage() {
         </h3>
         <div style={{ background: 'var(--bg-card)', padding: 16, borderRadius: 'var(--radius-md)', marginBottom: 12 }}>
           <p style={{ color: 'var(--text-primary)', fontSize: 'var(--fs-sm)', lineHeight: 2 }}>
-            冒險者工會面板分「冒險任務」「職業任務」「懸賞」三頁。「冒險任務」提供可重複接取的隨機任務，獎勵為金幣、藥水、強化材料等實用物品。<br />
+            冒險者工會面板分「冒險任務」「懸賞」兩頁。「冒險任務」提供可重複接取的隨機任務，獎勵為金幣、藥水、強化材料等實用物品。<br />
             四個城鎮皆設有冒險者工會分部，各分部僅顯示與該城鎮相關區域的任務。<br />
             BOSS 任務獨立於 B+ / A+ / S+ 分頁，不與一般任務混在同一頁；
             該城鎮沒有對應難度的 BOSS 時該分頁不顯示。<br />
@@ -313,48 +313,6 @@ export function QuestsPage() {
               <tr><td>A → S</td><td className="cell-number">100,000</td><td>S 級殲滅 ×565</td></tr>
               <tr><td>S → SS</td><td className="cell-number">500,000</td><td>S 級殲滅 ×2,825</td></tr>
               <tr><td>SS → US</td><td className="cell-number">10,000,000</td><td>S 級殲滅 ×56,497</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section style={{ marginBottom: 32 }}>
-        <h3 style={{ color: 'var(--accent-gold)', fontFamily: 'var(--font-display)', marginBottom: 12 }}>
-          職業任務
-        </h3>
-        <div style={{ background: 'var(--bg-card)', padding: 16, borderRadius: 'var(--radius-md)', marginBottom: 12 }}>
-          <p style={{ color: 'var(--text-primary)', fontSize: 'var(--fs-sm)', lineHeight: 2 }}>
-            冒險者工會的「職業任務」分頁提供職業技能書相關任務。與冒險任務獨立計算，不共用接取上限。取得的技能書到魔法學院「職業技能」分頁學習。
-          </p>
-        </div>
-        <div className="wiki-table-wrap">
-          <table className="wiki-table">
-            <thead>
-              <tr><th>任務</th><th>解鎖等級</th><th>目標</th><th>獎勵</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>實戰訓練</td><td className="cell-number">Lv.10</td><td>前往指定區域擊殺 20 隻怪物</td><td>1 級職業技能書</td></tr>
-              <tr><td>稀有材料</td><td className="cell-number">Lv.20</td><td>擊殺指定怪物收集 2 個素材（10% 掉率）</td><td>2 級職業技能書</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section style={{ marginBottom: 32 }}>
-        <h3 style={{ color: 'var(--accent-gold)', fontFamily: 'var(--font-display)', marginBottom: 12 }}>
-          各職業技能書獎勵
-        </h3>
-        <div className="wiki-table-wrap">
-          <table className="wiki-table">
-            <thead>
-              <tr><th>職業</th><th>1 級技能書</th><th>2 級技能書</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>騎士</td><td>盾擊技能書</td><td>裂傷斬技能書</td></tr>
-              <tr><td>妖精</td><td>精準射擊技能書</td><td>火矢附魔技能書</td></tr>
-              <tr><td>元素師</td><td>冷卻縮減技能書</td><td>魔力奪取技能書</td></tr>
-              <tr><td>牧師</td><td>聖光護盾技能書</td><td>精神匯聚技能書</td></tr>
-              <tr><td>盜賊</td><td>淬毒技能書</td><td>致命一擊技能書</td></tr>
             </tbody>
           </table>
         </div>

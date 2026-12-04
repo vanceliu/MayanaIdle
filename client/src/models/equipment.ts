@@ -489,6 +489,21 @@ export function occupiesHand(item: { slot: EquipSlot; type: string } | null | un
   return item.type !== 'armGuard';
 }
 
+/**
+ * 妖精的臂甲只能搭雙刀（`06-equipment.md` § 6.5）：裝上臂甲時右手須為雙刀或空手，
+ * 戴著臂甲時右手只能換上雙刀。回傳擋下的訊息，可裝時回 null。
+ */
+export function elfArmGuardBlock(
+  className: string | undefined,
+  item: { slot: EquipSlot; type: string },
+  gear: { rightHand?: { type: string } | null; leftHand?: { type: string } | null },
+): string | null {
+  if (className !== 'elf') return null;
+  if (item.type === 'armGuard' && gear.rightHand && gear.rightHand.type !== 'dualBlade') return '妖精須手持雙刀才能裝備臂甲';
+  if (item.slot === 'rightHand' && item.type !== 'dualBlade' && gear.leftHand?.type === 'armGuard') return '需先卸除臂甲';
+  return null;
+}
+
 export function isOffhandDefenseType(type: string): boolean {
   return (OFFHAND_DEFENSE_TYPES as string[]).includes(type);
 }

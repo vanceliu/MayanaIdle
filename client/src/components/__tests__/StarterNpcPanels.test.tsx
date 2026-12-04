@@ -35,7 +35,7 @@ function setup(inventory: EquipmentInstance[], gold = 10000) {
       bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
       gold, currentArea: 'neutral-town', currentZone: 'newbie-neutral',
       currentRegion: 'neutral-town', currentFloor: null,
-      skills: [], quests: [], 
+      skills: [], 
       // 強化會 `db.characters.update(char.id)`，沒有 id 會直接拋錯
       areaEnteredAt: 0, createdAt: 0, userId: 1, id: 1,
     },

@@ -3,7 +3,7 @@
  * 遊戲的技能面板與管理介面角色查詢共用；與 `base`、`references` 不同的數字標為 `changed`。
  */
 import type { Skill } from './skill';
-import { formatSkillRange, formatBuffDuration, formatDebuffDuration, formatSelfBuff } from './skill';
+import { effectiveCooldown, formatSkillRange, formatBuffDuration, formatDebuffDuration, formatSelfBuff } from './skill';
 import { dotTags, skillTags, withBasicAttackElement, SKILL_TAG_LABELS, type ElementTag, type SkillTag } from './skillTags';
 
 type SkillLike = Omit<Skill, 'lastUsedAt'>;
@@ -57,6 +57,11 @@ function powerText(s: SkillLike, physicalOf: PhysicalDamageOf | undefined): stri
   return `${s.power}${s.physicalSnapshot ? ` + ${physical}` : ''}`;
 }
 
+/** 冷卻秒數，四捨五入到一位小數 */
+function cooldownText(ms: number): string {
+  return `${Math.round(ms / 100) / 10}s`;
+}
+
 function hitsText(s: SkillLike, physicalOf: PhysicalDamageOf | undefined): string {
   return `${s.hits ?? 0} 連擊${physicalOf ? `，每箭約 ${physicalOf(s.physicalScale ?? 1, true)}` : ''}`;
 }
@@ -69,14 +74,17 @@ export interface SkillTooltipLine {
 /**
  * tooltip 的數值列，順序同遊戲。`shown` 是套用星盤等級與職業池隨機技能後的技能；
  * `references` 是另外比對的技能（未點星盤節點時的樣子）。
+ * 冷卻顯示 `shown` 扣掉 `cooldownReduction` 後的有效冷卻，與 `base`、`references` 的表列冷卻比對。
  */
-export function skillTooltipLines({ base, shown, references = [], healOf, physicalOf }: {
+export function skillTooltipLines({ base, shown, references = [], healOf, physicalOf, cooldownReduction = 0 }: {
   base: SkillLike;
   shown: SkillLike;
   references?: readonly SkillLike[];
   /** 治癒量（`systems/combat.ts` 的 `calculateHealAmount()`），依技能攻擊力計算 */
   healOf: (power: number) => number;
   physicalOf?: PhysicalDamageOf;
+  /** 冷卻縮減%（`systems/combat.ts` 的 `getSkillCooldownReduction()`） */
+  cooldownReduction?: number;
 }): SkillTooltipLine[] {
   const lines: SkillTooltipLine[] = [];
   const line = (label: string, text: (s: SkillLike) => string) => {
@@ -96,8 +104,11 @@ export function skillTooltipLines({ base, shown, references = [], healOf, physic
   if (shown.type === 'passive') {
     lines.push({ label: '', parts: [{ text: '被動' }] });
   } else {
-    line('MP: ', s => String(s.mpCost));
-    line('冷卻: ', s => `${s.cooldown / 1000}s`);
+    if (usesRageCost(shown)) line('怒氣: ', rageCostText);
+    else line('MP: ', s => String(s.mpCost));
+    const listed = (s: SkillLike) => cooldownText(s.cooldown);
+    const actual = cooldownText(effectiveCooldown(shown.cooldown, cooldownReduction));
+    lines.push({ label: '冷卻: ', parts: changedNumberParts(listed(base), actual, references.map(listed)) });
   }
   line('範圍: ', rangeText);
   return lines;
@@ -125,4 +136,15 @@ export function skillTooltipTagRows(base: SkillLike, shown: SkillLike, basicAtta
       .filter((d): d is NonNullable<typeof d> => !!d)
       .map(d => row(dotTags(shown, d), d.name)),
   ].filter(r => r.tags.length > 0);
+}
+
+/** 戰士職業魔法：說明列顯示怒氣，取代 MP（`23-class-magic.md` § 23.9） */
+function usesRageCost(s: SkillLike): boolean {
+  return s.rageCost !== undefined || s.rageGain !== undefined || !!s.rageCostAll;
+}
+
+function rageCostText(s: SkillLike): string {
+  if (s.rageCostAll) return `全部（至少 ${s.rageMin ?? 0}）`;
+  const gain = s.rageGain ? `，${s.type === 'attack' ? '命中獲得' : '獲得'} ${s.rageGain}` : '';
+  return `${s.rageCost ?? 0}${gain}`;
 }

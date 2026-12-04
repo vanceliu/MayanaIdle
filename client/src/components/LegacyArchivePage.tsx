@@ -3,7 +3,7 @@
  * 快照是封存當下的 JSON，欄位缺少一律顯示「—」，不顯示 0 或猜測值。
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import type { LegacyArchive, LegacyArchiveSummary, LegacyArchiveType } from '../models/legacyArchive';
+import type { LegacyArchive, LegacyArchiveSummary, LegacyArchiveType, LegacyStarBoard } from '../models/legacyArchive';
 import { CLASS_NAMES_ZH, ATTRIBUTE_KEYS, ATTRIBUTE_NAMES_ZH, type ClassName } from '../models/character';
 import type { EquipmentInstance } from '../models/equipment';
 import { resolveEquipment } from '../systems/templateSync';
@@ -12,6 +12,7 @@ import { Tooltip } from './Tooltip';
 import { getItemById } from '../models/items';
 import { getRegion } from '../models/mapData';
 import { LEADERBOARD_LABELS } from '../services/leaderboardService';
+import { StarChartBoard } from './StarChartBoard';
 
 type Json = Record<string, unknown>;
 const DASH = '—';
@@ -73,7 +74,22 @@ function Lines({ lines, equipment = [] }: { lines: string[]; equipment?: Json[] 
   );
 }
 
-function CharacterDetail({ p }: { p: Json }) {
+const isClassName = (v: unknown): v is ClassName => typeof v === 'string' && v in CLASS_NAMES_ZH;
+
+/** 該季封存盤面唯讀顯示，標示已點節點（§ 45.3）；`board` undefined 為讀取中 */
+function ArchivedStarChart({ c, board }: { c: Json; board: LegacyStarBoard | null | undefined }) {
+  if (!Array.isArray(c.starChart) || !isClassName(c.className)) return <p className="legacy-empty">{DASH}</p>;
+  if (board === undefined) return <p className="legacy-empty">讀取中…</p>;
+  if (board === null) return <p className="legacy-empty">{DASH}</p>;
+  const allocated = new Set(c.starChart.filter((id): id is string => typeof id === 'string'));
+  return (
+    <div className="legacy-star-board">
+      <StarChartBoard board={board} locked classId={c.className} allocated={allocated} remaining={0} costPerPoint={0} onActivate={() => {}} />
+    </div>
+  );
+}
+
+function CharacterDetail({ p, board }: { p: Json; board: LegacyStarBoard | null | undefined }) {
   const c = obj(p.character) ?? {};
   const equipment = list(p.equipment);
   const base = obj(c.baseAttributes);
@@ -100,6 +116,7 @@ function CharacterDetail({ p }: { p: Json }) {
       <Section title="個人倉庫">
         <Lines lines={list(p.personalWarehouse).map(itemLine)} equipment={equipment.filter(e => e.inStorage === true)} />
       </Section>
+      <Section title="星盤"><ArchivedStarChart c={c} board={board} /></Section>
       <Section title="技能"><Lines lines={list(c.skills).map(s => text(s.name))} /></Section>
       <Section title="統計">
         {stats
@@ -153,10 +170,21 @@ function parsePayload(raw: string): Json | null {
   }
 }
 
-function ArchiveDetail({ archive }: { archive: LegacyArchive }) {
+/** 盤面 JSON 形狀不對一律視為沒有盤面 */
+function parseStarBoard(raw: string | null): LegacyStarBoard | null {
+  if (!raw) return null;
+  try {
+    const b = obj(JSON.parse(raw));
+    return b && Array.isArray(b.nodes) && Array.isArray(b.edges) ? b as unknown as LegacyStarBoard : null;
+  } catch {
+    return null;
+  }
+}
+
+function ArchiveDetail({ archive, board }: { archive: LegacyArchive; board: LegacyStarBoard | null | undefined }) {
   const payload = parsePayload(archive.payload);
   if (!payload) return <p className="legacy-empty">這筆紀錄無法讀取</p>;
-  if (archive.type === 'character') return <CharacterDetail p={payload} />;
+  if (archive.type === 'character') return <CharacterDetail p={payload} board={board} />;
   if (archive.type === 'sharedWarehouse') return <SharedWarehouseDetail p={payload} />;
   return <GuildDetail p={payload} />;
 }
@@ -164,11 +192,13 @@ function ArchiveDetail({ archive }: { archive: LegacyArchive }) {
 export interface LegacyArchivePageProps {
   archives: LegacyArchiveSummary[];
   loadArchive: (id: number) => Promise<LegacyArchive | null>;
+  /** 該季封存的星盤盤面 JSON；沒有時 null */
+  loadStarBoard: (season: number) => Promise<string | null>;
   onDelete: (id: number) => Promise<boolean>;
   onBack: () => void;
 }
 
-export function LegacyArchivePage({ archives, loadArchive, onDelete, onBack }: LegacyArchivePageProps) {
+export function LegacyArchivePage({ archives, loadArchive, loadStarBoard, onDelete, onBack }: LegacyArchivePageProps) {
   /** 最新的一季在前；一次只看一季 */
   const seasons = [...new Set(archives.map(a => a.season))].sort((a, b) => b - a);
   const [pickedSeason, setPickedSeason] = useState<number | null>(null);
@@ -188,6 +218,18 @@ export function LegacyArchivePage({ archives, loadArchive, onDelete, onBack }: L
 
   const selected = archives.find(a => a.id === selectedId) ?? null;
   const shown = detail && detail.id === selectedId ? detail : null;
+
+  /** 各季盤面只取一次 */
+  const [boards, setBoards] = useState<Record<number, LegacyStarBoard | null>>({});
+  const boardSeason = shown?.type === 'character' ? shown.season : null;
+  useEffect(() => {
+    if (boardSeason === null || boardSeason in boards) return;
+    let alive = true;
+    void loadStarBoard(boardSeason)
+      .catch(() => null)
+      .then(raw => { if (alive) setBoards(b => ({ ...b, [boardSeason]: parseStarBoard(raw) })); });
+    return () => { alive = false; };
+  }, [boardSeason, boards, loadStarBoard]);
 
   async function remove(a: LegacyArchiveSummary) {
     if (!window.confirm(`確定要刪除「${a.label}」這筆遺產嗎？刪除後無法復原。`)) return;
@@ -223,7 +265,7 @@ export function LegacyArchivePage({ archives, loadArchive, onDelete, onBack }: L
         <div className="legacy-detail">
           {selected && shown ? (
             <>
-              <ArchiveDetail archive={shown} />
+              <ArchiveDetail archive={shown} board={boards[shown.season]} />
               <button className="btn-danger legacy-delete" onClick={() => void remove(selected)}>刪除這筆遺產</button>
             </>
           ) : <p className="legacy-empty">{selected ? '讀取中…' : '沒有遺產紀錄'}</p>}

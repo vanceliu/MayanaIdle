@@ -55,7 +55,6 @@ function createCharacter(): Character {
     currentRegion: 'verdant-valley',
     currentFloor: null,
     skills: [],
-    quests: [],
     areaEnteredAt: Date.now(),
     createdAt: Date.now(),
   };

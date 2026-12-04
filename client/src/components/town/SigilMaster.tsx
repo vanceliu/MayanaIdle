@@ -474,7 +474,7 @@ export function SigilMaster() {
     }
 
     const rows = [
-      ...getAffixPoolForSlot(category)
+      ...getAffixPoolForSlot(category, char?.className)
         .filter(d => !excludeOwned || !owned.has(d.type))
         .map(d => ({ key: d.type, name: d.name, description: d.description, range: formatAffixTierSpan(d.type, category, from, to) })),
       // 特殊詞綴：商店裝不會出現（§ 6A.6）
@@ -621,7 +621,7 @@ export function SigilMaster() {
                   {affixes.length > countSocketedAffixes(affixes) ? '＋封印 1 條' : ''}
                 </span>
                 {category && inertReason(item) !== '新手裝' && (
-                  <span>詞綴池 {getAffixCategoryName(category)} {getAffixPoolForSlot(category).length} 種</span>
+                  <span>詞綴池 {getAffixCategoryName(category)} {getAffixPoolForSlot(category, char?.className).length} 種</span>
                 )}
               </div>
             </div>

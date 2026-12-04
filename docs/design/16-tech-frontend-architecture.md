@@ -58,7 +58,6 @@ client/
 │   │   ├── navigation.ts     # 地圖移動驗證
 │   │   ├── scriptRunner.ts   # 天賦引擎（條件 → 動作）
 │   │   ├── questSystem.ts    # 任務系統邏輯
-│   │   ├── classSkillBookDrop.ts # 職業技能書掉落判定
 │   │   └── templateSync.ts   # 裝備模板快取（seed → 記憶體）
 │   ├── hooks/                # 跨組件共用的 React hook
 │   │   ├── useAutoScrollLog.ts   # 戰鬥日誌自動捲到底
@@ -365,7 +364,6 @@ interface BagItem {
   - 魔法學院製作魔法書（`MagicAcademy.tsx`）
   - 倉庫取出（`Storage.tsx` `withdrawEquip` / `withdrawMaterial`）
   - 脫下裝備（`gameStore.ts` `unequipItem`）
-  - 職業任務獎勵技能書（`gameStore.ts` `completeQuest`）
 - 已有同名消耗品堆疊時不佔新格子，允許直接累加數量
 
 ### Store Actions
@@ -646,8 +644,8 @@ interface ScriptTemplate {
 | `WeaponShop` | 按武器類型分類購買武器（含類型篩選 tab） |
 | `ArmorShop` | 按部位購買防具 |
 | `Inn` | 休息回復 HP/MP（完全休息/HP/MP 三種選項） |
-| `MagicAcademy` | 三個 tab：「學習魔法」（金幣學 1~3 級 / 魔法書學 4~10 級）、「製作魔法書」（碎片 + 材料合成）、「職業技能」（消耗背包中的職業技能書） |
-| `AdventurerGuild` | 三個 tab：「冒險任務」（隨機任務與貢獻等階）、「職業任務」（`ClassQuests`，職業技能書任務）、「懸賞」（`53-bounty-contract.md`） |
+| `MagicAcademy` | 兩個 tab：「學習魔法」（金幣學 1~3 級 / 魔法書學 4~10 級）、「製作魔法書」（碎片 + 材料合成） |
+| `AdventurerGuild` | 兩個 tab：「冒險任務」（隨機任務與貢獻等階）、「懸賞」（`53-bounty-contract.md`） |
 | `GuildNpc` | 公會建立／解散（`11-guild.md`）；只在開放世界出現，顯示條件在 `models/townNpc.ts` |
 | `TownBlacksmith` | 裝備強化 / 製作 |
 | `Storage` | 裝備與素材倉庫（帳號共用）；裝備列只印 icon + 名稱，完整內容 hover tooltip |

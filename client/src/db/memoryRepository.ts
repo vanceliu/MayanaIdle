@@ -291,6 +291,11 @@ export class MemoryRepository implements GameRepository {
     this.legacyArchives.splice(idx, 1);
     return true;
   }
+  /** 測試以 `legacyStarBoards` 直接放資料 */
+  readonly legacyStarBoards = new Map<number, string>();
+  async getLegacyStarBoard(season: number): Promise<string | undefined> {
+    return this.legacyStarBoards.get(season);
+  }
 
   /** 失敗即回捲：先拍快照，拋錯就整批還原 */
   async transaction<T>(fn: () => Promise<T>): Promise<T> {

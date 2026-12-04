@@ -9,7 +9,7 @@ function character(userId: number, name = 'A'): Character {
     baseAttributes: { STR: 1, AGI: 1, VIT: 1, SPI: 1, INT: 1, CHA: 1 } as never,
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 } as never,
     unspentAttributePoints: 0, gold: 100, currentArea: 'neutral-town', currentZone: 'z', currentRegion: 'neutral-town',
-    currentFloor: null, skills: [], quests: [], areaEnteredAt: 0, createdAt: 1, uuid: crypto.randomUUID(),
+    currentFloor: null, skills: [], areaEnteredAt: 0, createdAt: 1, uuid: crypto.randomUUID(),
   } as Character;
 }
 
@@ -108,7 +108,7 @@ describe('角色名稱唯一性（`19-account-character.md` § 19.4）', () => {
       baseAttributes: { STR: 1, AGI: 1, VIT: 1, SPI: 1, INT: 1, CHA: 1 },
       bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
       unspentAttributePoints: 0, gold: 0, currentArea: 'neutral-town', currentZone: 'newbie-neutral',
-      currentRegion: 'neutral-town', currentFloor: null, skills: [], quests: [], areaEnteredAt: 0, createdAt: 0 } as never;
+      currentRegion: 'neutral-town', currentFloor: null, skills: [], areaEnteredAt: 0, createdAt: 0 } as never;
   }
 
   it('同名（含大小寫不同）建不起來', async () => {

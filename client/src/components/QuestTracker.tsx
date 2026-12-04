@@ -3,8 +3,6 @@ import { useGameStore } from '../stores/gameStore';
 import { usePanelWindowStore, panelButtonA11y } from '../stores/panelWindowStore';
 import { useIsMobile } from '../hooks/useViewport';
 import { PanelDockFace } from './PanelDockFace';
-import type { Quest } from '../models/quest';
-import { ERRAND_KILL_TARGET, COLLECT_MATERIAL_TARGET } from '../models/quest';
 import { getAreaDisplayName } from '../wiki/hooks/useWikiData';
 import type { CraftQuest } from '../models/craftQuest';
 import { evaluateCraftRequirements, getCraftQuestKind, getCraftSources, isRecipeCraftable } from '../systems/craftQuestSystem';
@@ -36,10 +34,7 @@ export function QuestTrackerButton() {
 
   if (!character) return null;
 
-  const classQuests = character.quests.filter(
-    (q: Quest) => q.status === 'active' || q.status === 'completable'
-  );
-  const totalQuests = classQuests.length + adventurerQuests.length + craftQuests.length + bountyContracts.length;
+  const totalQuests = adventurerQuests.length + craftQuests.length + bountyContracts.length;
 
   return (
     <button
@@ -171,37 +166,13 @@ export function QuestTrackerContent() {
 
   if (!character) return null;
 
-  const classQuests = character.quests.filter(
-    (q: Quest) => q.status === 'active' || q.status === 'completable'
-  );
-  const totalQuests = classQuests.length + adventurerQuests.length + craftQuests.length + bountyContracts.length;
+  const totalQuests = adventurerQuests.length + craftQuests.length + bountyContracts.length;
 
   return (
     <div className="quest-tracker-content">
       {totalQuests === 0 && (
         <p className="empty-text">目前無進行中的任務</p>
       )}
-
-      {classQuests.map((quest: Quest) => (
-        <div key={quest.id} className={`quest-tracker-item ${quest.status === 'completable' ? 'completable' : ''}`}>
-          <div className="tracker-title">
-            <span className="tracker-source">[職業]</span>
-            {quest.type === 'errand' ? '職業試煉 — 實戰訓練' : '職業試煉 — 稀有材料'}
-          </div>
-          <div className="tracker-area">
-            {quest.targetArea && getAreaDisplayName(quest.targetArea)}
-            {quest.targetMonster && ` — ${quest.targetMonster}`}
-          </div>
-          <div className="tracker-progress">
-            {quest.type === 'errand' ? (
-              <>擊殺：<strong>{quest.killCount ?? 0}/{ERRAND_KILL_TARGET}</strong></>
-            ) : (
-              <>素材：<strong>{quest.materialCount ?? 0}/{COLLECT_MATERIAL_TARGET}</strong></>
-            )}
-            {quest.status === 'completable' && <span className="quest-highlight"> — 可交付</span>}
-          </div>
-        </div>
-      ))}
 
       {adventurerQuests.map(quest => (
         <div key={quest.id} className={`quest-tracker-item ${isAdventurerQuestDone(quest, bagItems) ? 'completable' : ''}`}>

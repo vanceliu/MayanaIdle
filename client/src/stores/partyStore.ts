@@ -22,6 +22,9 @@ export interface PartyMemberView {
   maxHp: number;
   mp: number;
   maxMp: number;
+  /** 戰士的怒氣與上限（`23-class-magic.md` § 23.9）；其他職業沒有 */
+  rage?: number;
+  maxRage?: number;
   regionId: string;
   floor: number | null;
   online: boolean;

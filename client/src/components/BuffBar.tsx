@@ -106,7 +106,7 @@ function RestedExpIcon({ remainingMs, iconSize }: { remainingMs: number; iconSiz
 
 function EffectIcon({ effect, now, iconSize }: { effect: ActiveEffect; now: number; iconSize: number }) {
   const remaining = effect.startTime + effect.duration - now;
-  // 怒氣、平靜（`07-affix-ability.md` § 7S.7）：以當下數值取代倒數
+  // 堅毅、平靜（`07-affix-ability.md` § 7S.7）：以當下數值取代倒數
   const meter = getAbilityMeterValue(effect, now);
   const isExpiring = meter === undefined && remaining > 0 && remaining < 5000;
   const isDebuff = effect.type === 'debuff';

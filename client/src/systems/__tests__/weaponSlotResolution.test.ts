@@ -63,7 +63,7 @@ function elfLv28(): Character {
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     unspentAttributePoints: 0, gold: 0,
     currentArea: 'trial-highlands', currentZone: 'trial-highlands', currentRegion: 'trial-highlands',
-    currentFloor: 1, skills: [], quests: [], areaEnteredAt: Date.now(), createdAt: Date.now(),
+    currentFloor: 1, skills: [], areaEnteredAt: Date.now(), createdAt: Date.now(),
   } as Character;
 }
 

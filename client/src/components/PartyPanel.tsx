@@ -28,10 +28,14 @@ function mapName(regionId: string, floor: number | null): string {
 function MemberBars({ m }: { m: PartyMemberView }) {
   const hpPct = m.maxHp > 0 ? Math.floor((m.hp / m.maxHp) * 100) : 0;
   const mpPct = m.maxMp > 0 ? Math.floor((m.mp / m.maxMp) * 100) : 0;
+  // 戰士顯示怒氣（`23-class-magic.md` § 23.9）
+  const ragePct = m.maxRage ? Math.floor(((m.rage ?? 0) / m.maxRage) * 100) : null;
   return (
     <div className="party-member-bars">
       <div className="party-bar party-hp"><div className="party-bar-fill" style={{ width: `${hpPct}%` }} /></div>
-      <div className="party-bar party-mp"><div className="party-bar-fill" style={{ width: `${mpPct}%` }} /></div>
+      {ragePct !== null
+        ? <div className="party-bar party-rage"><div className="party-bar-fill" style={{ width: `${ragePct}%` }} /></div>
+        : <div className="party-bar party-mp"><div className="party-bar-fill" style={{ width: `${mpPct}%` }} /></div>}
     </div>
   );
 }

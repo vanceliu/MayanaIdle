@@ -25,7 +25,7 @@ import { log } from './log';
 import { rates } from '../../client/src/core/rates';
 import { AUCTION_CLOSED_MESSAGE, AUCTION_ENABLED } from '../../client/src/models/auction';
 
-const CLASS_NAMES: ReadonlySet<string> = new Set(['knight', 'elf', 'elementalist', 'priest', 'thief']);
+const CLASS_NAMES: ReadonlySet<string> = new Set(['knight', 'elf', 'elementalist', 'priest', 'thief', 'warrior']);
 
 export interface GameServerDeps {
   repo: GameRepository;
@@ -517,6 +517,12 @@ export class GameServer {
         const userId = this.requireUser(session);
         const ok = Number.isSafeInteger(msg.archiveId) && await this.deps.repo.deleteLegacyArchive(msg.archiveId, userId);
         session.send({ t: 'legacy_deleted', id: msg.id, ok });
+        return;
+      }
+      case 'legacy_star_board_get': {
+        this.requireUser(session);
+        const board = Number.isSafeInteger(msg.season) ? await this.deps.repo.getLegacyStarBoard(msg.season) : undefined;
+        session.send({ t: 'legacy_star_board', id: msg.id, board: board ?? null });
         return;
       }
       case 'leaderboard': {

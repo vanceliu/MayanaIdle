@@ -133,7 +133,7 @@ describe('依序補滿多個 buff 的生效判定', () => {
   }
 
   function refillCtx(skills: Skill[], activeEffects: ActiveEffect[] = []) {
-    return { skills, activeEffects, now: NOW, mp: 1000, hp: 1000, cooldownReduction: 0 };
+    return { skills, activeEffects, now: NOW, mp: 1000, hp: 1000, rage: 0, cooldownReduction: 0 };
   }
 
   it.each(BUFF_SKILLS.map(s => [s.name, s] as const))('%s 生效中不再選它', (_name, skill) => {

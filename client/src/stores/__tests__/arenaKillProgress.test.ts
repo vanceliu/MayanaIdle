@@ -8,7 +8,7 @@ import type { DropResult } from '../../systems/drops';
 import type { MonsterInstance } from '../../models/monster';
 import { createDefaultStatistics } from '../../models/statistics';
 
-const rollQuestMaterialDropMock = vi.fn(() => false);
+const advQuestProgressMock = vi.fn();
 
 vi.mock('../../systems/drops', async () => {
   const actual = await vi.importActual<typeof import('../../systems/drops')>('../../systems/drops');
@@ -16,9 +16,15 @@ vi.mock('../../systems/drops', async () => {
   return { ...actual, rollDrops: none, rollBossDrops: none };
 });
 
-vi.mock('../../systems/questSystem', async () => {
-  const actual = await vi.importActual<typeof import('../../systems/questSystem')>('../../systems/questSystem');
-  return { ...actual, rollQuestMaterialDrop: () => rollQuestMaterialDropMock() };
+vi.mock('../../systems/adventurerQuestSystem', async () => {
+  const actual = await vi.importActual<typeof import('../../systems/adventurerQuestSystem')>('../../systems/adventurerQuestSystem');
+  return {
+    ...actual,
+    updateQuestProgress: (...args: Parameters<typeof actual.updateQuestProgress>) => {
+      advQuestProgressMock();
+      return actual.updateQuestProgress(...args);
+    },
+  };
 });
 
 import { useGameStore, processMonsterDeath, waitForPendingDrops } from '../gameStore';
@@ -51,7 +57,7 @@ async function killAt(regionId: string) {
 describe('競技場擊殺的任務進度', () => {
   beforeEach(async () => {
     resetTestDb();
-    rollQuestMaterialDropMock.mockClear();
+    advQuestProgressMock.mockClear();
     useGameStore.setState({
       phase: 'title', userId: null, characterList: [], character: null, equippedGear: {}, inventory: [], bagItems: [],
       skills: [], combatLogs: [], activeEffects: [], statistics: createDefaultStatistics(),
@@ -64,14 +70,14 @@ describe('競技場擊殺的任務進度', () => {
     await waitForPendingDrops();
   });
 
-  it('在競技場擊殺、結算時已回城：不判定收集任務', async () => {
+  it('在競技場擊殺、結算時已回城：不計冒險任務進度', async () => {
     useGameStore.setState({ character: { ...useGameStore.getState().character!, currentRegion: 'neutral-town' } });
     await killAt('arena');
-    expect(rollQuestMaterialDropMock).not.toHaveBeenCalled();
+    expect(advQuestProgressMock).not.toHaveBeenCalled();
   });
 
-  it('對照組：一般地圖擊殺照常判定', async () => {
+  it('對照組：一般地圖擊殺照常計入', async () => {
     await killAt('dawn-plains');
-    expect(rollQuestMaterialDropMock).toHaveBeenCalledTimes(1);
+    expect(advQuestProgressMock).toHaveBeenCalledTimes(1);
   });
 });

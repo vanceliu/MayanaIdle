@@ -15,7 +15,7 @@ const preview = (nodeId: string, allocated: string[], classId: 'elf' | 'knight' 
 
 describe('StarNodeSkillPreview', () => {
   it('火矢附魔點到 II：額外火傷 +10、持續 200 秒、冷卻 10s，變動數字標黃', () => {
-    const el = preview('elf-magic1-level0', ['elf-start', 'elf-magic1-boost0']);
+    const el = preview('elf-magic1-level0', ['elf-start', 'elf-magic1-learn']);
     expect(el.textContent).toContain('火矢附魔(II)');
     expect(el.textContent).toContain('弓額外 +10 火傷害');
     expect(el.textContent).toContain('持續: 200 秒');

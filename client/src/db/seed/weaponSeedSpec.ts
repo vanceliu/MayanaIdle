@@ -9,8 +9,10 @@ import type { Attributes } from '../../models/attributes';
  * 盾牌／魔導書／臂甲是防具（`06-equipment.md` § 6A.8.8），不在本規格內。
  */
 
-type Cls = 'knight' | 'elf' | 'thief' | 'elementalist' | 'priest';
-const ALL_CLASSES: Cls[] = ['knight', 'elf', 'thief', 'elementalist', 'priest'];
+type Cls = 'knight' | 'elf' | 'thief' | 'elementalist' | 'priest' | 'warrior';
+const ALL_CLASSES: Cls[] = ['knight', 'elf', 'thief', 'elementalist', 'priest', 'warrior'];
+/** 戰士裝備同騎士（`04-character.md` § 4.13） */
+const capOf = (caps: Record<Exclude<Cls, 'warrior'>, number>, c: Cls): number => caps[c === 'warrior' ? 'knight' : c];
 
 /** 走向：決定素質偏移與附加屬性 */
 type Variant = 'attack' | 'support' | 'int' | 'spi' | 'agi' | 'str';
@@ -22,7 +24,7 @@ interface Spec {
   /** 走向輪替順序（不足時取前 N 個） */
   variants: Variant[];
   /** 各職業能用到第幾階；0 = 不能用 */
-  caps: Record<Cls, number>;
+  caps: Record<Exclude<Cls, 'warrior'>, number>;
   /** T2 與 T7 的素質錨點（小怪/大怪/額外攻擊），中間等比內插 */
   anchor: { t2: [number, number, number]; t7: [number, number, number] };
   /** 全走向的攻擊成功加成 */
@@ -30,7 +32,7 @@ interface Spec {
   twoHanded: boolean;
   weight: number;
   /** 法杖：魔攻錨點（T1~T7，null＝該階沒有）與依走向的普攻倍率（`06-equipment-requirement.md`「法杖魔攻」） */
-  magic?: { anchor: (number | null)[]; dmg: Record<StaffRole, number> };
+  magic?: { anchor: (number | null)[]; dmg: Record<StaffRole, number>; dmgScale?: { factor: number; maxTier: number } };
 }
 
 /** 法杖的走向排序，魔攻由高到低：攻擊型／智力型 → 第 4 把 → 輔助型 → 物理型 */
@@ -52,7 +54,8 @@ function staffRoleOf(variant: Variant, idx: number): StaffRole {
 function staffTierStats(sp: Spec, tier: number, n: number): { dmg: number; magicAttack: number }[] {
   const magic = sp.magic!;
   const anchor = magic.anchor[tier - 1]!;
-  const base = lerpGeo(sp.anchor.t2[0], sp.anchor.t7[0], tier);
+  const scale = magic.dmgScale && tier <= magic.dmgScale.maxTier ? magic.dmgScale.factor : 1;
+  const base = lerpGeo(sp.anchor.t2[0], sp.anchor.t7[0], tier) * scale;
   const roles = Array.from({ length: n }, (_, i) => staffRoleOf(sp.variants[i % sp.variants.length], i));
   const out = roles.map(role => ({
     dmg: Math.max(1, Math.round(base * magic.dmg[role])),
@@ -85,11 +88,12 @@ export const WEAPON_SPEC: Spec[] = [
     caps: { knight: 7, elf: 5, thief: 5, elementalist: 5, priest: 7 },
     anchor: { t2: [3, 6, 2], t7: [14, 19, 5] }, twoHanded: false, weight: 36 },
   { type: 'staff', counts: [1, 2, 3, 4, 4, 3, 3], variants: ['int', 'spi', 'str'],
-    caps: { knight: 3, elf: 3, thief: 3, elementalist: 7, priest: 7 },
+    caps: { knight: 6, elf: 6, thief: 6, elementalist: 7, priest: 7 },
     anchor: { t2: [4, 4, 1], t7: [19, 19, 5] }, twoHanded: false, weight: 16,
     magic: {
       anchor: [1.6, 9.6, 11.2, 14.4, 16.0, 17.6, 24.0],
       dmg: { top: 0.90, fourth: 0.925, support: 0.95, str: 1.00 },
+      dmgScale: { factor: 10 / 19, maxTier: 6 },
     } },
   { type: 'bow', counts: [1, 2, 2, 4, 3, 4, 3], variants: ['attack', 'support', 'int'],
     caps: { knight: 4, elf: 7, thief: 6, elementalist: 4, priest: 4 },
@@ -158,7 +162,7 @@ const MAT_HIGH: WeaponMaterial[] = ['mithril', 'orichalcum', 'dragon', 'silver',
 
 /** T1 是新手裝專屬階級（§ 6A.1）：每個職業恰好一把主手，不走 caps */
 const STARTER: Partial<Record<WeaponType, { name: string; classes: Cls[] }>> = {
-  sword: { name: '新手劍', classes: ['knight'] },
+  sword: { name: '新手劍', classes: ['knight', 'warrior'] },
   bow: { name: '新手弓', classes: ['elf'] },
   staff: { name: '新手法杖', classes: ['elementalist'] },
   mace: { name: '新手鐵鎚', classes: ['priest'] },
@@ -231,7 +235,7 @@ export function buildWeaponSeeds(existing: readonly EquipmentTemplate[]): Equipm
       if (n === 0) continue;
       const classes = tier === 1
         ? (STARTER[sp.type]?.classes ?? [])
-        : ALL_CLASSES.filter(c => sp.caps[c] >= tier);
+        : ALL_CLASSES.filter(c => capOf(sp.caps, c) >= tier);
       if (classes.length === 0) continue;
       const staffStats = sp.magic ? staffTierStats(sp, tier, n) : null;
       for (let i = 0; i < n; i++) {

@@ -106,9 +106,8 @@ describe('怪物頁的獨特魔物', () => {
     expect(screen.queryByText('Boss 專屬掉落')).toBeNull();
   });
 
-  it('技能書與天賦格用獨特魔物的掉率', () => {
+  it('天賦格用獨特魔物的掉率', () => {
     renderDetail(UNIQUE);
-    expect(screen.getByText(/職業技能書掉落（獨特魔物 基礎 0\.25%）/)).toBeDefined();
     expect(screen.getByText(/天賦格掉落/)).toBeDefined();
     expect(screen.getByText(`${SLOT_DROP_RATE_UNIQUE}%`)).toBeDefined();
   });

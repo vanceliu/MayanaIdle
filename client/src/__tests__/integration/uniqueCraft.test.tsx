@@ -36,7 +36,7 @@ const character = (gold = GOLD, id?: number) => ({
   baseAttributes: { STR: 1, AGI: 1, VIT: 1, SPI: 1, INT: 1, CHA: 1 },
   bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
   gold, currentArea: 'neutral-town', currentZone: 'newbie-neutral', currentRegion: 'neutral-town',
-  currentFloor: null, skills: [], quests: [], unspentAttributePoints: 0, areaEnteredAt: 0, createdAt: 0, userId: 1,
+  currentFloor: null, skills: [], unspentAttributePoints: 0, areaEnteredAt: 0, createdAt: 0, userId: 1,
   ...(id != null ? { id } : {}),
 }) as never;
 

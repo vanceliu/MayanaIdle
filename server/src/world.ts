@@ -12,6 +12,8 @@ import type {
 } from '../../client/src/stores/partyStore';
 import type { Session } from '../../client/src/stores/session';
 import { getEffectiveMaxHp, getEffectiveMaxMp } from '../../client/src/stores/gameStore';
+import { usesRage } from '../../client/src/models/rage';
+import { getRageMax } from '../../client/src/systems/combat';
 import { InstanceManager, instanceKey } from './instances';
 import { PartyError, PartyManager, type MemberIdentity, type Party } from './party';
 import { TradeError, TradeManager, type Trade } from './trade';
@@ -614,6 +616,9 @@ export class World {
         maxHp: ch && gs ? getEffectiveMaxHp(ch, gs.equippedGear, gs.activeEffects) : 0,
         mp: ch?.mp ?? 0,
         maxMp: ch && gs ? getEffectiveMaxMp(ch, gs.equippedGear, gs.activeEffects) : 0,
+        ...(ch && gs && usesRage(ch.className)
+          ? { rage: Math.floor(ch.rage ?? 0), maxRage: getRageMax(getEffectiveGearArray(ch, gs.activeEffects, gs.equippedGear)) }
+          : {}),
         regionId: ch?.currentRegion ?? '',
         floor: ch?.currentFloor ?? null,
         online: m.online && !!ch,

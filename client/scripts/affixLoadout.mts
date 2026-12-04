@@ -11,6 +11,7 @@ import {
   AFFIX_POOLS,
   BONUS_ATTRIBUTE_VALUE,
   getAffixCategoryOf,
+  getAffixPoolForSlot,
   getAffixTierTable,
   isElementAffixType,
   type Affix,
@@ -120,6 +121,8 @@ export const SURVIVAL_PRIORITY: Record<ClassName, AffixType[]> = {
   thief: ['evasion', 'potion_effect', 'on_hit_hp', 'defense', 'max_hp', 'magic_resist', 'hp_regen', 'block_rate', 'thorns', 'max_mp'],
   elementalist: ['max_hp', 'defense', 'magic_resist', 'max_mp', 'potion_effect', 'evasion', 'on_hit_hp', 'mp_regen', 'hp_regen', 'block_rate'],
   priest: ['max_hp', 'max_mp', 'potion_effect', 'heal_effect', 'defense', 'magic_resist', 'evasion', 'on_hit_hp', 'mp_regen', 'hp_regen', 'block_rate'],
+  // 戰士沒有 MP（`04-character.md` § 4.13）：戰士專屬詞綴優先（配裝估算量不到怒氣），其餘同騎士但不含 MP 類
+  warrior: ['cooldown_reduction', 'rage_attack', 'rage_cost_reduction', 'dodge_rage', 'defense', 'potion_effect', 'on_hit_hp', 'max_hp', 'block_rate', 'magic_resist', 'evasion', 'hp_regen', 'thorns'],
 };
 
 /** T7 防具的獨有詞綴：生存型分類取生存詞綴；手套由呼叫端從手套池擇優 */
@@ -134,8 +137,9 @@ export const ARMOR_UNIQUE: Partial<Record<AffixCategory, UniqueAffixType>> = {
 /** 手套的 T7 獨有詞綴候選（與武器池同類，同類去重見 § 7T.3） */
 export const GLOVES_UNIQUE_OPTIONS: UniqueAffixType[] = UNIQUE_AFFIX_POOLS.gloves;
 
-export function inPool(type: AffixType, category: AffixCategory): boolean {
-  return type in AFFIX_POOLS[category];
+/** 該分類詞綴池（戰士另含戰士專屬詞綴、不含 MP 類，`07-affix.md` § 7.6） */
+export function inPool(type: AffixType, category: AffixCategory, cn?: ClassName): boolean {
+  return getAffixPoolForSlot(category, cn).some(d => d.type === type);
 }
 
 /** 該分類階級表在 `tier` 的上限；額外屬性固定 +1 */
@@ -156,8 +160,8 @@ export function armorOffenseProbeValue(type: AffixType, tier = 7): number {
 export function armorAffixTypes(category: AffixCategory, offenseRanking: AffixType[], cn: ClassName): AffixType[] {
   const ranking = rankingOf(cn);
   if (ranking) return topRanked(category, ranking, ARMOR_AFFIX_SLOTS);
-  const offense = offenseRanking.filter(t => inPool(t, category)).slice(0, ARMOR_OFFENSE_SLOTS);
-  const survival = SURVIVAL_PRIORITY[cn].filter(t => inPool(t, category) && !offense.includes(t));
+  const offense = offenseRanking.filter(t => inPool(t, category, cn)).slice(0, ARMOR_OFFENSE_SLOTS);
+  const survival = SURVIVAL_PRIORITY[cn].filter(t => inPool(t, category, cn) && !offense.includes(t));
   return [...offense, ...survival].slice(0, ARMOR_AFFIX_SLOTS);
 }
 

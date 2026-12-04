@@ -10,8 +10,8 @@ import type { ClassName } from '../character';
 
 const skill = (id: string): Skill => instantiateFromTemplate(id)!;
 const owner = (className: ClassName, starChart: string[] = []) => ({ className, starChart });
-/** 某職業第 i 招的節點 id（強化 boost0/1、等級 level0/1） */
-const nodes = (cls: ClassName, i: number, kind: 'level' | 'boost', count: number) =>
+/** 某職業第 i 招的等級節點 id（level0/1） */
+const nodes = (cls: ClassName, i: number, kind: 'level', count: number) =>
   Array.from({ length: count }, (_, k) => `${cls}-magic${i}-${kind}${k}`);
 const atLevel = (cls: ClassName, i: number, level: 1 | 2 | 3) => owner(cls, nodes(cls, i, 'level', level - 1));
 
@@ -36,9 +36,12 @@ describe('職業技能 I／II／III（×0.3／0.6／1）', () => {
     expect([bm.mpRestorePercent, bm.selfHpCostPercent]).toEqual([6, 20]);
   });
 
-  it('閃避反擊、冷卻縮減不轉換', () => {
-    expect(applyStarLevel(skill('cd-reduce'), owner('elementalist'))).toEqual(skill('cd-reduce'));
-    expect(skillStarLevel(skill('dodge-counter'), owner('thief'))).toBeNull();
+  it('冷卻縮減 −10%／−20%／−30%；閃避反擊的反擊普攻 ×0.3／×0.6／×1', () => {
+    expect([1, 2, 3].map(l => applyStarLevel(skill('cd-reduce'), atLevel('elementalist', 0, l as 1 | 2 | 3)).buffModifiers![0].value))
+      .toEqual([10, 20, 30]);
+    expect([1, 2, 3].map(l => applyStarLevel(skill('dodge-counter'), atLevel('thief', 6, l as 1 | 2 | 3)).counterDamageScale ?? 1))
+      .toEqual([0.3, 0.6, 1]);
+    expect(skillStarLevel(skill('dodge-counter'), atLevel('thief', 6, 2))).toBe(2);
   });
 
   it('他職業的等級節點不生效', () => {
@@ -131,28 +134,28 @@ describe('說明文字跟著等級改數字', () => {
   });
 });
 
-describe('冷卻：基礎＝表列 ÷ 0.8，每個強化 −10%', () => {
-  it('盾擊 10s → 12.5s／11.3s／10s', () => {
-    expect([0, 1, 2].map(n => applyStarCooldown(skill('shield-bash'), owner('knight', nodes('knight', 0, 'boost', n))).cooldown))
-      .toEqual([12500, 11300, 10000]);
+describe('冷卻：I＝表列 ÷ 0.8，每升一級 −10%，III＝表列', () => {
+  const cooldowns = (id: string, cls: ClassName, i: number) =>
+    [1, 2, 3].map(l => applyStarCooldown(skill(id), atLevel(cls, i, l as 1 | 2 | 3)).cooldown);
+
+  it('盾擊 10s → 12.5s／11.3s／10s；冷卻縮減 60s → 75s／67.5s／60s', () => {
+    expect(cooldowns('shield-bash', 'knight', 0)).toEqual([12500, 11300, 10000]);
+    expect(cooldowns('cd-reduce', 'elementalist', 0)).toEqual([75000, 67500, 60000]);
   });
 
-  it('裂傷斬、血濺咒殺依技能線節點數（強化＋等級）決定冷卻', () => {
-    const line = (i: number, n: number) => owner('knight', [`knight-magic${i}-boost0`, `knight-magic${i}-level0`, `knight-magic${i}-boost1`, `knight-magic${i}-level1`].slice(0, n));
-    expect([0, 1, 2, 3, 4].map(n => applyStarCooldown(skill('rend'), line(1, n)).cooldown)).toEqual([20000, 17000, 14000, 11000, 8000]);
-    expect([0, 1, 2, 3, 4].map(n => applyStarCooldown(skill('blood-curse'), line(5, n)).cooldown)).toEqual([20000, 18000, 16000, 14000, 12000]);
+  it('逐招指定：裂傷斬 20／14／8s、血濺咒殺 20／16／12s', () => {
+    expect(cooldowns('rend', 'knight', 1)).toEqual([20000, 14000, 8000]);
+    expect(cooldowns('blood-curse', 'knight', 5)).toEqual([20000, 16000, 12000]);
   });
 
-  it('精準射擊、火矢附魔、鷹眼依技能線節點數：20／15／10／6.5／3s', () => {
-    const line = (i: number, n: number) => owner('elf', [`elf-magic${i}-boost0`, `elf-magic${i}-level0`, `elf-magic${i}-boost1`, `elf-magic${i}-level1`].slice(0, n));
+  it('逐招指定：精準射擊、火矢附魔、鷹眼 20／10／3s', () => {
     for (const [id, i] of [['precise-shot', 0], ['fire-arrow', 1], ['hawk-eye', 3]] as const) {
-      expect([0, 1, 2, 3, 4].map(n => applyStarCooldown(skill(id), line(i, n)).cooldown), id).toEqual([20000, 15000, 10000, 6500, 3000]);
+      expect(cooldowns(id, 'elf', i), id).toEqual([20000, 10000, 3000]);
     }
   });
 
-  it('基礎魔法與沒有節點的職業技能不改冷卻', () => {
+  it('基礎魔法不改冷卻', () => {
     expect(applyStarCooldown(skill('fireball'), owner('elementalist')).cooldown).toBe(6000);
-    expect(applyStarCooldown(skill('cd-reduce'), owner('elementalist')).cooldown).toBe(60000);
   });
 });
 
@@ -165,6 +168,12 @@ describe('與隨機技能的順序', () => {
   it('數值：隨機技能先改寫，再乘等級倍率', () => {
     const ring = [{ ability: { type: 'iron_shield_boost', params: { reduction: 50 } } as Ability }];
     expect(resolveSkill(skill('iron-shield'), ring, owner('knight')).buffModifiers![0].value).toBe(12);
+  });
+
+  it('鋼鐵護盾強化 46（提高 15%）：I／II／III 減傷 11／28／46%', () => {
+    const ring = [{ ability: { type: 'iron_shield_boost', params: { reduction: 46 } } as Ability }];
+    expect([1, 2, 3].map(l => resolveSkill(skill('iron-shield'), ring, atLevel('knight', 2, l as 1 | 2 | 3)).buffModifiers![0].value))
+      .toEqual([11, 28, 46]);
   });
 });
 

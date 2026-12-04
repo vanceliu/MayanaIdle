@@ -34,7 +34,6 @@ function setup(skills: Skill[]) {
       currentRegion: 'dawn-plains',
       currentFloor: null,
       skills,
-      quests: [],
       areaEnteredAt: 0,
       createdAt: 0,
       userId: 1,

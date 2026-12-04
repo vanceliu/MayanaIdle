@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { rollDrops, rollBossDrops, persistDroppedEquipment } from '../drops';
-import { SKILL_BOOK_BOSS_DROP_RATE, SKILL_BOOK_NORMAL_DROP_RATE } from '../classSkillBookDrop';
 import { REGIONS } from '../../models/mapData';
 
 import { db, resetTestDb } from '../../testing/testDb';
@@ -232,22 +231,6 @@ describe('drops system', () => {
         amount: 1,
       });
     });
-
-    it('should apply drop_rate bonus to normal monster skill books', async () => {
-      await db.dropTables.clear();
-      vi.spyOn(Math, 'random').mockReturnValue(SKILL_BOOK_NORMAL_DROP_RATE * 1.5);
-
-      const resultNoBonus = await rollDrops('hundred-pillar-1-10f', 1);
-      expect(resultNoBonus.items).toHaveLength(0);
-
-      vi.spyOn(Math, 'random')
-        .mockReturnValueOnce(SKILL_BOOK_NORMAL_DROP_RATE * 1.5)
-        .mockReturnValueOnce(0);
-      const resultWithBonus = await rollDrops('hundred-pillar-1-10f', 1, { drop_rate: 100, gold_rate: 0 });
-      expect(resultWithBonus.items).toEqual([
-        expect.objectContaining({ type: 'spellbook', itemTemplateId: expect.any(Number), amount: 1 }),
-      ]);
-    });
   });
 
   describe('drop table area coverage', () => {
@@ -345,24 +328,6 @@ describe('rollBossDrops', () => {
     const resultWithBonus = await rollBossDrops('遠古騎士', 1, 65, { drop_rate: 50, gold_rate: 0 });
     expect(resultWithBonus.items).toHaveLength(1);
     expect(resultWithBonus.items[0].name).toBe('米索利碎片');
-  });
-
-  it('should apply drop_rate bonus to boss skill books', async () => {
-    await db.bossDropTables.clear();
-    vi.spyOn(Math, 'random').mockReturnValue(SKILL_BOOK_BOSS_DROP_RATE * 1.2);
-
-    const resultNoBonus = await rollBossDrops('測試 Boss', 1, 48);
-    expect(resultNoBonus.items).toHaveLength(0);
-
-    // 第一級判定落在「無加成不中、加成後中」之間，其後的判定一律不中
-    vi.spyOn(Math, 'random')
-      .mockReturnValue(0.99)
-      .mockReturnValueOnce(SKILL_BOOK_BOSS_DROP_RATE * 1.2)
-      .mockReturnValueOnce(0);
-    const resultWithBonus = await rollBossDrops('測試 Boss', 1, 48, { drop_rate: 50, gold_rate: 0 });
-    expect(resultWithBonus.items).toEqual([
-      expect.objectContaining({ type: 'spellbook', amount: 1 }),
-    ]);
   });
 
   it('should apply the same special category mapping to boss drops', async () => {

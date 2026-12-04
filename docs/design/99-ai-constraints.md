@@ -22,7 +22,7 @@
    `bagItems.find(b => b.name === ...)`）—— 道具改名後舊名對不上，玩家存量等於消失。
    `BagItem.name` 與 `type` 是由 `itemId` 反查 seed 產生的顯示快取，一律經
    `models/bagItem.ts` 的 `makeBagItem()` 產生，不可手寫。
-   同理，**設定表指涉道具或裝備一律存 id**（卷軸、狀態解除道具、印記、技能書、
+   同理，**設定表指涉道具或裝備一律存 id**（卷軸、狀態解除道具、印記、
    `craftMaterials`、`craftPrerequisiteWeapon`、任務獎勵、快捷鍵設定），名稱只用於顯示。
    共用倉庫的**金幣不是物品**，存在獨立的 `warehouseGold` 表，不混進倉庫物品表。
    唯一例外是 `getRequiredScrollItemId()` 依樓層區段組出卷軸名再換 id，
@@ -43,6 +43,23 @@
 - [x] M4 天賦編輯器、後台天賦檢視＋測試
 - [x] M5 Wiki：Tier 表與多動作說明（含範例）＋測試
 - [ ] M6 使用者確認後刪除本節
+
+### 1.0.0 換季（Season 2，分支 `season2`）
+
+範圍：`17-mvp-priority.md`「下一賽季」
+
+- [x] S1 拍賣場開放：`AUCTION_ENABLED = true`，文件狀態同步
+- [x] S2 換季封存（定案規格：`45-legacy-archive.md` § 45.1～§ 45.3）
+  - [x] L1 文件：45、18、19、97、INDEX
+  - [x] L2 凍結 Season 1 盤面 `server/src/db/starBoards/season1.json`（凍結時與當時盤面一致；S4 起盤面已變動，檔案不可再改）
+  - [x] L3 換季遷移通用化（季數參數）、封存 Season 1＋寫入 Season 1 盤面、遷移前備份；`CURRENT_SEASON = 2`，建角寫 `seasonId`
+  - [x] L4 ws 依季數取封存盤面
+  - [x] L5 `StarChartBoard` 可傳入盤面；遺產頁顯示唯讀盤面
+- [ ] S3 星盤點數：Lv1 起點自動、Lv2 起每級 1 點（定案，與 S6 一起上）
+- [x] S4 職業魔法改由星盤取得（定案規格：`56-star-chart.md` § 56.4、§ 56.5，`23-class-magic.md` § 23.1）
+- [x] S5 移除職業技能書與職業任務
+- [ ] S6 星盤全面改版（草案待審：`56a-star-chart-1.0.0-draft.md`；平衡調校頁 `client/demo/star-balance.html`）
+- [x] S7 單手法杖全職業可用；臂甲開放妖精、限搭雙刀
 
 ### 離線金幣開關
 

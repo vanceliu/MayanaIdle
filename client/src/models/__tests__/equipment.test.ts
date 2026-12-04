@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isWeaponSlot, isWeaponEquipment, isOffhandDefenseType, occupiesHand } from '../equipment';
+import { elfArmGuardBlock, isWeaponSlot, isWeaponEquipment, isOffhandDefenseType, occupiesHand } from '../equipment';
 import type { EquipmentInstance, EquipSlot } from '../equipment';
 
 describe('equipment model', () => {
@@ -7,6 +7,30 @@ describe('equipment model', () => {
    * 佔不佔手（`06-equipment.md` § 6.5）。
    * 雙手武器的互斥判斷靠它 —— 臂甲套在前臂上，手是空的。
    */
+  /** 妖精的臂甲只能搭雙刀（`06-equipment.md` § 6.5） */
+  describe('elfArmGuardBlock', () => {
+    const armGuard = { slot: 'leftHand' as const, type: 'armGuard' };
+    const weapon = (type: string) => ({ slot: 'rightHand' as const, type });
+
+    it('妖精持雙刀或空手可裝臂甲；持弓擋下', () => {
+      expect(elfArmGuardBlock('elf', armGuard, { rightHand: { type: 'dualBlade' } })).toBeNull();
+      expect(elfArmGuardBlock('elf', armGuard, {})).toBeNull();
+      expect(elfArmGuardBlock('elf', armGuard, { rightHand: { type: 'bow' } })).toBe('妖精須手持雙刀才能裝備臂甲');
+    });
+
+    it('妖精戴著臂甲：可換雙刀，換弓或其他武器擋下', () => {
+      const gear = { leftHand: { type: 'armGuard' } };
+      expect(elfArmGuardBlock('elf', weapon('dualBlade'), gear)).toBeNull();
+      expect(elfArmGuardBlock('elf', weapon('bow'), gear)).toBe('需先卸除臂甲');
+      expect(elfArmGuardBlock('elf', weapon('sword'), gear)).toBe('需先卸除臂甲');
+    });
+
+    it('盜賊不受限', () => {
+      expect(elfArmGuardBlock('thief', armGuard, { rightHand: { type: 'bow' } })).toBeNull();
+      expect(elfArmGuardBlock('thief', weapon('bow'), { leftHand: { type: 'armGuard' } })).toBeNull();
+    });
+  });
+
   describe('occupiesHand', () => {
     const hand = (type: string) => ({ slot: 'leftHand' as const, type });
 

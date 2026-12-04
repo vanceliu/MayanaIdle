@@ -57,6 +57,7 @@ export type ClientMessage =
   | { t: 'legacy_list'; id?: number }
   | { t: 'legacy_get'; id?: number; archiveId: number }
   | { t: 'legacy_delete'; id?: number; archiveId: number }
+  | { t: 'legacy_star_board_get'; id?: number; season: number }
   | { t: 'arena_ranking'; id?: number; query: ArenaRankingQuery };
 
 /**
@@ -90,6 +91,7 @@ export type ServerMessage =
   | { t: 'legacy_list'; id?: number; items: LegacyArchiveSummary[] }
   | { t: 'legacy_detail'; id?: number; archive: LegacyArchive | null }
   | { t: 'legacy_deleted'; id?: number; ok: boolean }
+  | { t: 'legacy_star_board'; id?: number; board: string | null }
   | { t: 'arena_ranking'; id?: number; rows: ArenaRankingRow[] }
   /** server 公告（`97-selfhosted-server.md` § 97.8）：關服倒數這類全服訊息，不走聊天頻道 */
   | { t: 'notice'; text: string }
@@ -200,12 +202,11 @@ export const ACTION_ALLOWLIST: Record<ActionStore, ReadonlySet<string>> = {
     'discardBagItem', 'sellBagItems', 'buyBagItems', 'sellEquipmentInstances',
     'depositToWarehouse', 'withdrawFromWarehouse', 'depositWarehouseGold', 'withdrawWarehouseGold',
     'discardInventoryItem', 'requestDiscard', 'requestDiscardBatch', 'cancelDiscard', 'confirmDiscard', 'confirmDiscardBatch',
-    'acceptQuest', 'completeQuest',
     'acceptAdventurerQuest', 'abandonAdventurerQuest', 'completeAdventurerQuest',
     'rerollQuestBoard', 'ensureQuestBoardForTown', 'acceptCraftQuest', 'abandonCraftQuest',
     'ensureBountyBoards', 'signBounty', 'abandonBounty', 'setBountyCompare',
     'buyShopEquipment', 'craftEquipment', 'craftUniqueEquipment', 'dismantleEquipment', 'exchangeArenaBox', 'openArenaBox', 'applyAbilityCrystal', 'applySigil', 'exchangeSigils', 'claimStarterGear', 'enhanceStarterGear', 'enhanceWithScroll',
-    'restAtInn', 'learnClassSkill', 'learnBasicMagic', 'craftSpellbook', 'consumeTrainingItems',
+    'restAtInn', 'learnBasicMagic', 'craftSpellbook', 'consumeTrainingItems',
     'applyStarChart',
     'setAfterCombatThreshold',
   ]),

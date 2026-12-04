@@ -52,7 +52,6 @@ function character(overrides: Partial<Character> = {}): Character {
     currentRegion: 'dawn-plains',
     currentFloor: null,
     skills: [],
-    quests: [],
     areaEnteredAt: 0,
     createdAt: 0,
     ...overrides,

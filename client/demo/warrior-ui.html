@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>戰士介面 Demo — MayanaIdle</title>
+<!--
+  戰士的介面改動（`04-character.md` § 4.13、`23-class-magic.md` § 23.9、`07-affix.md` § 7.6）：
+  怒氣條、快捷列怒氣不足、技能說明的怒氣列、建角職業、印記師詞綴池、對戰士無效的 MP 詞綴。
+  技能、詞綴池、職業資料取自 model；版面為提案。
+
+  用 Vite dev server 開：`npm run dev` 後開
+  http://localhost:5173/MayanaIdle/demo/warrior-ui.html
+
+  .demo-* 只是這頁的排版；其餘樣式來自 App.css。
+-->
+<link rel="stylesheet" href="../src/App.css">
+<style>
+:root { --rage-bar: linear-gradient(90deg, #A3122A, #FF5A1F); }
+body { margin: 0; padding: 24px 16px; background: var(--bg-deepest); color: var(--text-primary); font-family: var(--font-body); }
+.demo-wrap { max-width: 1100px; margin: 0 auto; }
+.demo-title { font-family: var(--font-display); color: var(--accent-primary); margin: 0 0 4px; }
+.demo-note { color: var(--text-dim); font-size: var(--fs-sm); margin: 0 0 16px; line-height: 1.8; }
+.demo-h { font-family: var(--font-display); color: var(--accent-gold); font-size: var(--fs-md); margin: 28px 0 10px; }
+.demo-row { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+.demo-col { flex: 1 1 300px; min-width: 0; }
+.demo-label { color: var(--text-dim); font-size: var(--fs-sm); margin-bottom: 6px; }
+.rage-bar .bar-fill { background: var(--rage-bar); }
+.demo-tooltip { background: var(--bg-card); border: var(--border-width) solid var(--outline-dark); border-radius: var(--radius-md); padding: 10px 12px; font-size: var(--fs-sm); line-height: 1.8; }
+.demo-tooltip b { color: var(--accent-gold); }
+.demo-k { color: var(--text-dim); }
+.demo-slots { display: flex; gap: 8px; }
+.demo-slot-reason { font-size: var(--fs-xs); color: var(--text-dim); text-align: center; margin-top: 4px; width: 46px; }
+.demo-classes { display: flex; gap: 8px; flex-wrap: wrap; }
+.demo-class { background: var(--bg-card); border: var(--border-width) solid var(--outline-dark); border-radius: var(--radius-md); padding: 8px 12px; font-size: var(--fs-sm); width: 150px; }
+.demo-class.is-new { border-color: var(--accent-gold); }
+.demo-class small { display: block; color: var(--text-dim); line-height: 1.6; }
+.demo-pool { display: flex; flex-wrap: wrap; gap: 6px; }
+.demo-chip { background: var(--bg-inset); border-radius: var(--radius-sm); padding: 2px 8px; font-size: var(--fs-xs); }
+.demo-chip.is-warrior { color: var(--accent-gold); }
+.demo-chip.is-removed { color: var(--text-dim); text-decoration: line-through; }
+.demo-affix { font-size: var(--fs-sm); line-height: 1.9; }
+.demo-affix .is-void { color: var(--text-dim); }
+</style>
+</head>
+<body>
+  <div class="demo-wrap">
+    <h1 class="demo-title">戰士介面</h1>
+    <p class="demo-note">戰士沒有 MP，所有顯示 MP 的地方改成怒氣；版面沿用現有元件，只換文字與顏色。</p>
+    <div id="root"></div>
+  </div>
+  <script type="module" src="./warriorUiDemo.tsx"></script>
+</body>
+</html>

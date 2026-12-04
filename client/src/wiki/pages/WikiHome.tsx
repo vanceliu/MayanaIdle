@@ -3,6 +3,7 @@ import './WikiHome.css';
 
 const CATEGORIES = [
   { path: '/wiki/start', label: '新手開始', desc: '選職業、出城、任務、製作、換地圖與遊戲機制，依遊玩順序介紹' },
+  { path: '/wiki/classes', label: '職業', desc: '各職業定位、HP／MP、基礎迴避、基礎魔法、可用武器與職業特性' },
   { path: '/wiki/weapons', label: '武器', desc: '所有武器模板、材質、安定值、強化資訊' },
   { path: '/wiki/armor', label: '防具', desc: '防具列表、部位、安定值、強化資訊' },
   { path: '/wiki/affixes', label: '詞綴', desc: '各部位可帶的詞綴、階級數值、掉落機率' },
@@ -15,7 +16,7 @@ const CATEGORIES = [
   { path: '/wiki/exp-table', label: '經驗表', desc: 'Lv.1~100 升級所需經驗' },
   { path: '/wiki/attributes', label: '屬性公式', desc: 'STR/AGI/VIT/SPI/INT/CHA 效果' },
   { path: '/wiki/combat', label: '戰鬥計算', desc: '攻擊力、技能、命中、防禦公式' },
-  { path: '/wiki/quests', label: '任務', desc: '冒險者工會（冒險任務／職業任務）、貢獻等階' },
+  { path: '/wiki/quests', label: '任務', desc: '冒險者工會（冒險任務／懸賞）、貢獻等階' },
   { path: '/wiki/talents', label: '自動天賦', desc: '天賦格、三種天賦的條件與實作、掉落與升級' },
   { path: '/wiki/arena', label: '競技場', desc: '段位與入場費、波次、票券場、兌換箱' },
   { path: '/wiki/credits', label: '素材來源', desc: '第三方素材的作者、授權與來源網址' },

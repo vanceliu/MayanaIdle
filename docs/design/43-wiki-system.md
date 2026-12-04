@@ -17,13 +17,15 @@ client/src/wiki/
 │   ├── WikiBackLink.tsx  — 詳細頁返回連結（§ 4「詳細頁返回連結」）
 │   └── WikiTable.css     — 共用表格樣式、分頁切換按鈕（`.wiki-chip`）
 ├── data/
-│   └── assetCredits.ts   — 第三方素材標注資料（非遊戲資料，故不放 hooks）
+│   ├── assetCredits.ts   — 第三方素材標注資料（非遊戲資料，故不放 hooks）
+│   └── classGuide.ts     — 職業定位、主屬性與職業特性文字（開始頁與職業頁共用）
 ├── hooks/
 │   └── useWikiData.ts    — 資料存取 hook（直接 import seed/model）
 ├── pages/
 │   ├── WikiHome.tsx      — 首頁（分類卡片導覽）
 │   ├── WikiHome.css
 │   ├── StartPage.tsx     — 新手開始（依遊玩順序的教學）
+│   ├── ClassesPage.tsx   — 職業（總覽＋各職業詳細）
 │   ├── WeaponsPage.tsx   — 武器列表 + 單件詳細
 │   ├── ArmorPage.tsx     — 防具列表 + 單件詳細
 │   ├── AffixesPage.tsx   — 詞綴適用部位、階級數值、掉落機率
@@ -46,6 +48,7 @@ client/src/wiki/
 | Wiki 頁面 | 資料來源 |
 |-----------|---------|
 | 新手開始 | `CLASS_BASE_ATTRIBUTES`／`getAvailablePoints`（`models/character`）、`getRegionsByZone`／`ZONES`（`models/mapData`）、預設天賦（`models/scriptEngine`）等 model 常數；說明文字硬編碼 |
+| 職業 | `CLASS_BASE_ATTRIBUTES`、`CLASS_HP_MP_FORMULA`、`CLASS_BASE_DODGE`、`CLASS_MAGIC_RESTRICTIONS`／`getBasicMagicLearnText`、`CLASS_SKILLS`、`EQUIPMENT_SEEDS`；定位與特性文字在 `data/classGuide.ts` |
 | 武器 | `EQUIPMENT_SEEDS`（`isWeaponEquipment(slot, type)`） |
 | 防具 | `EQUIPMENT_SEEDS`（`isArmorEquipment(slot, type)`，含盾牌／魔導書／臂甲） |
 | 戰鬥計算 | `BASE_CHARACTER_DEFENSE`、`DAMAGE_REDUCTION_CAP`、`MAGIC_DEFENSE_CAP`、`MAGIC_DEFENSE_PER_PERCENT`、`MAGIC_DEFENSE_CONTRIBUTION_CAP`（`systems/combat`）、`ACCESSORY_MAGIC_RESIST_PER_LEVEL`（`systems/enhancement`） |
@@ -89,9 +92,19 @@ client/src/wiki/
 - 每章只講做什麼與為什麼，細節以連結導到對應 Wiki 頁；數值取 model 常數，不寫死
 - 與遊戲內新手指引（`13-town.md` § 13.11 `STARTER_TIPS`）各自獨立，不互相引用
 - 只介紹已實作的系統；`15-excluded.md` 的排除項目不出現
-- 「技能與自動天賦」章註明魔法書、技能書與製作素材可放在背包或兩種倉庫（`06-equipment-acquire.md` § 6A.3）
+- 「技能與自動天賦」章註明魔法書與製作素材可放在背包或兩種倉庫（`06-equipment-acquire.md` § 6A.3）；職業魔法由星盤學會（`23-class-magic.md` § 23.1）
 - 「之後可以玩什麼」章的拍賣場列：`AUCTION_ENABLED` 為 false 時不列（`57-auction.md` § 57.0）；只在開放世界、上架費與筆數上限讀 `models/auction.ts` 常數、成交經信箱交付（`57-auction.md`）
 - 「遊戲機制」章介紹回鍋加倍（讀 `systems/restedExp.ts` 常數，`04-character.md` § 4.11）；離線收益只在 `OFFLINE_GOLD_ENABLED` 為 true 時介紹（`04-character.md` § 4.12「開關」），關閉時「上線才會進行」寫明沒有離線收益；介紹時以粗體強調只有金幣（離線不得經驗與掉落物），只寫取得方式（離線滿門檻後上線、信箱領取）與「金額依最近一次登入期間所做的事情決定」，不寫計算方式
+
+### 4.0.1 職業 (ClassesPage)
+- 左側選單排在「開始」之後，標籤「職業」；Wiki 首頁有「職業」卡片；開始頁職業表下方連到本頁
+- 總覽表：職業、定位、主屬性、HP 比值／加成、MP 比值／加成、基礎迴避、基礎魔法上限（最高級／最多個數）
+- 各職業以分頁按鈕（`.wiki-chip`）切換，依序：摘要（定位、HP／MP 公式、基礎迴避、基礎魔法學習條件）、職業特性、初始屬性與可分配點數、可用武器、職業魔法
+- 職業特性：`04-character.md` § 4.4～§ 4.8「特色」中有數值的規則；數值讀常數與技能定義（`getClassTraits()`），沒有則顯示「無」
+- 可用武器：各武器類型該職業可裝備的最高 Tier，由武器模板 `requiredClass` 算出；無 `requiredClass` 視為全職業
+- 職業魔法：級數、名稱、開放等級；效果連到技能頁
+- 基礎魔法學習條件文字與技能頁共用 `getBasicMagicLearnText()`
+- 只列已實作的職業；戰士實作時職業特性列：怒氣取代 MP、不能學基礎魔法、MP 類詞綴重抽、雙持（`04-character.md` § 4.13）
 
 ### 4.1 武器頁 (WeaponsPage)
 - 列表模式：名稱、類型、對小怪／對大怪、**射程**、命中、額攻、材質、安定值、雙手、附加效果、職業限制、取得方式
@@ -148,7 +161,7 @@ client/src/wiki/
 
 ### 4.3 怪物頁 (MonstersPage)
 - 列表：名稱、等級、HP、攻擊、防禦、經驗、屬性、種族、體型、Boss／獨特魔物標記、出沒區域
-- 詳細頁：`/wiki/monsters/:name`，含掉落表（一般區域掉落 / Boss 與獨特魔物專屬掉落 / 技能書掉落 /
+- 詳細頁：`/wiki/monsters/:name`，含掉落表（一般區域掉落 / Boss 與獨特魔物專屬掉落 /
   **天賦格掉落**）
 - **天賦格不走掉落表**（`51-auto-talent.md` § 51.6）：Boss 與獨特魔物會掉（`27-drop-table.md` § 27.9），掉率固定，
   可掉階級只看區域等級。
@@ -170,7 +183,7 @@ client/src/wiki/
   但玩家要查印記時不會想到去翻卷軸。`ItemDefinition.category` **不可為了 Wiki 的分類而改** ——
   那份 category 還被背包分類、批量販售的素材篩選吃著。
   Wiki 端以 `isSigilItemId()` 覆寫顯示與篩選，選「卷軸」時不會再看到印記
-- 詳細頁：`/wiki/items/:name`，同樣列出購買價格與售價，並附取得方式（商店/掉落/Boss/技能書池）
+- 詳細頁：`/wiki/items/:name`，同樣列出購買價格與售價，並附取得方式（商店/掉落/Boss）
 - 價格一律取自 `ITEM_DEFINITIONS`：
   - 購買價格 = `buyPrice`，無值顯示 `—`
   - 售價 = `sellPrice`；`noSell: true` 顯示「不可販售」，與「沒填價格」明確區分
@@ -184,18 +197,18 @@ client/src/wiki/
   （`30-items.md` § 製作用途標記）。這是與顏色**互相獨立**的維度：
   顏色講稀有度、用途講這個道具拿去做什麼，不可合併成同一個欄位。
   用途不等於「進得了裝備配方」—— 印記（印記師加工）、Boss 專屬素材與獨特材料（獨特製作）、
-  魔法書材料（魔法學院合成）、任務素材（職業任務）都有用途但不在配方裡，所以詳細頁的裝備清單是選擇性的
+  魔法書材料（魔法學院合成）都有用途但不在配方裡，所以詳細頁的裝備清單是選擇性的
 - 詳細頁在有用途時列出「用途」區塊，並把配方素材連到對應的武器／防具詳細頁
 
 ### 4.6 技能頁 (SkillsPage)
 - 通用魔法列表：等級、類型、屬性、目標、**射程**、威力、MP、冷卻、**持續**
 - 職業魔法學習限制表
-- 職業專屬技能（按職業分組）：含需求武器、技能書名稱；效果欄含自身增益（`formatSelfBuff()`）
+- 職業專屬技能（按職業分組）：含需求武器；效果欄含自身增益（`formatSelfBuff()`）
 - 騎士表下方詳細規則：物理系技能傷害組成、暈眩效果、衝鋒突進施放條件、血濺咒殺 HP 消耗與隨機多擊、復仇之刃加成公式與作用範圍（`23-class-magic.md` § 23.1.1／§ 23.3）
 - 妖精表下方詳細規則：三連射命中判定、束縛箭／後躍射擊的傷害組成、定身規則、後退落點（§ 23.1.1／§ 23.4）
 - 元素師／牧師／盜賊表下方詳細規則：魔力護盾、魔力湧泉、精神匯聚、血魔轉換、冰霧、閃避反擊的完整條件（§ 23.5～§ 23.7）
 - 範圍欄：隨機多擊技能顯示「隨機 N 下」
-- 星盤等級（`56-star-chart.md` § 56.5）：職業技能的威力、持續、效果欄列出等級 I／II／III 的實際數值（只差數字時以「／」併在同一處，持續各級不同時以秒顯示），冷卻列出強化 0→1→2（冷卻依節點數的技能列出節點 0→4），變動數字黃色；基礎魔法沒有等級
+- 星盤等級（`56-star-chart.md` § 56.5）：職業技能的威力、持續、效果欄列出等級 I／II／III 的實際數值（只差數字時以「／」併在同一處，持續各級不同時以秒顯示），冷卻列出等級 I／II／III，變動數字黃色；基礎魔法沒有等級
 
 ### 4.6.1 星盤 (StarChartPage)
 - 概要：點數、開放等級、跨職業、草稿確認與洗點費（`56-star-chart.md` § 56.1、§ 56.7）
@@ -316,6 +329,7 @@ Wiki 頁面直接 import seed 常數與 model 定義，**不存在複製資料**
 
 | 頁面 | 硬編碼內容 | 對應實作 |
 |------|-----------|---------|
+| ClassesPage | 職業特性句型（數值讀常數） | `wiki/data/classGuide.ts`、`04-character.md` § 4.4～§ 4.8 |
 | StartPage | 職業定位與主屬性、屬性作用、負面狀態解法、裝備階級來源、各章說明文字 | `04-character.md`、`20-attributes.md`、`24-buff-debuff.md`、`06-equipment-acquire.md` |
 | AttributesPage | 屬性效果公式描述、初始屬性表 | `models/character.ts`、`systems/combat.ts` |
 | CombatPage | 公式敘述文字（各項上限已改為 import 常數） | `systems/combat.ts` |

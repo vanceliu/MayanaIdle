@@ -190,7 +190,7 @@
 | 舊角色 | 不淘汰；遷移補齊欄位 |
 | 匯出／匯入 | 不提供；備份為開服者複製 SQLite 檔（`97-selfhosted-server.md` § 97.8） |
 | client 版本 | 連線時版本協商，不匹配即拒連（`97-selfhosted-server.md` § 97.2） |
-| 賽季／永恆 | 未定，`characters.seasonId`、`characters.pool` 自首版保留（`18-data-schema.md` § 18.12） |
+| 賽季／永恆 | 換季封存清檔見 `45-legacy-archive.md` § 45.1；永恆池未定，`characters.pool` 自首版保留（`18-data-schema.md` § 18.12） |
 
 ### 全域倍率
 

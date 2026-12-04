@@ -28,7 +28,7 @@ function setChar(gold: number) {
       bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
       gold, currentArea: 'neutral-town', currentZone: 'newbie-neutral',
       currentRegion: 'neutral-town', currentFloor: null, skills: [],
-      unspentAttributePoints: 0, quests: [], areaEnteredAt: Date.now(),
+      unspentAttributePoints: 0, areaEnteredAt: Date.now(),
       createdAt: Date.now(), userId: 1,
     } as never,
   });

@@ -21,7 +21,6 @@ function createTestCharacter(overrides: Partial<Character> = {}): Character {
     currentRegion: 'dawn-plains',
     currentFloor: null,
     skills: [],
-    quests: [],
     areaEnteredAt: Date.now(),
     createdAt: Date.now(),
     userId: 1,

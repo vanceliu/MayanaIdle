@@ -11,7 +11,7 @@ import { mapItemCategoryToBagType, type BagItemType } from './bagItem';
 import { getItemById } from './items';
 
 /** § 57.0：false 時 NPC、快捷列、Wiki 條目不出現，server 拒絕所有拍賣場操作 */
-export const AUCTION_ENABLED = false;
+export const AUCTION_ENABLED = true;
 
 export const AUCTION_CLOSED_MESSAGE = '拍賣場暫未開放';
 

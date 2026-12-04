@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiki 職業頁 Demo — MayanaIdle</title>
+<!--
+  Wiki 新增「職業」頁：總覽表＋各職業詳細（定位、初始屬性、HP／MP、基礎魔法、可用武器、職業特性、職業魔法）。
+  數值取自 model 常數與 seed（`character.ts`、`maxHpMp.ts`、`skillRestrictions.ts`、`classSkills.ts`、`equipmentSeeds.ts`）。
+
+  用 Vite dev server 開：`npm run dev` 後開
+  http://localhost:5173/MayanaIdle/demo/wiki-classes.html
+
+  .demo-* 只是這頁的排版；其餘樣式來自 App.css、WikiTable.css。
+-->
+<link rel="stylesheet" href="../src/App.css">
+<link rel="stylesheet" href="../src/wiki/components/WikiTable.css">
+<style>
+body {
+  margin: 0; padding: 24px 16px;
+  background: var(--bg-deepest); color: var(--text-primary); font-family: var(--font-body);
+}
+.demo-wrap { max-width: 1100px; margin: 0 auto; }
+.demo-title { font-family: var(--font-display); color: var(--accent-primary); margin: 0 0 4px; }
+.demo-note { color: var(--text-dim); font-size: var(--fs-sm); margin: 0 0 20px; line-height: 1.8; }
+.demo-page { border-top: 1px solid var(--border-subtle); padding-top: 16px; }
+</style>
+</head>
+<body>
+  <div class="demo-wrap">
+    <h1 class="demo-title">Wiki 職業頁</h1>
+    <p class="demo-note">
+      左側選單新增「職業」（排在「開始」之後）；「開始」頁的職業表保留，表下加「各職業的特性見職業頁」連結。<br>
+      上方總覽表比較六項數值；下方以職業按鈕切換詳細內容。可用武器由武器模板的適用職業算出最高 Tier，數值全部讀常數。<br>
+      戰士尚未實作，不在此頁；實作時依 <code>04-character.md</code> § 4.13 加入。
+    </p>
+    <div class="demo-page" id="root"></div>
+  </div>
+  <script type="module" src="./wikiClassesDemo.tsx"></script>
+</body>
+</html>

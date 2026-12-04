@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { formatRatePercent, getAreaDropRateText, getDropRate } from '../../hooks/useWikiData';
 import { getAcquireLabel } from '../../acquireLabel';
-import { SKILL_BOOK_BOSS_DROP_RATE, SKILL_BOOK_NORMAL_DROP_RATE } from '../../../systems/classSkillBookDrop';
 import { DUNGEON_SCROLL_DROP_VALUE_CAP } from '../../../systems/drops';
 
 /** Wiki 掉率與取得方式文字（`43-wiki-system.md` § 4.1／§ 4.3／§ 4.5） */
 describe('formatRatePercent', () => {
-  it('技能書掉率不四捨五入成錯的值', () => {
-    expect(formatRatePercent(SKILL_BOOK_BOSS_DROP_RATE)).toBe('2.5%');
-    expect(formatRatePercent(SKILL_BOOK_NORMAL_DROP_RATE)).toBe('0.025%');
+  it('小數掉率不四捨五入成錯的值', () => {
+    expect(formatRatePercent(0.025)).toBe('2.5%');
+    expect(formatRatePercent(0.00025)).toBe('0.025%');
   });
 });
 

@@ -52,7 +52,6 @@ function createCharacter(overrides: Partial<Character> = {}): Character {
     currentRegion: 'ivory-tower',
     currentFloor: 1,
     skills: [],
-    quests: [],
     areaEnteredAt: Date.now(),
     createdAt: Date.now(),
     ...overrides,
