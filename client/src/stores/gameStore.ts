@@ -36,7 +36,7 @@ import { getMaxHp, getMaxMp } from '../systems/maxHpMp';
 import { normalizeStarAllocation, planStarChart, starRefundCostPerPoint } from '../models/starChart';
 import { calculatePressure, getPressureDropMultiplier } from '../systems/pressure';
 import { accrueRestedExp, getRestedExpMultiplier } from '../systems/restedExp';
-import { SKILL_WIND_BLADE, canUseSkill, isSkillHpBlocked, resolveMpAfterSelfCast, resolveSelfHpCost } from '../models/skill';
+import { SKILL_WIND_BLADE, buffCategoryOf, canUseSkill, isSkillHpBlocked, resolveMpAfterSelfCast, resolveSelfHpCost } from '../models/skill';
 import { instantiateFromTemplate } from '../models/skillTemplate';
 import { getSkillCooldownReduction, getCombatBonuses, getEquippedWeapon, calculateHealAmount, getSkillSideValue, MANA_SHIELD_STAT, manaShieldPercent } from '../systems/combat';
 import { getEffectiveGearArray } from '../systems/gear';
@@ -81,7 +81,7 @@ import {
 import type { CharacterStatistics } from '../models/statistics';
 import { createDefaultStatistics, normalizeStatistics } from '../models/statistics';
 import { getHpRegen, getMpRegen, HP_REGEN_INTERVAL_MS, MP_REGEN_INTERVAL_MS } from '../systems/regen';
-import { evaluatePersistentScript, evaluateEmergencyRetreat, skillMeetsWeaponRequirement, type PersistentScriptContext, type EmergencyRetreatContext } from '../systems/scriptRunner';
+import { evaluatePersistentScript, evaluateEmergencyRetreat, nextRefillBuff, skillMeetsWeaponRequirement, type PersistentScriptContext, type EmergencyRetreatContext } from '../systems/scriptRunner';
 import { buildScriptMonsters, getCurrentTargetView } from '../systems/arpgEngine';
 import { pushSelfCastFx } from '../systems/selfCastFx';
 import { shareBuffWithParty, shareHealWithParty, teammateHpPercents } from '../systems/partySupport';
@@ -213,6 +213,14 @@ export type SpeedPotionType = 'green' | 'enhanced-green';
  * 兩邊各抄一份的話，改價時一定有一邊忘了。
  */
 export const INN_PRICES = { full: 50, hpOnly: 30, mpOnly: 20 } as const;
+
+/** 完全休息有事可做：HP 未滿、MP 未滿或身上有負面狀態（`13-town.md` § 13.7） */
+export function needsFullRest(
+  char: Pick<Character, 'hp' | 'mp'>, maxHp: number, maxMp: number, activeEffects: ActiveEffect[],
+): boolean {
+  return char.hp < maxHp || char.mp < maxMp
+    || activeEffects.some(e => e.type === 'debuff' && e.target === 'player');
+}
 
 export const POTION_CONFIG: Record<PotionType, { itemId: number; healMin: number; healMax: number; cooldown: number; name: string }> = {
   red: { itemId: 1, healMin: 20, healMax: 25, cooldown: 600, name: '紅色藥水' },
@@ -1679,7 +1687,7 @@ export function createGameStore(session: Session) {
         id: `buff-${skill.id}-${now}`,
         sourceSkillId: skill.id,
         sourceSkillName: skill.name,
-        category: skill.buffCategory ?? skill.id,
+        category: buffCategoryOf(skill),
         type: 'buff',
         target: 'player',
         modifiers: skill.buffModifiers ?? [],
@@ -2085,8 +2093,11 @@ export function createGameStore(session: Session) {
         });
         break;
       case 'refill_all_buffs': {
-        const ids = [action.skillId, action.skillId2, action.skillId3].filter(Boolean) as string[];
-        const next = ids.find(id => !isBuffActive(id, state.skills, state.activeEffects, now));
+        const next = nextRefillBuff(action, {
+          skills: state.skills, activeEffects: state.activeEffects, now,
+          mp: char.mp, hp: char.hp,
+          cooldownReduction: getSkillCooldownReduction(char, allGear, state.activeEffects),
+        });
         if (next) get().castSelfSkill(next);
         break;
       }
@@ -2157,9 +2168,12 @@ export function createGameStore(session: Session) {
       })(),
       // 旅館有沒有事情可做（`13-town.md` § 13.7）。全滿又沒異常狀態時為 false。
       abilityCrystals: state.abilityCrystals,
-      needsInn: char.hp < getEffectiveMaxHp(char, state.equippedGear, state.activeEffects)
-        || char.mp < getEffectiveMaxMp(char, state.equippedGear, state.activeEffects)
-        || state.activeEffects.some(e => e.type === 'debuff' && e.target === 'player'),
+      needsInn: needsFullRest(
+        char,
+        getEffectiveMaxHp(char, state.equippedGear, state.activeEffects),
+        getEffectiveMaxMp(char, state.equippedGear, state.activeEffects),
+        state.activeEffects,
+      ),
     };
 
     const action = evaluateVillageScript(rules, ctx);
@@ -3127,7 +3141,7 @@ export function createGameStore(session: Session) {
     const maxMp = getEffectiveMaxMp(char, state.equippedGear, state.activeEffects);
     if (mode === 'hp' && char.hp >= maxHp) return false;
     if (mode === 'mp' && char.mp >= maxMp) return false;
-    if (mode === 'full' && char.hp >= maxHp && char.mp >= maxMp) return false;
+    if (mode === 'full' && !needsFullRest(char, maxHp, maxMp, state.activeEffects)) return false;
 
     set({
       character: {
@@ -3758,18 +3772,6 @@ function drinkPotion(
     lastPotionCooldown: config.cooldown,
     combatLogs: addLog(state.combatLogs, { text: `使用${config.name}回復 ${heal} HP`, type: 'system' as const }),
   });
-}
-
-/** buff 是否還在生效。判定與 `buff_not_active` 條件同一套（`systems/scriptRunner.ts`） */
-function isBuffActive(
-  skillId: string, skills: Skill[], activeEffects: ActiveEffect[], now: number,
-): boolean {
-  const category = skills.find(s => s.id === skillId)?.buffCategory;
-  if (!category) return false;
-  const active = activeEffects.find(
-    e => e.category === category && e.type === 'buff' && e.target === 'player',
-  );
-  return active !== undefined && now - active.startTime < active.duration;
 }
 
 /**

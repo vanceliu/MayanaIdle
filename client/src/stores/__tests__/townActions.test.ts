@@ -109,6 +109,16 @@ describe('旅館休息（`13-town.md` § 13.7）', () => {
     expect(useGameStore.getState().character!.gold).toBe(INN_PRICES.full - 1);
   });
 
+  it('HP／MP 全滿但有負面狀態（如沉默）仍可完全休息並解除', () => {
+    setup({ hp: MAX_HP, mp: MAX_MP, gold: 1000 }, {
+      activeEffects: [{ type: 'debuff', target: 'player', category: 'silence', name: '沉默', expiresAt: 9e9 }],
+    });
+    expect(useGameStore.getState().restAtInn('full')).toBe(true);
+    const state = useGameStore.getState();
+    expect(state.activeEffects).toEqual([]);
+    expect(state.character!.gold).toBe(1000 - INN_PRICES.full);
+  });
+
   it('已經全滿就不收錢', () => {
     setup({ hp: MAX_HP, mp: MAX_MP, gold: 1000 });
     expect(useGameStore.getState().restAtInn('full')).toBe(false);

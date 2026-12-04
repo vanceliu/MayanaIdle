@@ -1,4 +1,4 @@
-import { useGameStore, getEffectiveMaxHp, getEffectiveMaxMp, INN_PRICES } from '../../stores/gameStore';
+import { useGameStore, getEffectiveMaxHp, getEffectiveMaxMp, INN_PRICES, needsFullRest } from '../../stores/gameStore';
 
 export function Inn() {
   const char = useGameStore(s => s.character);
@@ -28,9 +28,9 @@ export function Inn() {
         <button
           className="inn-btn"
           onClick={() => restAtInn('full')}
-          disabled={char.gold < INN_PRICES.full || (hpFull && mpFull)}
+          disabled={char.gold < INN_PRICES.full || !needsFullRest(char, effMaxHp, effMaxMp, activeEffects)}
         >
-          完全休息（HP + MP 全滿）— {INN_PRICES.full}G
+          完全休息（HP + MP 全滿、解除負面狀態）— {INN_PRICES.full}G
         </button>
         <button
           className="inn-btn"

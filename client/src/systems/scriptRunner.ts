@@ -19,7 +19,7 @@ import type { ActiveEffect } from '../models/effect';
 import type { BagItem } from '../models/bagItem';
 import { hasBagItem, getBagItemAmount } from '../models/bagItem';
 import { getPotionCount, SPEED_POTION_CONFIG, POTION_CONFIG } from '../stores/gameStore';
-import { canUseSkill, isSkillHpBlocked } from '../models/skill';
+import { buffCategoryOf, canUseSkill, isSkillHpBlocked } from '../models/skill';
 import { getAbilityMeterValue, ABILITY_CALM_CATEGORY } from '../models/abilityMeter';
 import { ABILITY_RAGE_CATEGORY } from './abilityCombat';
 import { planDash } from './dash';
@@ -170,8 +170,33 @@ function findSelfBuff(
   buffId: string | undefined, skills: Skill[], activeEffects: ActiveEffect[],
 ): ActiveEffect | undefined {
   if (!buffId) return undefined;
-  const category = skills.find(s => s.id === buffId)?.buffCategory ?? buffId;
+  const skill = skills.find(s => s.id === buffId);
+  const category = skill ? buffCategoryOf(skill) : buffId;
   return activeEffects.find(e => e.category === category && e.type === 'buff' && e.target === 'player');
+}
+
+export interface RefillBuffContext {
+  skills: Skill[];
+  activeEffects: ActiveEffect[];
+  now: number;
+  mp: number;
+  hp: number;
+  cooldownReduction: number;
+}
+
+/**
+ * 依序補滿多個 buff（§ 51.4.10）要放的那一個：依序第一個沒生效且放得出來的。
+ * 判定（可執行與否）與施放共用這一份。
+ */
+export function nextRefillBuff(
+  action: Pick<PersistentAction, 'skillId' | 'skillId2' | 'skillId3'>, ctx: RefillBuffContext,
+): string | undefined {
+  return [action.skillId, action.skillId2, action.skillId3].find(id => {
+    if (!id || !isSelfBuffExpired(id, ctx.skills, ctx.activeEffects, ctx.now)) return false;
+    const skill = ctx.skills.find(s => s.id === id);
+    return skill !== undefined
+      && canUseSkill(skill, ctx.mp, ctx.now, ctx.cooldownReduction, ctx.hp);
+  });
 }
 
 function hasActiveSpeedBuff(activeEffects: ActiveEffect[], now: number): boolean {
@@ -668,20 +693,16 @@ function canExecutePersistentAction(action: PersistentAction, ctx: PersistentScr
       if ((ctx.character.hp / maxHp) * 100 >= (action.value ?? 0)) return false;
       return getPotionCount(ctx.bagItems, potionType) > 0;
     }
-    // 依序檢查，只要還有一個沒生效且放得出來就成立
     // 走位：要在戰鬥中且有目標才有「靠近／拉開」的對象
     case 'keep_distance':
     case 'close_in':
       return ctx.inCombat === true;
     case 'refill_all_buffs': {
       if (isPlayerSilenced(ctx.activeEffects, ctx.now)) return false;
-      const ids = [action.skillId, action.skillId2, action.skillId3]
-        .filter((id): id is string => Boolean(id));
-      return ids.some(id => {
-        const skill = ctx.skills.find(sk => sk.id === id);
-        if (!skill) return false;
-        return canUseSkill(skill, ctx.character.mp, ctx.now, ctx.cooldownReduction ?? 0, ctx.character.hp);
-      });
+      return nextRefillBuff(action, {
+        skills: ctx.skills, activeEffects: ctx.activeEffects, now: ctx.now,
+        mp: ctx.character.mp, hp: ctx.character.hp, cooldownReduction: ctx.cooldownReduction ?? 0,
+      }) !== undefined;
     }
     default:
       return false;

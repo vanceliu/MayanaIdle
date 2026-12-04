@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { evaluatePersistentScript, type PersistentScriptContext } from '../scriptRunner';
+import { evaluatePersistentScript, nextRefillBuff, type PersistentScriptContext } from '../scriptRunner';
+import { SKILL_CATALOG, buffCategoryOf, type Skill } from '../../models/skill';
+import { CLASS_SKILLS } from '../../models/classSkills';
+import type { ActiveEffect } from '../../models/effect';
 import type { PersistentRule } from '../../models/scriptEngine';
 import { TALENT_RULE_DEFS } from '../../db/seed/talentSeeds';
 import { getParamFields } from '../../models/talentParams';
@@ -111,5 +114,54 @@ describe('常駐動作（§ 51.4.10）', () => {
   it('補至指定百分比帶藥水種類與目標百分比', () => {
     const keys = getParamFields('refill_to_percent').map(f => f.key);
     expect(keys).toEqual(['potionType', 'value']);
+  });
+});
+
+/** buff 是否生效：基礎魔法與職業技能一律以 `buffCategoryOf` 比對（§ 51.4.10） */
+describe('依序補滿多個 buff 的生效判定', () => {
+  const NOW = 10_000_000;
+  const BUFF_SKILLS: Skill[] = [...SKILL_CATALOG, ...CLASS_SKILLS.map(c => c.skill)]
+    .filter(s => s.type === 'buff' && (s.buffDuration ?? 0) > 0)
+    .map(s => ({ ...s, mpCost: 0, lastUsedAt: 0 }));
+
+  function activeBuff(skill: Skill): ActiveEffect {
+    return {
+      id: `buff-${skill.id}`, sourceSkillId: skill.id, sourceSkillName: skill.name,
+      category: buffCategoryOf(skill), type: 'buff', target: 'player',
+      modifiers: [], startTime: NOW - 1000, duration: skill.buffDuration!, tags: [], name: skill.name, description: '',
+    };
+  }
+
+  function refillCtx(skills: Skill[], activeEffects: ActiveEffect[] = []) {
+    return { skills, activeEffects, now: NOW, mp: 1000, hp: 1000, cooldownReduction: 0 };
+  }
+
+  it.each(BUFF_SKILLS.map(s => [s.name, s] as const))('%s 生效中不再選它', (_name, skill) => {
+    expect(nextRefillBuff({ skillId: skill.id }, refillCtx([skill]))).toBe(skill.id);
+    expect(nextRefillBuff({ skillId: skill.id }, refillCtx([skill], [activeBuff(skill)]))).toBeUndefined();
+  });
+
+  it('沒有 buffCategory 的敏捷提升生效中，跳到下一個', () => {
+    const [fire, agility, hawk] = ['fire-arrow', 'agility-boost', 'hawk-eye']
+      .map(id => BUFF_SKILLS.find(s => s.id === id)!);
+    const action = { skillId: fire.id, skillId2: agility.id, skillId3: hawk.id };
+    const effects = [activeBuff(fire), activeBuff(agility)];
+    expect(nextRefillBuff(action, refillCtx([fire, agility, hawk], effects))).toBe(hawk.id);
+  });
+
+  it('沒生效但冷卻中的 buff 跳過，不擋後面的規則', () => {
+    const cooling = { ...BUFF_SKILLS.find(s => s.id === 'protect-shield')!, cooldown: 60000, lastUsedAt: NOW };
+    const rules = [
+      rule({ type: 'refill_all_buffs', skillId: cooling.id }),
+      rule({ type: 'use_consumable', itemId: 1 }),
+    ];
+    const result = evaluatePersistentScript(rules, ctx({ now: NOW, skills: [cooling], bagItems: [{ itemId: 1, amount: 1 } as never] }));
+    expect(result?.type).toBe('use_consumable');
+  });
+
+  it('全部生效中就不成立', () => {
+    const skills = BUFF_SKILLS.filter(s => ['fire-arrow', 'agility-boost'].includes(s.id));
+    const action = { type: 'refill_all_buffs', skillId: skills[0].id, skillId2: skills[1].id } as const;
+    expect(evaluatePersistentScript([rule(action)], ctx({ now: NOW, skills, activeEffects: skills.map(activeBuff) }))).toBeNull();
   });
 });

@@ -112,6 +112,27 @@ describe('補給天賦：使用旅館', () => {
     expect(state.activeEffects.map(e => e.id)).toEqual(['blessing']);
   });
 
+  it('滿血滿魔但被沉默時仍進旅館解除', () => {
+    const s = useGameStore.getState();
+    const char = s.character!;
+    const silence = playerEffect({ id: 'silence', category: 'silence', type: 'debuff', target: 'player' });
+    useGameStore.setState({
+      character: {
+        ...char,
+        hp: getEffectiveMaxHp(char, s.equippedGear, [silence]),
+        mp: getEffectiveMaxMp(char, s.equippedGear, [silence]),
+      },
+      activeEffects: [silence],
+    });
+    const goldBefore = useGameStore.getState().character!.gold;
+
+    useGameStore.getState().runVillageScriptTick();
+
+    const state = useGameStore.getState();
+    expect(state.activeEffects).toEqual([]);
+    expect(state.character!.gold).toBe(goldBefore - INN_PRICES.full);
+  });
+
   it('HP／MP 與金幣寫進 characters 表，不是只改記憶體', async () => {
     const before = useGameStore.getState().character!;
     const characterId = before.id!;

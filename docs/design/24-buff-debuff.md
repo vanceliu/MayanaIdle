@@ -474,7 +474,8 @@ interface PlayerDotEffect {
 - **category → icon 的對應表**在 `16-tech-frontend-architecture.md` § 32.12（`EFFECT_ICON_MAP`），
   不在這裡重述。技能面板與快捷格的 buff 圖示走**同一張表**，
   所以改一個 category 的圖示，狀態列、技能面板、快捷格會一起變 —— 那是刻意的
-- 沒有 `buffCategory` 的 buff 技能，其效果 category 退回 `skill.id`，查表方式相同
+- 沒有 `buffCategory` 的 buff 技能，其效果 category 退回 `skill.id`，查表方式相同；
+  施放與「是否生效」判定（基礎魔法、職業技能）一律走 `buffCategoryOf()`（`models/skill.ts`）
 
 ### 24.8.5 戰鬥日誌整合
 

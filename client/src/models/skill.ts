@@ -256,6 +256,11 @@ export function formatBuffDuration(
   return `${seconds} 秒`;
 }
 
+/** buff 技能掛上的效果 category：有 `buffCategory` 用它，沒有就用技能 id。施放與「是否生效」判定一律走這裡 */
+export function buffCategoryOf(skill: Pick<Skill, 'id' | 'buffCategory'>): string {
+  return skill.buffCategory ?? skill.id;
+}
+
 /** 攻擊技能附帶自身 buff 的簡述；無 `selfBuff` 回傳空字串 */
 export function formatSelfBuff(skill: Pick<Skill, 'selfBuff'>): string {
   const def = skill.selfBuff;

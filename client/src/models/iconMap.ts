@@ -70,6 +70,7 @@ export const ITEM_ICON_MAP: Record<string, string> = {
 };
 
 import type { IconGlow, MaterialIconType } from './items';
+import { buffCategoryOf } from './skill';
 
 export const MATERIAL_ICON_MAP: Record<MaterialIconType, string> = {
   'ore': 'items/cut-diamond',
@@ -298,7 +299,7 @@ export function getSkillDisplayIcon(skill: {
   element?: string;
   buffCategory?: string;
 }): string {
-  if (skill.type === 'buff') return getEffectIcon(skill.buffCategory ?? skill.id);
+  if (skill.type === 'buff') return getEffectIcon(buffCategoryOf(skill));
   return SKILL_ID_ICON_MAP[skill.id] ?? getSkillIcon(skill.element ?? 'none');
 }
 

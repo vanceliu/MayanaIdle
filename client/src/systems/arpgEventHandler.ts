@@ -3,7 +3,7 @@ import { applyStarLevel, resolveSkills } from '../models/skillStar';
 import { applyDamageToMonster, bloodthirstHeal, monsterLogName } from '../models/monsterAffix';
 import type { Character } from '../models/character';
 import { monsterRank, type MonsterInstance } from '../models/monster';
-import { resolveDebuffDuration, resolveDotDamagePercent, resolveMpAfterSelfCast, resolveSelfHpCost, type Skill } from '../models/skill';
+import { buffCategoryOf, resolveDebuffDuration, resolveDotDamagePercent, resolveMpAfterSelfCast, resolveSelfHpCost, type Skill } from '../models/skill';
 import type { ActiveEffect } from '../models/effect';
 import type { EquipmentInstance } from '../models/equipment';
 import type { MapMonster } from '../stores/mapMonsterStore';
@@ -446,7 +446,7 @@ export function processPlayerAttack(
           id: `buff-${skill.id}-${now}`,
           sourceSkillId: skill.id,
           sourceSkillName: skill.name,
-          category: skill.buffCategory ?? skill.id,
+          category: buffCategoryOf(skill),
           type: 'buff',
           target: 'player',
           modifiers: skill.buffModifiers ?? [],
