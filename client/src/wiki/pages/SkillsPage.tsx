@@ -1,11 +1,11 @@
 import { formatSkillRange, formatBuffDuration, formatDebuffDuration, formatSelfBuff } from '../../models/skill';
 import { useMemo, useState, type ReactNode } from 'react';
 import { SKILL_CATALOG } from '../../models/skill';
-import { CLASS_MAGIC_RESTRICTIONS } from '../../models/skillRestrictions';
+import { CLASS_MAGIC_RESTRICTIONS, getBasicMagicLearnText } from '../../models/skillRestrictions';
+import type { ClassName } from '../../models/character';
 import { CLASS_SKILLS } from '../../models/classSkills';
 import '../components/WikiTable.css';
 import { WEAPON_TYPE_LABELS } from '../../models/skill';
-import { getItemById } from '../../models/items';
 import { hasStarCooldown, skillAtStarLevel, starCooldownSteps } from '../../models/skillStar';
 import type { Skill } from '../../models/skill';
 import { ELEMENT_LABELS } from '../../models/monster';
@@ -21,8 +21,8 @@ function LevelValues({ values, sep = '／' }: { values: (string | number)[]; sep
 /** 等級 I／II／III 的技能攻擊力 */
 const powersByLevel = (s: Skill) => STAR_LEVELS.map(l => skillAtStarLevel(s, l).power);
 
-/** 技能線各點數的冷卻（秒）：強化 0／1／2 個，或依節點數 0～4 個 */
-const cooldownsByNodes = (s: Skill) => starCooldownSteps(s).map(ms => (ms / 1000).toFixed(1));
+/** 等級 I／II／III 的冷卻（秒） */
+const cooldownsByLevel = (s: Skill) => starCooldownSteps(s).map(ms => (ms / 1000).toFixed(1));
 
 /** 各等級的文字：相同照印；只差數字時同一處以「／」列出並標黃，否則整段以「／」並列 */
 function LevelText({ texts }: { texts: string[] }) {
@@ -209,7 +209,7 @@ export function SkillsPage() {
                 <td>{CLASS_LABELS[cls]}</td>
                 <td className="cell-number">{r.maxLevel}</td>
                 <td className="cell-number">{r.maxSkills}</td>
-                <td>{getLearnConditionText(cls)}</td>
+                <td>{getBasicMagicLearnText(cls as ClassName)}</td>
               </tr>
             ))}
           </tbody>
@@ -244,7 +244,6 @@ export function SkillsPage() {
                     <th>冷卻(秒)</th>
                     <th>持續</th>
                     <th>效果</th>
-                    <th>技能書</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -267,12 +266,11 @@ export function SkillsPage() {
                       <td className="cell-number">{s.skill.mpCost}</td>
                       <td className="cell-number">
                         {hasStarCooldown(s.skill)
-                          ? <LevelValues values={cooldownsByNodes({ ...s.skill, lastUsedAt: 0 })} sep="→" />
+                          ? <LevelValues values={cooldownsByLevel({ ...s.skill, lastUsedAt: 0 })} />
                           : (s.skill.cooldown / 1000).toFixed(1)}
                       </td>
                       <td><LevelText texts={buffDurationsByLevel({ ...s.skill, lastUsedAt: 0 })} /></td>
                       <td><LevelText texts={skillsByLevel({ ...s.skill, lastUsedAt: 0 }).map(getClassSkillEffect)} /></td>
-                      <td>{getItemById(s.bookItemId)?.name ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -306,15 +304,4 @@ function getClassSkillEffect(skill: Skill): string {
     parts.push(`自身增益：${formatSelfBuff(skill)}`);
   }
   return parts.join(' ');
-}
-
-function getLearnConditionText(cls: string): string {
-  switch (cls) {
-    case 'knight': return '等級 50 後才能學習 1 級魔法';
-    case 'elf': return '每 8 級可學習或升級一次';
-    case 'elementalist': return '每 4 級可學習或升級一次';
-    case 'priest': return '每 5 級可學習或升級一次';
-    case 'thief': return '每 8 級可學習或升級一次';
-    default: return '-';
-  }
 }

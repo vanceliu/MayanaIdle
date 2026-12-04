@@ -181,6 +181,7 @@ export interface RefillBuffContext {
   now: number;
   mp: number;
   hp: number;
+  rage: number;
   cooldownReduction: number;
 }
 
@@ -195,7 +196,7 @@ export function nextRefillBuff(
     if (!id || !isSelfBuffExpired(id, ctx.skills, ctx.activeEffects, ctx.now)) return false;
     const skill = ctx.skills.find(s => s.id === id);
     return skill !== undefined
-      && canUseSkill(skill, ctx.mp, ctx.now, ctx.cooldownReduction, ctx.hp);
+      && canUseSkill(skill, ctx.mp, ctx.now, ctx.cooldownReduction, ctx.hp, ctx.rage);
   });
 }
 
@@ -265,12 +266,16 @@ function checkCombatCondition(
       return mpPercent() > (condition.value ?? 0);
     case 'mp_below':
       return mpPercent() < (condition.value ?? 0);
+    case 'rage_above':
+      return (ctx.character.rage ?? 0) > (condition.value ?? 0);
+    case 'rage_below':
+      return (ctx.character.rage ?? 0) < (condition.value ?? 0);
     case 'skill_ready': {
       const skill = skills.find(s => s.id === condition.skillId);
       if (!skill) return false;
       if (!meetsWeaponRequirement(skill, ctx)) return false;
       if (isSkillHpBlocked(skill, ctx.character.hp)) return false;
-      return canUseSkill(skill, ctx.character.mp, now, ctx.cooldownReduction ?? 0, ctx.character.hp);
+      return canUseSkill(skill, ctx.character.mp, now, ctx.cooldownReduction ?? 0, ctx.character.hp, ctx.character.rage ?? 0);
     }
 
     // === 共用條件（§ 51.4.5）===
@@ -414,7 +419,7 @@ function checkFieldCondition(condition: FieldCondition, monsters: ScriptMonsterV
   }
 }
 
-/** 怒氣／平靜的當下數值（`07-affix-ability.md` § 7S.5）；沒有對應 buff 時為 0 */
+/** 堅毅／平靜的當下數值（`07-affix-ability.md` § 7S.5）；沒有對應 buff 時為 0 */
 function abilityMeter(activeEffects: ActiveEffect[], meter: string | undefined, now: number): number {
   const category = meter === 'calm' ? ABILITY_CALM_CATEGORY : ABILITY_RAGE_CATEGORY;
   const effect = activeEffects.find(e => e.category === category && now - e.startTime < e.duration);
@@ -463,7 +468,7 @@ function canExecuteCombatAction(action: CombatAction, ctx: CombatScriptContext):
       if (isPlayerSilenced(ctx.activeEffects ?? [], ctx.now)) return false;
       if (isSkillHpBlocked(skill, ctx.character.hp)) return false;
       if (skill.dash && !isDashExecutable(skill, ctx)) return false;
-      return canUseSkill(skill, ctx.character.mp, ctx.now, ctx.cooldownReduction ?? 0, ctx.character.hp);
+      return canUseSkill(skill, ctx.character.mp, ctx.now, ctx.cooldownReduction ?? 0, ctx.character.hp, ctx.character.rage ?? 0);
     }
     case 'normal_attack':
       return true;
@@ -559,6 +564,10 @@ function checkPersistentCondition(condition: PersistentCondition, ctx: Persisten
       return mpPercent() < (condition.value ?? 0);
     case 'mp_above':
       return mpPercent() > (condition.value ?? 0);
+    case 'rage_below':
+      return (character.rage ?? 0) < (condition.value ?? 0);
+    case 'rage_above':
+      return (character.rage ?? 0) > (condition.value ?? 0);
     case 'buff_not_active':
       return isSelfBuffExpired(condition.skillId, skills, activeEffects, now);
     case 'speed_not_active':
@@ -566,7 +575,7 @@ function checkPersistentCondition(condition: PersistentCondition, ctx: Persisten
     case 'skill_ready': {
       const skill = skills.find(s => s.id === condition.skillId);
       if (!skill) return false;
-      return canUseSkill(skill, character.mp, now, ctx.cooldownReduction ?? 0, character.hp);
+      return canUseSkill(skill, character.mp, now, ctx.cooldownReduction ?? 0, character.hp, character.rage ?? 0);
     }
     case 'debuff_active':
       return hasSelfDebuff(condition.debuffType, activeEffects, now);
@@ -655,7 +664,7 @@ function canExecutePersistentAction(action: PersistentAction, ctx: PersistentScr
       const skill = ctx.skills.find(s => s.id === action.skillId);
       if (skill?.type !== 'buff') return false;
       if (isPlayerSilenced(ctx.activeEffects, ctx.now)) return false;
-      return canUseSkill(skill, ctx.character.mp, ctx.now, ctx.cooldownReduction ?? 0, ctx.character.hp);
+      return canUseSkill(skill, ctx.character.mp, ctx.now, ctx.cooldownReduction ?? 0, ctx.character.hp, ctx.character.rage ?? 0);
     }
     case 'heal_skill': {
       const skill = ctx.skills.find(s => s.id === action.skillId);
@@ -665,7 +674,7 @@ function canExecutePersistentAction(action: PersistentAction, ctx: PersistentScr
         || (skill.party === true && (ctx.teammateHpPercents ?? []).some(p => p < 100));
       if (!injured) return false;
       if (isPlayerSilenced(ctx.activeEffects, ctx.now)) return false;
-      return canUseSkill(skill, ctx.character.mp, ctx.now, ctx.cooldownReduction ?? 0, ctx.character.hp);
+      return canUseSkill(skill, ctx.character.mp, ctx.now, ctx.cooldownReduction ?? 0, ctx.character.hp, ctx.character.rage ?? 0);
     }
     case 'cure_item': {
       // 暈眩中無法使用任何道具（§ 24.10.1）
@@ -701,7 +710,7 @@ function canExecutePersistentAction(action: PersistentAction, ctx: PersistentScr
       if (isPlayerSilenced(ctx.activeEffects, ctx.now)) return false;
       return nextRefillBuff(action, {
         skills: ctx.skills, activeEffects: ctx.activeEffects, now: ctx.now,
-        mp: ctx.character.mp, hp: ctx.character.hp, cooldownReduction: ctx.cooldownReduction ?? 0,
+        mp: ctx.character.mp, hp: ctx.character.hp, rage: ctx.character.rage ?? 0, cooldownReduction: ctx.cooldownReduction ?? 0,
       }) !== undefined;
     }
     default:
@@ -797,7 +806,7 @@ function checkLegacyCondition(rule: ScriptRule, ctx: ScriptContext): boolean {
     case 'skill_ready': {
       const skill = skills.find(s => s.id === condition.skillId);
       if (!skill) return false;
-      return canUseSkill(skill, character.mp, now, ctx.cooldownReduction ?? 0, character.hp);
+      return canUseSkill(skill, character.mp, now, ctx.cooldownReduction ?? 0, character.hp, character.rage ?? 0);
     }
     default:
       return false;
@@ -809,7 +818,7 @@ function canExecuteLegacyAction(action: ScriptAction, ctx: ScriptContext): boole
     case 'skill': {
       const skill = ctx.skills.find(s => s.id === action.skillId);
       if (!skill) return false;
-      return canUseSkill(skill, ctx.character.mp, ctx.now, ctx.cooldownReduction ?? 0, ctx.character.hp);
+      return canUseSkill(skill, ctx.character.mp, ctx.now, ctx.cooldownReduction ?? 0, ctx.character.hp, ctx.character.rage ?? 0);
     }
     case 'potion': {
       if (ctx.character.hp >= maxHpOf(ctx)) return false;

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星盤 1.0.0 草案 Demo — MayanaIdle</title>
+<!--
+  星盤 1.0.0 草案盤面（`docs/design/56a-star-chart-1.0.0-draft.md`）：盤面由 `src/models/starBoardV2.ts` 產生，
+  示範配點用模擬腳本的 `simStarChart()`；對照為 Season 1 凍結盤面（`server/src/db/starBoards/season1.json`）。
+
+  用 Vite dev server 開：`npm run dev` 後開
+  http://localhost:5173/MayanaIdle/demo/star-board-v2.html
+  .demo-* 是這頁的排版；盤面與按鈕樣式在 App.css。
+-->
+<link rel="stylesheet" href="../src/App.css">
+<style>
+body { margin: 0; padding: 24px; background: var(--bg-deepest); color: var(--text-primary); font-family: var(--font-body); }
+.demo-title { font-family: var(--font-display); color: var(--accent-primary); margin: 0 0 4px; }
+.demo-note { color: var(--text-dim); font-size: var(--fs-sm); margin: 0 0 16px; line-height: 1.8; }
+.demo-h { font-family: var(--font-display); color: var(--accent-gold); font-size: var(--fs-md); margin: 20px 0 8px; }
+.demo-layout { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.demo-side { flex: 0 0 360px; max-width: 100%; }
+.demo-board { flex: 1 1 640px; min-width: 0; height: 860px; display: flex; }
+.demo-board .star-board { flex: 1 1 auto; }
+.demo-board .star-board.is-locked svg { opacity: 1; }
+.demo-controls { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; font-size: var(--fs-sm); }
+.demo-controls input[type=range] { width: 100%; }
+.demo-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.demo-table th, .demo-table td { padding: 4px 6px; border-bottom: 1px solid var(--border-subtle); text-align: right; white-space: nowrap; }
+.demo-table th:first-child, .demo-table td:first-child { text-align: left; }
+.demo-table tr.is-picked td { background: var(--bg-inset); }
+.demo-up { color: var(--accent-danger); }
+.demo-down { color: var(--accent-success, #4ADE80); }
+.demo-row-btn { cursor: pointer; }
+.demo-actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+.demo-export { width: 100%; margin-top: 8px; font-family: monospace; font-size: var(--fs-xs); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="./starBoardV2Demo.tsx"></script>
+</body>
+</html>

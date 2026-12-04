@@ -33,7 +33,7 @@ function knight(overrides: Partial<Character> = {}): Character {
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     gold: 0, currentArea: 'dawn-plains', currentZone: 'newbie-neutral',
     currentRegion: 'dawn-plains', currentFloor: null, skills: [],
-    quests: [], areaEnteredAt: NOW, createdAt: NOW, userId: 1,
+    areaEnteredAt: NOW, createdAt: NOW, userId: 1,
     ...overrides,
   };
 }
@@ -96,13 +96,13 @@ describe('騎士 5～7 級定義', () => {
     });
   });
 
-  it('Lv60 學不到復仇之刃，Lv70 才能學', () => {
-    const book = CLASS_SKILLS.find(s => s.id === 'vengeance')!.bookItemId;
-    const bag = [{ itemId: book, amount: 1 }] as never;
-    useGameStore.setState({ character: knight({ level: 60 }), skills: [], bagItems: bag });
-    expect(useGameStore.getState().learnClassSkill('vengeance')).toBe(false);
-    useGameStore.setState({ character: knight({ level: 70 }), skills: [], bagItems: bag });
-    expect(useGameStore.getState().learnClassSkill('vengeance')).toBe(true);
+  it('Lv60 點不了復仇之刃的生效節點，Lv70 才能學（`56-star-chart.md` § 56.5）', () => {
+    const nodes = ['knight-start', 'knight-r480', 'knight-hub', 'knight-magic6-learn'];
+    useGameStore.setState({ character: knight({ level: 60, starChart: ['knight-start'], gold: 0 }), skills: [] });
+    expect(useGameStore.getState().applyStarChart(nodes)).toBe(false);
+    useGameStore.setState({ character: knight({ level: 70, starChart: ['knight-start'], gold: 0 }), skills: [] });
+    expect(useGameStore.getState().applyStarChart(nodes)).toBe(true);
+    expect(useGameStore.getState().skills.map(s => s.id)).toEqual(['vengeance']);
   });
 });
 

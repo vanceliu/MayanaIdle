@@ -135,7 +135,7 @@ describe('素質需求（§ 6A.8.8）', () => {
   it('防具沒有職業限制 —— 只有魔導書與臂甲例外（§ 6.6）', () => {
     const OFFHAND_CLASSES: Record<string, string[]> = {
       magicBook: ['elementalist', 'priest'],
-      armGuard: ['thief'],
+      armGuard: ['elf', 'thief'],
     };
     const bad = REAL
       .filter(t => t.line)
@@ -145,13 +145,13 @@ describe('素質需求（§ 6A.8.8）', () => {
     expect(bad).toEqual([]);
   });
 
-  it('盾牌全職業，魔導書限法系，臂甲限盜賊', () => {
+  it('盾牌全職業，魔導書限法系，臂甲限盜賊與妖精', () => {
     const classesOf = (type: string) => REAL
       .filter(t => t.slot === 'leftHand' && t.type === type)
       .map(t => JSON.stringify(t.requiredClass ?? null));
     expect(new Set(classesOf('shield'))).toEqual(new Set(['null']));
     expect(new Set(classesOf('magicBook'))).toEqual(new Set(['["elementalist","priest"]']));
-    expect(new Set(classesOf('armGuard'))).toEqual(new Set(['["thief"]']));
+    expect(new Set(classesOf('armGuard'))).toEqual(new Set(['["elf","thief"]']));
   });
 });
 

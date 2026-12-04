@@ -33,6 +33,10 @@ export const EFFECT_ICON_MAP: Record<string, string> = {
   'invincible': 'buffs/bubble-field',
   'agility-boost': 'buffs/wingfoot',
   'strength-boost': 'buffs/muscle-up',
+  // 戰士（`23-class-magic.md` § 23.9）
+  'battle-shout': 'buffs/screaming',
+  'bloodthirst': 'debuffs/bleeding-wound',
+  'berserk': 'buffs/burning-passion',
   'sanctuary': 'buffs/beams-aura',
   'holy-light': 'buffs/freedom-dove',
 
@@ -250,6 +254,12 @@ export const SKILL_ID_ICON_MAP: Record<string, string> = {
   'poison-mist': 'skills/ice-shield',
   'deadly-strike': 'buffs/deadly-strike',
   'dodge-counter': 'skills/sword-spin',
+
+  // --- 職業魔法 · 戰士 ---
+  'rage-strike': 'skills/axe-swing',
+  'whirlwind': 'skills/spinning-blades',
+  'sunder': 'debuffs/cracked-shield',
+  'execute': 'skills/decapitation',
 };
 
 export function getEffectIcon(category: string): string {
@@ -327,6 +337,8 @@ export const TALENT_AFFIX_ICON_MAP: Record<string, string> = {
   hp_dropped_recently: 'debuffs/bleeding-wound',
   mp_below: 'items/potion-ball',
   mp_above: 'items/potion-ball',
+  rage_below: 'buffs/burning-passion',
+  rage_above: 'buffs/burning-passion',
   skill_ready: 'buffs/concentration-orb',
   buff_not_active: 'buffs/aura',
   speed_not_active: 'buffs/sprint',

@@ -7,7 +7,8 @@ import { getEquipIcon, getItemIcon, getSkillIcon, getSkillDisplayIcon, resolveIt
 import type { Skill } from '../models/skill';
 import { getEquippedWeapon, getSkillCooldownReduction } from '../systems/combat';
 import { skillMeetsWeaponRequirement } from '../systems/scriptRunner';
-import { isSkillHpBlocked } from '../models/skill';
+import { effectiveCooldown, isSkillHpBlocked } from '../models/skill';
+import { hasSkillRage } from '../models/rage';
 import { getItemById } from '../models/items';
 import { getBagItemAmount } from '../models/bagItem';
 import { useEquipmentTemplates } from '../hooks/useEquipmentTemplates';
@@ -140,6 +141,7 @@ export function QuickSlotBar() {
   function skillBlockReason(skill: Skill, idx: number): string | null {
     if (!skillMeetsWeaponRequirement(skill, weaponType)) return '需要對應武器';
     if ((character?.mp ?? 0) < skill.mpCost) return 'MP 不足';
+    if (!hasSkillRage(skill, character?.rage ?? 0)) return '怒氣不足';
     if (isSkillHpBlocked(skill, character?.hp ?? 0)) return '血量不足';
     if (cdSlots.includes(idx)) return '冷卻中';
     return null;
@@ -239,7 +241,7 @@ export function QuickSlotBar() {
           const skill = live.find(s => s.id === entry.skillId);
           // § 35.7.6：冷卻長度取實際值（星盤冷卻、隨機技能、冷卻縮減），不可用技能表上的原始秒數
           const cooldown = skills.find(s => s.id === entry.skillId)?.cooldown ?? 0;
-          total = skill ? Math.floor(cooldown * (1 - Math.min(cooldownReduction, 50) / 100)) : 0;
+          total = skill ? effectiveCooldown(cooldown, cooldownReduction) : 0;
           remaining = skill && total > 0 ? Math.max(0, skill.lastUsedAt + total - now) : 0;
         } else {
           /*

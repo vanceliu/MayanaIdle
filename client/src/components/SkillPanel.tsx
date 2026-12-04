@@ -9,7 +9,7 @@ import {
   QUICK_SLOT_COUNT, quickSlotLabel, toQuickSlotSkillEntry, isSameQuickSlotEntry,
 } from '../models/quickSlot';
 import { getSkillDisplayIcon, SKILL_ELEMENT_COLORS } from '../models/iconMap';
-import { calculateHealAmount, getBasicAttackElement, getEquippedWeapon, previewSkillPhysicalDamage } from '../systems/combat';
+import { calculateHealAmount, getBasicAttackElement, getEquippedWeapon, getSkillCooldownReduction, previewSkillPhysicalDamage } from '../systems/combat';
 import { GameIcon } from './GameIcon';
 import { SKILL_CATALOG, type Skill } from '../models/skill';
 import { CLASS_SKILLS } from '../models/classSkills';
@@ -299,6 +299,7 @@ export function SkillPanel() {
             references={starFloorSkill ? [starFloorSkill] : []}
             healOf={power => calculateHealAmount(character, power, equippedGearList, activeEffects)}
             physicalOf={character ? (scale, normal) => previewSkillPhysicalDamage(character, equippedGearList, activeEffects, scale, normal) : undefined}
+            cooldownReduction={character ? getSkillCooldownReduction(character, equippedGearList, activeEffects) : 0}
           />
           <div className={`skill-tooltip-status ${tooltip.learned ? 'learned' : 'locked'}`}>
             {tooltip.learned ? '已習得' : '未習得'}

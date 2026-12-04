@@ -24,7 +24,6 @@ function createTestCharacter(overrides: Partial<Character> = {}): Character {
     currentRegion: 'dawn-plains',
     currentFloor: null,
     skills: [],
-    quests: [],
     areaEnteredAt: Date.now(),
     createdAt: Date.now(),
     userId: 1,
@@ -391,6 +390,20 @@ describe('evaluateCombatScript', () => {
       const base = createTestCharacter();
       const ctx = createCombatContext({ character: { ...base, mp: getMaxMp(base, []) } });
       expect(evaluateCombatScript(rules('mp_above', 60), ctx)).toEqual({ type: 'normal_attack' });
+    });
+  });
+
+  describe('怒氣高於／低於（`23-class-magic.md` § 23.9）', () => {
+    const rules = (type: 'rage_above' | 'rage_below', value: number): CombatRule[] => [
+      { id: 'r1', enabled: true, conditions: [{ type, value }], action: { type: 'normal_attack' } },
+    ];
+
+    it('以怒氣點數比較；沒有怒氣視為 0', () => {
+      const warrior = createCombatContext({ character: createTestCharacter({ className: 'warrior', rage: 85 }) });
+      expect(evaluateCombatScript(rules('rage_above', 80), warrior)).toEqual({ type: 'normal_attack' });
+      expect(evaluateCombatScript(rules('rage_below', 80), warrior)).toBeNull();
+      const knight = createCombatContext({ character: createTestCharacter() });
+      expect(evaluateCombatScript(rules('rage_below', 1), knight)).toEqual({ type: 'normal_attack' });
     });
   });
 

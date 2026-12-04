@@ -829,7 +829,6 @@ ComfyUI `z_image_turbo`，只走 API（連線同 `38-map-control.md` § 38.9「�
 | 生成 | `26-spawn-pressure.md` § 26.4.1 |
 | 掉落（獨立掉落表、獨特材料、裝備詞綴、增益藥水、印記） | `27-drop-table.md` § 27.10 |
 | 天賦格 | `27-drop-table.md` § 27.9 |
-| 職業技能書 | `23-class-magic.md` § 23.1 |
 | 自動天賦條件 | 「目標是獨特魔物」（`51-auto-talent.md`） |
 | 統計 | 「獨特魔物擊殺數」（`37-statistics.md`） |
 | 冒險任務 | `36-quest-system.md` |

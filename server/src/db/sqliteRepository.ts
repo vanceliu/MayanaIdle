@@ -18,6 +18,7 @@ import { MONSTER_SEEDS } from '../../../client/src/db/seed/monsterSeeds';
 import { DROP_TABLE_SEEDS, BOSS_DROP_TABLE_SEEDS } from '../../../client/src/db/seed/dropSeeds';
 import { characterNameKey } from '../../../client/src/models/characterIdentity';
 import { writeGateOf, type WriteGate } from './writeGate';
+import { CURRENT_SEASON } from './legacyReset';
 
 type Row = Record<string, unknown>;
 
@@ -102,8 +103,8 @@ export class SqliteRepository implements GameRepository {
   async addCharacter(char: Character) {
     return this.gate.write(() => {
       // `name_key` 由唯一索引把關（`db/sqlite.ts` schema v2）：重名會在這裡就被 SQLite 擋下
-      const r = this.db.prepare('INSERT INTO characters (user_id, uuid, name_key, data) VALUES (?, ?, ?, ?)')
-        .run(char.userId, char.uuid ?? crypto.randomUUID(), characterNameKey(char.name), JSON.stringify(stripId(char)));
+      const r = this.db.prepare('INSERT INTO characters (user_id, uuid, name_key, season_id, data) VALUES (?, ?, ?, ?, ?)')
+        .run(char.userId, char.uuid ?? crypto.randomUUID(), characterNameKey(char.name), CURRENT_SEASON, JSON.stringify(stripId(char)));
       return Number(r.lastInsertRowid);
     });
   }
@@ -380,6 +381,11 @@ export class SqliteRepository implements GameRepository {
     const row = this.db.prepare(`SELECT id, type, label, class_name, level, data_version, season, archived_at, payload
       FROM legacy_archives WHERE id = ? AND user_id = ?`).get(id, userId) as Record<string, unknown> | undefined;
     return row ? { ...toLegacySummary(row), payload: String(row.payload) } : undefined;
+  }
+  /** 該季封存的星盤盤面 JSON（`45-legacy-archive.md` § 45.2「星盤盤面」）；沒有時 undefined */
+  async getLegacyStarBoard(season: number): Promise<string | undefined> {
+    const row = this.db.prepare('SELECT payload FROM legacy_star_boards WHERE season = ?').get(season) as { payload: string } | undefined;
+    return row?.payload;
   }
   async deleteLegacyArchive(id: number, userId: number): Promise<boolean> {
     return this.gate.write(() => this.db.prepare('DELETE FROM legacy_archives WHERE id = ? AND user_id = ?').run(id, userId).changes > 0);

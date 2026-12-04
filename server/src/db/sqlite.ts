@@ -6,7 +6,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { restrictFile } from '../secretFile';
 import { dirname } from 'node:path';
-import { LEGACY_RESET_VERSION, archiveAndResetForStarChart } from './legacyReset';
+import {
+  LEGACY_RESET_TABLES, LEGACY_RESET_VERSION, SEASON2_RESET_VERSION,
+  archiveAndResetSeason, createLegacyStarBoardTable,
+} from './legacyReset';
+import SEASON1_STAR_BOARD from './starBoards/season1.json';
 import type { WorldMode } from '../../../client/src/net/protocol';
 import { EQUIPMENT_SEEDS } from '../../../client/src/db/seed/equipmentSeeds';
 import { getAbilityDefinition, getAbilityWeaponValue, resolveParamRange, type AbilityTemplate } from '../../../client/src/models/ability';
@@ -170,7 +174,7 @@ const MIGRATIONS: ReadonlyArray<{ version: number; up: (db: DatabaseSync) => voi
   {
     /** 星盤大改版（`56-star-chart.md`）：Season 0 的角色、帳號倉庫、公會封存進遺產系統後清空遊玩資料（`45-legacy-archive.md` § 45.1） */
     version: LEGACY_RESET_VERSION,
-    up: db => archiveAndResetForStarChart(db, LEGACY_RESET_VERSION - 1, 0),
+    up: db => archiveAndResetSeason(db, { dataVersion: LEGACY_RESET_VERSION - 1, season: 0, tables: LEGACY_RESET_TABLES }),
   },
   {
     /** 同 IP 放行名單（`97-selfhosted-server.md` § 97.5「同 IP 同時在場」） */
@@ -206,6 +210,17 @@ const MIGRATIONS: ReadonlyArray<{ version: number; up: (db: DatabaseSync) => voi
         );
         CREATE INDEX IF NOT EXISTS idx_auction_listings_seller ON auction_listings(seller_character_id);
       `);
+    },
+  },
+  {
+    /** 1.0.0 換季：Season 1 的角色、帳號倉庫、公會與星盤盤面封存進遺產系統後清空遊玩資料（`45-legacy-archive.md` § 45.1） */
+    version: SEASON2_RESET_VERSION,
+    up: db => {
+      createLegacyStarBoardTable(db);
+      archiveAndResetSeason(db, {
+        dataVersion: SEASON2_RESET_VERSION - 1, season: 1, tables: LEGACY_RESET_TABLES,
+        starBoard: JSON.stringify(SEASON1_STAR_BOARD),
+      });
     },
   },
 ];

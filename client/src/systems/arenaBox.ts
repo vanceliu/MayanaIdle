@@ -81,10 +81,10 @@ export function rollArenaBoxEquipment(
   const category = getAffixCategoryForSlot(template.slot, template.type);
   const areaLevel = getArenaTier(box.tier)!.level;
   const weaponBaseDamage = getWeaponBaseDamage(template);
-  const affixes: Affix[] = generateAffixes(category, areaLevel, mimic ? AFFIX_SOCKETS : rollDropAffixCount(), true, { weaponBaseDamage });
+  const affixes: Affix[] = generateAffixes(category, areaLevel, mimic ? AFFIX_SOCKETS : rollDropAffixCount(), true, { weaponBaseDamage, ownerClass: className });
   if (mimic || random() < ARENA_SEALED_CHANCE) {
     const [sealed] = generateAffixes(category, areaLevel, 1, true, {
-      weaponBaseDamage, noSpecialAffix: true, excludeTypes: affixes.map(a => a.type),
+      weaponBaseDamage, noSpecialAffix: true, excludeTypes: affixes.map(a => a.type), ownerClass: className,
     });
     if (sealed) affixes.push({ ...sealed, sealed: true });
   }

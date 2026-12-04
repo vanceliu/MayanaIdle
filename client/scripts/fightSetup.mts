@@ -129,6 +129,8 @@ export function buildSetup(
     const conds = isKnight && selfHpCost ? [entry('hp_above', { value: KNIGHT_HP_TARGET })] : [];
     const reserve = mpReserveOf(className);
     if (reserve > 0 && learnedSkill && isReserveGated(learnedSkill as Skill)) conds.push(entry('mp_above', { value: reserve }));
+    // 引導範圍技（旋風斬）是清怪技：周圍至少 3 隻才放（`23-class-magic.md` § 23.9）
+    if (learnedSkill?.channelTicks) conds.push(entry('monsters_near_self_gte', { value: 3, radius: learnedSkill.aoeRadius ?? 3 }));
     combat.push(slot('combat', entry('skill', { skillId: e.id }), conds));
   }
   // 位移、控場、只上毒、自扣血的技能，價值不在直接傷害（木樁校準會篩掉），實戰照樣施放

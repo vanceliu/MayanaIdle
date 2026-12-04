@@ -1,11 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { getItemId, getItemById } from '../../models/items';
+import { getItemById } from '../../models/items';
 import { ITEM_DEFINITIONS } from '../../db/seed/itemSeeds';
 import { EQUIPMENT_SEEDS } from '../../db/seed/equipmentSeeds';
 import { POTION_CONFIG, SPEED_POTION_CONFIG, addPotionToBag } from '../../stores/gameStore';
 import type { PotionType } from '../../stores/gameStore';
-import { CLASS_SKILLS } from '../../models/classSkills';
-import { QUEST_MATERIAL_NAME } from '../../models/quest';
 import { ALL_TOWN_SCROLLS } from '../../models/townScroll';
 import { CURE_ITEMS } from '../../models/cureItem';
 import { SIGIL_DEFINITIONS } from '../../models/sigil';
@@ -46,14 +44,6 @@ describe('設定表引用的道具 id 都存在於 seed', () => {
       expect(entry.name).toBe(getItemById(entry.itemId)?.name);
       expect(entry.type).toBe('potion');
     }
-  });
-
-  it('職業技能書（35 本）與任務素材', () => {
-    expect(CLASS_SKILLS.length).toBe(35);
-    for (const def of CLASS_SKILLS) {
-      expect(getItemById(def.bookItemId), def.name).toBeDefined();
-    }
-    expect(getItemId(QUEST_MATERIAL_NAME)).toBeTypeOf('number');
   });
 
   it('回城卷軸、狀態解除道具、印記', () => {

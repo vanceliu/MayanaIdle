@@ -33,7 +33,7 @@ type Item = (typeof EQUIPMENT_SEEDS)[number];
 
 const LINES: ArmorLine[] = ['heavy', 'light', 'robe'];
 const CLASS_LINE: Record<ClassName, ArmorLine> = {
-  knight: 'heavy', elf: 'light', thief: 'light', elementalist: 'robe', priest: 'robe',
+  knight: 'heavy', elf: 'light', thief: 'light', elementalist: 'robe', priest: 'robe', warrior: 'heavy',
 };
 const OFFHAND_LINE: Record<string, ArmorLine> = {
   shield: 'heavy', armGuard: 'light', magicBook: 'robe',

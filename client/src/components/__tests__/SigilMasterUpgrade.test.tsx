@@ -54,7 +54,7 @@ function setup(item: EquipmentInstance, bag: { name: string; amount: number }[],
       bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
       gold, currentArea: 'neutral-town', currentZone: 'newbie-neutral',
       currentRegion: 'neutral-town', currentFloor: null,
-      skills: [], quests: [], unspentAttributePoints: 0,
+      skills: [], unspentAttributePoints: 0,
       areaEnteredAt: 0, createdAt: 0, userId: 1, id: 1,
     } as never,
     // 背包格一律由 seed 反查（`models/bagItem.ts`），不手寫 name／type

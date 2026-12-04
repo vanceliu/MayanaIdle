@@ -18,7 +18,7 @@ function char(starChart: string[], overrides: Partial<Character> = {}, className
     name: 'T', className, level: 60, exp: 0, expToNext: 100, hp: 500, mp: 500,
     baseAttributes: { ...CLASS_BASE_ATTRIBUTES[className] }, bonusAttributes: { ...zero }, starChart,
     gold: 0, currentArea: 'neutral-town', currentZone: 'newbie-neutral', currentRegion: 'neutral-town',
-    currentFloor: null, skills: [], quests: [], areaEnteredAt: 0, createdAt: 0, userId: 1, ...overrides,
+    currentFloor: null, skills: [], areaEnteredAt: 0, createdAt: 0, userId: 1, ...overrides,
   };
 }
 /** 交界 i（騎士／盜賊 0、盜賊／妖精 1、妖精／元素師 2、元素師／牧師 3、牧師／騎士 4）的第 k 顆 */

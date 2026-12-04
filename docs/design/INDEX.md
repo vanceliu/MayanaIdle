@@ -56,7 +56,7 @@
 | **T7 獨有詞綴（清單／觸發／同類去重／印記不可動）** | `07-affix-tier7.md` | 全文 |
 | **隨機技能（T3+ 武器／項鍊／戒指，各管道機率／清單／觸發）** | `07-affix-ability.md` | 全文 |
 | **隨機技能分武器池（攻擊）／飾品池（防禦）；共通／職業池 2 選 1、職業技能強化（五職業）** | `07-affix-ability.md` § 7S.2、§ 7S.5 | — |
-| **飾品隨機技能：低血低魔回復、荊棘反彈、怒氣、平靜** | `07-affix-ability.md` § 7S.5、`29-regen.md`、`51-auto-talent.md` § 51.4.5（怒氣／平靜條件） | — |
+| **飾品隨機技能：低血低魔回復、荊棘反彈、堅毅、平靜** | `07-affix-ability.md` § 7S.5、`29-regen.md`、`51-auto-talent.md` § 51.4.5（堅毅／平靜條件） | — |
 | **武器隨機技能的擊殺觸發（屍爆、擊殺縮冷）與凍結打擊減速；擊殺／迴避成功的定義** | `07-affix-ability.md` § 7S.4、§ 7S.5 | — |
 | **飾品隨機技能：閃避回復、逆境（依身上 debuff 種類加 buff 減傷）** | `07-affix-ability.md` § 7S.5、`21-combat-formula.md` § 21.5 | — |
 | **鐵匠鋪製作指定隨機技能（武器／項鍊／戒指必選、數值最弱）** | `07-affix-ability.md` § 7S.6、`06-equipment-acquire.md` § 6A.3 | — |
@@ -126,9 +126,12 @@
 | 技能系統規則 | `05-skill.md` | 全文 |
 | **技能標籤（詞綴適用對象、【普攻】【單體技能】等、各技能標籤表）** | `05-skill.md` | § 5.5 |
 | 基礎魔法（50 個，1~10 級） | `22-basic-magic.md` | 全文 |
-| 職業魔法（5 職業各 7 級） | `23-class-magic.md` | 全文 |
+| 職業魔法（6 職業各 7 級） | `23-class-magic.md` | 全文 |
+| **戰士（無 MP、雙持、MP 類詞綴重抽）** | `04-character.md` | § 4.13 |
+| **戰士怒氣（上限、獲得、減少、消耗）與職業魔法** | `23-class-magic.md` | § 23.9 |
+| **戰士專屬詞綴（減少怒氣消耗／怒氣攻擊／怒氣上限／迴避怒氣／怒氣跑速）** | `07-affix.md` | § 7.4、§ 7.6 |
+| **戰士雙持（左右手輪流出手、攻速加成）** | `21-combat-formula.md` § 21.3、§ 21.4a、`06-equipment.md` § 6.4 | — |
 | **牧師全隊技能（對象範圍／數值以施放者為準／隊友端顯示）** | `23-class-magic.md` | § 23.6 全隊技能規則 |
-| **職業技能書掉落（依區域 levelMax 分級、逐級獨立判定）** | `23-class-magic.md` | § 23.1 |
 | **職業魔法每職業每級限學 1 個（基礎魔法不在此限）** | `23-class-magic.md` | § 23.1 |
 | **自身 HP 消耗（穿透減傷、最低 1、血量不足）** | `23-class-magic.md` | § 23.3 血濺咒殺 |
 | **魔力護盾（依 MP 比例減傷、與聖光護盾的順序）** | `23-class-magic.md` § 23.5、`24-buff-debuff.md` § 24.4.9 | — |
@@ -210,12 +213,12 @@
 | **拍賣場成交與下架的信件、裝備信件型別** | `57-auction.md` § 57.5、`52-mailbox.md` § 52.3 | — |
 | **拍賣場搜尋（裝備／道具切換、部位／類型／職業／階級／名稱／詞綴多選、詞綴選單分組）** | `57-auction.md` | § 57.6 |
 | **拍賣場建築位置（與競技場對稱）、快捷列順序** | `13-town.md` | § 13.2.1 |
-| **拍賣場開關（`AUCTION_ENABLED`，目前關閉，下一賽季開放）** | `57-auction.md` | § 57.0 |
+| **拍賣場開關（`AUCTION_ENABLED`，1.0.0 起開放）** | `57-auction.md` | § 57.0 |
 | **分組選單（長清單單選：搜尋＋可收合分組；道具選單依類別）** | `34-ui-guidelines.md` | § 34.15 |
 | 寵物系統 | `12-pet.md` | 全文 |
 | 成就/排行榜 | `14-endgame.md` | 全文（排行榜規格在 `37-statistics.md` § 37.4） |
 | 每日任務系統（冒險者工會「冒險任務」分頁） | `36-quest-system.md` | 全文 |
-| **職業任務（冒險者工會「職業任務」分頁）／職業技能學習（魔法學院）** | `13-town.md` | § 13.9、§ 13.10 |
+| **職業魔法取得（星盤生效節點、等級門檻）** | `23-class-magic.md` § 23.1、`56-star-chart.md` § 56.5 | — |
 | **公會 NPC 門面（開放世界才放 NPC）** | `13-town.md` | § 13.2.1 |
 | **公會面板（社群分頁與公會 NPC 共用、無公會時的差異、解散只在 NPC）** | `11-guild.md` | § 11.7 |
 | **製作任務（鐵匠鋪「製作追蹤」）** | `36-quest-system.md` | § 36.13 |
@@ -243,6 +246,7 @@
 | **試驗場（木樁／DPS 量測）** | `50-training-ground.md` | 全文 |
 | 木樁可調參數（防禦/血量/等級/體型/元素/數量） | `50-training-ground.md` | § 50.4.2 |
 | 遺產系統（舊角色唯讀封存） | `45-legacy-archive.md` | 全文 |
+| **換季封存與清檔（季數、清空範圍、星盤盤面封存）** | `45-legacy-archive.md` | § 45.1、§ 45.2 |
 | 帳號與多角色系統（起始畫面/角色選擇/登出/倉庫共用） | `19-account-character.md` | 全文（帳號規則在 `97-selfhosted-server.md` § 97.5） |
 | 角色識別（uuid） | `19-account-character.md` | § 19.4 |
 | 資料版本與遷移 | `19-account-character.md` § 19.9、`97-selfhosted-server.md` § 97.4 | — |
@@ -264,12 +268,14 @@
 | Pixi 渲染（分層／theme palette／RenderTexture） | `40-pixijs-migration.md` | 全文 |
 | In-App Wiki 系統（架構／頁面清單／資料來源／路由） | `43-wiki-system.md` | 全文 |
 | **Wiki 新手開始頁（章節、推薦職業）** | `43-wiki-system.md` | § 4.0 |
+| **Wiki 職業頁（總覽、職業特性、可用武器）** | `43-wiki-system.md` | § 4.0.1 |
 | **Wiki 詳細頁返回連結（站內返回上一頁／直接開啟連列表）** | `43-wiki-system.md` | § 4 |
 | **Wiki 鐵匠鋪（一般／獨特製作切換、獨特配方表）** | `43-wiki-system.md` | § 4.7 |
 | 城鎮面板 UI 規範 | `34-ui-guidelines.md` | 全文 |
 | **商店／倉庫清單列（名稱＋hover tooltip／窄版折行）** | `34-ui-guidelines.md` | § 34.1「清單列」 |
 | **各介面的裝備詳情元件（含鐵匠鋪拆解 hover）** | `34-ui-guidelines.md` | § 34.2「使用場景」 |
 | **裝備 tooltip 按住 Alt 顯示數值區間（詞綴／隨機技能）** | `34-ui-guidelines.md` | § 34.2「Alt 顯示區間」 |
+| **技能 tooltip 冷卻顯示（扣冷卻縮減、一位小數）** | `07-affix-ability.md` | § 7S.7 |
 | 技能面板顯示規則（格子全開/暗亮態/依職業裁切） | `34-ui-guidelines.md` | § 34.7（上限數值見 `05-skill.md` § 5.3） |
 | 幀率與渲染解析度上限（桌機／手持）、每幀重繪通則（有變化才畫） | `34-ui-guidelines.md` | § 34.9（`47-mobile.md` § 47.8 只留指標） |
 | **線條粗細／描邊色／彩度倍率／分區色相／對比預算** | `34-ui-guidelines.md` | § 34.10（地圖色在 `pixi/mapThemes.ts`） |
@@ -414,7 +420,8 @@
        ↕      ←→ 16-tech-frontend-architecture.md
        ↕      ←→ 97-selfhosted-server.md § 97.4（§ 18.12）
 37-statistics.md § 37.4 ←→ 97-selfhosted-server.md § 97.4
-45-legacy-archive.md ←→ 56-star-chart.md § 56.8（觸發：大改版清檔）
+45-legacy-archive.md ←→ 56-star-chart.md § 56.8（觸發：大改版清檔）／§ 56.2（盤面封存）
+       ↕      ←→ 18-data-schema.md § 18.12（seasonId、legacy 表）／17-mvp-priority.md（換季）
 
 【自架私服】
 97-selfhosted-server.md
@@ -505,7 +512,7 @@
   ←→ 26-spawn-pressure.md § 26.4.1 ←→ 19-account-character.md § 19.9（Boss 生成倍率）
   ←→ 28-monster-stats.md § 28.1 / § 28.10
   ←→ 27-drop-table.md § 27.8 / § 27.9 / § 27.10 ←→ 30-items.md（獨特材料、增益藥水）
-  ←→ 23-class-magic.md § 23.1（技能書）/ 24-buff-debuff.md § 24.6（控場免疫）
+  ←→ 24-buff-debuff.md § 24.6（控場免疫）
   ←→ 51-auto-talent.md § 51.3.3 / § 51.4.6（天賦格、目標是獨特魔物）/ 37-statistics.md（擊殺數）
   ←→ 36-quest-system.md § 36.3.2 / § 36.8.2 / § 36.12.5 ←→ 53-bounty-contract.md § 53.1
   ←→ 34-ui-guidelines.md「獨特魔物卡片」/ 43-wiki-system.md § 4.3 / § 4.4
@@ -604,8 +611,8 @@
   ← 35-inventory-constraints.md § 35.2 / 20-attributes.md § 20.7
   ← 36-quest-system.md / 43-wiki-system.md
 
-【Wiki 新手開始】
-43-wiki-system.md § 4.0（StartPage 硬編碼說明）
+【Wiki 新手開始／職業】
+43-wiki-system.md § 4.0（StartPage 硬編碼說明）／§ 4.0.1（ClassesPage 職業特性）
   ← 04-character.md § 4.4~4.8 / 20-attributes.md / 24-buff-debuff.md § 24.4.1
   ← 06-equipment-acquire.md § 6A.1 / § 6A.3 / 13-town.md § 13.3 / § 13.11
   ← 36-quest-system.md / 51-auto-talent.md / 15-excluded.md

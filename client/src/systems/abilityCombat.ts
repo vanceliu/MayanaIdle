@@ -1,7 +1,7 @@
 /**
  * 隨機技能的戰鬥觸發（`07-affix-ability.md` § 7S.4／§ 7S.5 共通池）。
  *
- * 追打計數、專注打擊層數、怒氣、平靜放在 `session.loop`，不進 store：不存檔、不同步給 client。
+ * 追打計數、專注打擊層數、堅毅、平靜放在 `session.loop`，不進 store：不存檔、不同步給 client。
  */
 import type { Character } from '../models/character';
 import type { EquipmentInstance } from '../models/equipment';
@@ -124,11 +124,11 @@ export function reduceCooldown(lastUsedAt: number, effectiveCooldown: number, ms
   return lastUsedAt - Math.min(remaining, ms);
 }
 
-/** 怒氣狀態 buff 的 category（§ 7S.5） */
+/** 堅毅狀態 buff 的 category（§ 7S.5） */
 export const ABILITY_RAGE_CATEGORY = 'ability-rage';
 
 export interface RageCalmState {
-  /** 怒氣值與最後更新時間；衰減在讀取時依經過時間計算 */
+  /** 堅毅值與最後更新時間；衰減在讀取時依經過時間計算 */
   abilityRage?: number;
   abilityRageAt?: number;
   /** 平靜開始累積的時間；未設時從進入地圖起算 */
@@ -136,7 +136,7 @@ export interface RageCalmState {
 }
 
 /**
- * 被命中時累積怒氣，回傳怒氣狀態 buff（持續到怒氣歸零為止）；沒有怒氣技能時回 undefined。
+ * 被命中時累積堅毅，回傳堅毅狀態 buff（持續到堅毅歸零為止）；沒有堅毅技能時回 undefined。
  * `damage` 為減傷後的傷害（§ 7S.4「實際受到的傷害」）。
  */
 export function gainRage(
@@ -155,7 +155,7 @@ export function gainRage(
   return {
     id: `buff-${ABILITY_RAGE_CATEGORY}-${now}`,
     sourceSkillId: 'rage',
-    sourceSkillName: '怒氣',
+    sourceSkillName: '堅毅',
     category: ABILITY_RAGE_CATEGORY,
     type: 'buff',
     target: 'player',
@@ -167,7 +167,7 @@ export function gainRage(
     startTime: now,
     duration: Math.ceil(rage / decay * 1000),
     tags: [],
-    name: '怒氣',
+    name: '堅毅',
     description: `魔法抗性 +${ABILITY_RAGE_MAGIC_RESIST}、防禦 +${ABILITY_RAGE_DEFENSE}；每秒減少 ${decay}`,
   };
 }

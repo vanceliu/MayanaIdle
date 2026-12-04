@@ -6,6 +6,7 @@
  */
 import type { ClassName } from './character';
 import { random } from '../core/rng';
+import { usesRage } from './rage';
 import type { DisplayPart } from './affix';
 
 export type AbilityType =
@@ -88,6 +89,8 @@ export interface AbilityParamDef {
   lowerIsBetter?: boolean;
   /** 以 0.1% 為單位（儲存值 ÷ 10 為 %） */
   tenths?: boolean;
+  /** 顯示為相對此基準的提高 %（儲存值不變，四捨五入到一位小數；例：基準 40、儲存 46 顯示 15%） */
+  displayIncreaseFrom?: number;
 }
 
 export interface AbilityDefinition {
@@ -124,7 +127,7 @@ export const ABILITY_FIRE_ARROW_BONUS = 15;
 export const ABILITY_DEADLY_STRIKE_CRIT_DAMAGE = 50;
 /** 冰霧強化：一次打出的秒數 */
 export const ABILITY_POISON_MIST_TICKS = 10;
-/** 怒氣上限與怒氣狀態的加成（§ 7S.5） */
+/** 堅毅上限與堅毅狀態的加成（§ 7S.5） */
 export const ABILITY_RAGE_MAX = 100;
 export const ABILITY_RAGE_MAGIC_RESIST = 10;
 export const ABILITY_RAGE_DEFENSE = 5;
@@ -167,7 +170,7 @@ export const ABILITY_DEFINITIONS: AbilityDefinition[] = [
   { type: 'rend_boost', name: '裂傷斬強化', group: 'weapon', pool: 'knight', skillId: 'rend',
     params: [{ key: 'percent', min: 10, max: 30, unit: '%' }], description: '裂傷斬流血傷害 +{percent}' },
   { type: 'iron_shield_boost', name: '鋼鐵護盾強化', group: 'accessory', pool: 'knight', skillId: 'iron-shield',
-    params: [{ key: 'reduction', min: 42, max: 50, unit: '%' }], description: '鋼鐵護盾減傷改為 {reduction}' },
+    params: [{ key: 'reduction', min: 42, max: 50, unit: '%', displayIncreaseFrom: 40 }], description: '鋼鐵護盾減傷提高 {reduction}' },
   { type: 'taunt_spread', name: '挑釁怒吼擴散', group: 'accessory', pool: 'knight', skillId: 'taunt',
     params: [], description: `挑釁同時套到主目標 ${ABILITY_SPLASH_RADIUS} 格內的所有怪` },
   { type: 'blood_curse_boost', name: '血濺咒殺強化', group: 'weapon', pool: 'knight', skillId: 'blood-curse',
@@ -249,9 +252,9 @@ export const ABILITY_DEFINITIONS: AbilityDefinition[] = [
   { type: 'thorns', name: '荊棘反彈', group: 'accessory', pool: 'common',
     params: [{ key: 'percent', min: 20, max: 60, unit: '%' }],
     description: '被命中時反彈受到傷害的 {percent}' },
-  { type: 'rage', name: '怒氣', group: 'accessory', pool: 'common',
+  { type: 'rage', name: '堅毅', group: 'accessory', pool: 'common',
     params: [{ key: 'decay', min: 5, max: 15, unit: '', lowerIsBetter: true }],
-    description: `被命中時累積等同受到傷害的怒氣（上限 ${ABILITY_RAGE_MAX}），每秒減少 {decay}；有怒氣時魔法抗性 +${ABILITY_RAGE_MAGIC_RESIST}、防禦 +${ABILITY_RAGE_DEFENSE}` },
+    description: `被命中時累積等同受到傷害的堅毅（上限 ${ABILITY_RAGE_MAX}），每秒減少 {decay}；有堅毅時魔法抗性 +${ABILITY_RAGE_MAGIC_RESIST}、防禦 +${ABILITY_RAGE_DEFENSE}` },
   { type: 'calm', name: '平靜', group: 'accessory', pool: 'common',
     params: [{ key: 'rate', min: 5, max: 10, unit: '' }],
     description: `未被命中時每秒累積平靜 {rate}（上限 ${ABILITY_CALM_MAX}）；被命中時消耗全部平靜，冷卻中的技能剩餘冷卻縮短同等 %` },
@@ -310,8 +313,17 @@ export function getAbilityClassPool(template: AbilityTemplate, className: ClassN
 }
 
 /** 鐵匠鋪可指定的技能（§ 7S.6）：共通池 ＋ 製作角色的職業池 */
+/** 戰士取得裝備時重抽的 MP 類隨機技能（`07-affix-ability.md` § 7S.5） */
+const MP_ABILITY_TYPES: readonly AbilityType[] = ['low_mp_regen'];
+
+/** 共通池；戰士排除 MP 類 */
+function commonPoolFor(template: AbilityTemplate, className: ClassName | undefined): AbilityType[] {
+  const pool = getAbilityCommonPool(template);
+  return className && usesRage(className) ? pool.filter(t => !MP_ABILITY_TYPES.includes(t)) : pool;
+}
+
 export function getCraftAbilityOptions(template: AbilityTemplate, className: ClassName | undefined): AbilityType[] {
-  return [...getAbilityCommonPool(template), ...getAbilityClassPool(template, className)];
+  return [...commonPoolFor(template, className), ...getAbilityClassPool(template, className)];
 }
 
 /** 武器值：`(小怪 + 大怪) / 2` 四捨五入，不含強化（`07-affix.md` § 7.9） */
@@ -366,7 +378,7 @@ export interface AbilityRollContext {
  * 製作：`chosen` 必須在 `getCraftAbilityOptions()` 內，否則回 undefined（呼叫端先驗證）。
  */
 export function rollAbility(template: AbilityTemplate, ctx: AbilityRollContext): Ability | undefined {
-  const common = getAbilityCommonPool(template);
+  const common = commonPoolFor(template, ctx.className);
   if (common.length === 0) return undefined;
 
   if (ctx.channel === 'craft') {
@@ -456,7 +468,7 @@ export function maxAbilityParam(gear: readonly GearLike[], type: AbilityType, ke
   return best;
 }
 
-/** 越小越好的參數取最小值（怒氣衰減，§ 7S.3）；沒有時回 undefined */
+/** 越小越好的參數取最小值（堅毅衰減，§ 7S.3）；沒有時回 undefined */
 export function minAbilityParam(gear: readonly GearLike[], type: AbilityType, key: string): number | undefined {
   let best: number | undefined;
   for (const g of gear) {
@@ -468,6 +480,7 @@ export function minAbilityParam(gear: readonly GearLike[], type: AbilityType, ke
 }
 
 export function formatParam(def: AbilityParamDef, value: number): string {
+  if (def.displayIncreaseFrom) return `${Number(((value - def.displayIncreaseFrom) / def.displayIncreaseFrom * 100).toFixed(1))}%`;
   if (def.unit === '%') return def.tenths ? `${(value / 10).toFixed(1)}%` : `${value}%`;
   if (def.unit === 's') {
     const seconds = value / 1000;

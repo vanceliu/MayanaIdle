@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import {
-  STAR_CHART_UNLOCK_LEVEL,
+  STAR_CHART_UNLOCK_LEVEL, STAR_NODE_BY_ID,
   exceedsKeystoneCap, KEYSTONE_CAP, normalizeStarAllocation, starPathTo, starPoints, starRefundCostPerPoint, starRefundSet, starStartNodeId, unspentStarPoints,
 } from '../models/starChart';
 import { formatStarEffect, starSkillRowParts, summarizeStarChart, type StarSummaryRow as SummaryRow } from '../models/starDisplay';
@@ -16,7 +16,7 @@ import { getEffectiveGearArray } from '../systems/gear';
 import { calculateHealAmount, previewSkillPhysicalDamage } from '../systems/combat';
 import { StarNodeSkillPreview } from './StarNodeSkillPreview';
 
-/** 技能列：等級顯示羅馬數字，其餘照原值；隨等級變動的數字標黃（§ 56.5） */
+/** 技能列：學會的職業魔法顯示等級羅馬數字，其餘照原值；隨等級變動的數字標黃（§ 56.5） */
 function SkillRowText({ r }: { r: SummaryRow }) {
   const { label, value, bracket } = starSkillRowParts(r);
   return bracket
@@ -98,7 +98,9 @@ export function StarChartPanel({ character, onApply, renderNodeDetail }: StarCha
       setDraft(new Set([...allocated].filter(id => !drop.has(id))));
       return;
     }
-    const path = starPathTo(nodeId, allocated);
+    const required = STAR_NODE_BY_ID.get(nodeId)?.requiredLevel ?? 0;
+    if (required > level) return setMessage(`需要等級 ${required}`);
+    const path = starPathTo(nodeId, allocated, level);
     if (!path) return setMessage('無法到達');
     if (path.length > remaining) return setMessage(`需要 ${path.length} 點，剩餘 ${Math.max(0, remaining)} 點`);
     if (exceedsKeystoneCap(path, allocated)) return setMessage(`命星最多 ${KEYSTONE_CAP} 顆`);
@@ -146,6 +148,7 @@ export function StarChartPanel({ character, onApply, renderNodeDetail }: StarCha
           remaining={remaining}
           costPerPoint={costPerPoint}
           locked={locked}
+          level={level}
           onActivate={activate}
           renderNodeDetail={renderNodeDetail}
         />

@@ -1,5 +1,4 @@
 import type { Skill } from './skill';
-import type { Quest } from './quest';
 import type { ActiveEffect } from './effect';
 import type { EquipmentInstance } from './equipment';
 import type { Appearance } from './appearance';
@@ -10,7 +9,7 @@ import { sumUniqueAffix } from './uniqueAffix';
 import { gameNow } from '../core/clock';
 import { starTotalsOf } from './starChart';
 
-export type ClassName = 'knight' | 'elf' | 'elementalist' | 'priest' | 'thief';
+export type ClassName = 'knight' | 'elf' | 'elementalist' | 'priest' | 'thief' | 'warrior';
 
 export type { Attributes } from './attributes';
 export { ATTRIBUTE_KEYS, ATTRIBUTE_NAMES_ZH } from './attributes';
@@ -68,6 +67,8 @@ export interface Character {
   expToNext: number;
   hp: number;
   mp: number;
+  /** 戰士的怒氣（`23-class-magic.md` § 23.9）；其他職業沒有 */
+  rage?: number;
   baseAttributes: Attributes;
   bonusAttributes: Attributes;
   /** 已點星盤節點 id（`56-star-chart.md`）；不可就地修改，效果由 `starTotalsOf()` 以陣列為鍵快取 */
@@ -78,7 +79,6 @@ export interface Character {
   currentRegion: string;
   currentFloor: number | null;
   skills: Skill[];
-  quests: Quest[];
   areaEnteredAt: number;
   /**
    * 當前地圖的累積擊殺數，Pressure 的輸入（`26-spawn-pressure.md` § 26.3）。
@@ -119,6 +119,7 @@ export const CLASS_BASE_ATTRIBUTES: Record<ClassName, Attributes> = {
   elementalist: { STR: 8,  AGI: 8,  VIT: 10, SPI: 14, INT: 14, CHA: 12 },
   priest:       { STR: 6,  AGI: 8,  VIT: 10, SPI: 12, INT: 18, CHA: 15 },
   thief:        { STR: 12, AGI: 14, VIT: 10, SPI: 10, INT: 12, CHA: 10 },
+  warrior:      { STR: 16, AGI: 14, VIT: 16, SPI: 10, INT: 8,  CHA: 10 },
 };
 
 export const CLASS_TOTAL_POINTS = 80;
@@ -129,6 +130,7 @@ export const CLASS_NAMES_ZH: Record<ClassName, string> = {
   elementalist: '元素師',
   priest: '牧師',
   thief: '盜賊',
+  warrior: '戰士',
 };
 
 export function getAvailablePoints(className: ClassName): number {

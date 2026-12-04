@@ -1,9 +1,7 @@
 import { useState, useMemo } from 'react';
-import { useMonsterList, useDropTableByArea, useBossDropTableByName, useRegions, getAreaDisplayName, getAreaDropRateText, getDropRate, getDropItemName, getWikiEquipmentPath, formatRatePercent } from '../hooks/useWikiData';
+import { useMonsterList, useDropTableByArea, useBossDropTableByName, useRegions, getAreaDisplayName, getAreaDropRateText, getDropRate, getDropItemName, getWikiEquipmentPath } from '../hooks/useWikiData';
 import { BUFF_POTION_BOSS_DROP_VALUE, BUFF_POTION_ITEM_IDS } from '../../models/buffPotion';
-import { CLASS_SKILLS } from '../../models/classSkills';
 import { getItemById } from '../../models/items';
-import { getSkillBookLevels, SKILL_BOOK_DROP_RATE } from '../../systems/classSkillBookDrop';
 import { Link, useParams } from 'react-router-dom';
 import { slotTierBandFor } from '../../models/talent';
 import { ELEMENT_LABELS, monsterRank, type MonsterRank } from '../../models/monster';
@@ -13,7 +11,7 @@ import {
 } from '../../models/monsterAffix';
 import { MonsterPortrait } from '../components/MonsterPortrait';
 import { WikiBackLink } from '../components/WikiBackLink';
-import { MONSTER_RANK_LABEL, TALENT_SLOT_DROP_RATE, UNIQUE_MARK_COLOR, monsterRankMark } from '../monsterRankMark';
+import { TALENT_SLOT_DROP_RATE, UNIQUE_MARK_COLOR, monsterRankMark } from '../monsterRankMark';
 import '../components/WikiTable.css';
 
 
@@ -284,7 +282,6 @@ function MonsterDetail({ name }: { name: string }) {
         ))
       )}
 
-      <SkillBookDropInfo rank={rank} areas={allAreas} />
       <TalentDropInfo rank={rank} areas={allAreas} />
     </div>
   );
@@ -459,10 +456,6 @@ function AreaDropSection({ area }: { area: string }) {
   );
 }
 
-const CLASS_LABELS_BOOK: Record<string, string> = {
-  knight: '騎士', elf: '妖精', thief: '盜賊', elementalist: '元素師', priest: '牧師',
-};
-
 /** 區域 id → 最高等級。樓層走 `parent-Nf` 的形式，要回頭查母區域 */
 function useMaxAreaLevel(areas: string[]): number {
   const regions = useRegions();
@@ -513,47 +506,6 @@ function TalentDropInfo({ rank, areas }: { rank: MonsterRank; areas: string[] })
       <p style={{ color: 'var(--text-secondary)', margin: '8px 0 0' }}>
         天賦格只有 Boss（{TALENT_SLOT_DROP_RATE.boss}%）與獨特魔物（{TALENT_SLOT_DROP_RATE.unique}%）會掉，一般怪不掉。T1 格不掉落，只從角色等級取得。
       </p>
-    </div>
-  );
-}
-
-function SkillBookDropInfo({ rank, areas }: { rank: MonsterRank; areas: string[] }) {
-  const maxAreaLevel = useMaxAreaLevel(areas);
-  const bookLevels = getSkillBookLevels(maxAreaLevel);
-
-  if (bookLevels.length === 0) return null;
-
-  const dropRate = formatRatePercent(SKILL_BOOK_DROP_RATE[rank]);
-  const books = CLASS_SKILLS.filter(s => bookLevels.includes(s.classLevel));
-
-  return (
-    <div style={{ marginTop: 16 }}>
-      <h4 style={{ color: 'var(--accent-info)', marginBottom: 8 }}>
-        職業技能書掉落（{MONSTER_RANK_LABEL[rank]} 基礎 {dropRate}）
-      </h4>
-      <p style={{ color: 'var(--text-secondary)', margin: '0 0 8px' }}>
-        實際掉落率受角色掉寶率、Pressure、怪物強化詞綴與全域倍率影響。{bookLevels.length > 1 ? '多個階級各自獨立判定。' : ''}
-      </p>
-      <div className="wiki-table-wrap">
-        <table className="wiki-table">
-          <thead>
-            <tr>
-              <th>技能書</th>
-              <th>職業</th>
-              <th>階級</th>
-            </tr>
-          </thead>
-          <tbody>
-            {books.map(b => (
-              <tr key={b.id}>
-                <td>{getItemById(b.bookItemId)?.name ?? '—'}</td>
-                <td>{CLASS_LABELS_BOOK[b.className]}</td>
-                <td className="cell-number">{b.classLevel}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }

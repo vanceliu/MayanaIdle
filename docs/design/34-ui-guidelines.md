@@ -263,7 +263,7 @@ CSS class 對應：`.affix-tag.tier-X`、`.equip-detail-affix.tier-X`、`.toolti
         └── .defense-value   — 防禦: N（靠右）
 ```
 
-順序（由上往下）：名稱/職業/等級 → HP → MP → EXP → 負重＋防禦。
+順序（由上往下）：名稱/職業/等級 → HP → MP → EXP → 負重＋防禦。戰士以怒氣條（`怒氣 目前/上限`，顏色 `--rage-bar`）取代 MP 條（`23-class-magic.md` § 23.9）。
 
 - **防禦不獨立成一列**：它是被動數值，跟負重共用一行就夠。
 - `.bars` 是 `flex-direction: column`；`.bar` 必須是 `flex: 0 0 auto`，
@@ -476,6 +476,7 @@ Tooltip 內容分三段，`formula` 與 `note` 可省略：
 ### Tooltip
 
 已習得與未習得共用同一個 tooltip，完整顯示威力／射程／MP／冷卻等數值，
+戰士職業魔法以「怒氣」列取代 MP 列：消耗、`獲得`（buff）／`命中獲得`（攻擊）、`全部（至少 N）`（`23-class-magic.md` § 23.9），
 差別只在底部狀態列：已習得 `.skill-tooltip-status.learned`、未習得 `.skill-tooltip-status.locked`。
 未習得也看得到完整數值，玩家才能規劃學習路線。
 管理介面角色查詢的技能 tooltip 顯示同一份（無狀態列）：`97-selfhosted-server.md` § 97.8

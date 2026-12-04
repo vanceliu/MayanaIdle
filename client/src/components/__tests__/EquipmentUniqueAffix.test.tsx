@@ -21,7 +21,7 @@ function knight(): Character {
     baseAttributes: { STR: 30, AGI: 30, VIT: 30, SPI: 30, INT: 30, CHA: 10 },
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     gold: 0, currentArea: 'dawn-plains', currentZone: 'newbie-neutral', currentRegion: 'dawn-plains',
-    currentFloor: null, skills: [], quests: [], areaEnteredAt: 0, createdAt: 0, userId: 1,
+    currentFloor: null, skills: [], areaEnteredAt: 0, createdAt: 0, userId: 1,
   };
 }
 

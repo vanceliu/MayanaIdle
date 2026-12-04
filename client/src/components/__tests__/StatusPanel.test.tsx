@@ -23,7 +23,6 @@ describe('StatusPanel（底部列 compact 版，§ 34.3）', () => {
         currentRegion: 'dawn-plains',
         currentFloor: null,
         skills: [],
-        quests: [],
         areaEnteredAt: Date.now(),
         createdAt: Date.now(),
         userId: 1,
@@ -90,5 +89,13 @@ describe('StatusPanel（底部列 compact 版，§ 34.3）', () => {
     const { container } = render(<StatusPanel />);
     expect(container.querySelector('.area-info')).toBeNull();
     expect(screen.queryByText(/目前區域/)).toBeNull();
+  });
+
+  it('戰士顯示怒氣條取代 MP 條（`23-class-magic.md` § 23.9）', () => {
+    const base = useGameStore.getState().character!;
+    useGameStore.setState({ character: { ...base, className: 'warrior', mp: 0, rage: 42.6 } });
+    const { container } = render(<StatusPanel />);
+    expect(container.querySelector('.rage-bar')?.textContent).toBe('怒氣 42/100');
+    expect(container.querySelector('.mp-bar')).toBeNull();
   });
 });

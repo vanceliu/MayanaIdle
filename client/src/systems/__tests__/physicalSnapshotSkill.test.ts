@@ -20,7 +20,7 @@ function char(overrides: Partial<Character> = {}): Character {
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     gold: 0, currentArea: 'dawn-plains', currentZone: 'newbie-neutral',
     currentRegion: 'dawn-plains', currentFloor: null, skills: [],
-    quests: [], areaEnteredAt: 0, createdAt: 0, userId: 1,
+    areaEnteredAt: 0, createdAt: 0, userId: 1,
     ...overrides,
   };
 }
@@ -204,7 +204,7 @@ describe('§ 23.3 走本公式的技能', () => {
 
   it('沒有其他技能誤標', () => {
     const marked = CLASS_SKILLS.filter(s => s.skill.physicalSnapshot).map(s => s.id);
-    expect(marked.sort()).toEqual(['backstab', 'binding-arrow', 'charge', 'deadly-strike', 'leap-shot', 'rend', 'shield-bash', 'taunt', 'vengeance']);
+    expect(marked.sort()).toEqual(['backstab', 'binding-arrow', 'charge', 'deadly-strike', 'execute', 'leap-shot', 'rage-strike', 'rend', 'shield-bash', 'sunder', 'taunt', 'vengeance', 'whirlwind']);
   });
 });
 

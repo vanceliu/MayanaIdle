@@ -7,7 +7,7 @@
 
 | 項目 | 規則 |
 |---|---|
-| 開關 | `AUCTION_ENABLED`（`client/src/models/auction.ts`），client 與 server 共用；**目前 `false`（暫時關閉），預定下一賽季開放** |
+| 開關 | `AUCTION_ENABLED`（`client/src/models/auction.ts`），client 與 server 共用；**1.0.0 起 `true`（開放）** |
 | 關閉時 | 兩種世界都不放拍賣場 NPC（建築保留）、快捷列不列、Wiki 開始頁不列、刪除角色確認不提上架物品；server 拒絕所有拍賣場操作，回「拍賣場暫未開放」 |
 | 實作 | 全部保留，`auction_listings` 表照常建立 |
 

@@ -1,4 +1,4 @@
-/** 怒氣、平靜的當下數值（`07-affix-ability.md` § 7S.5） */
+/** 堅毅、平靜的當下數值（`07-affix-ability.md` § 7S.5） */
 import { describe, it, expect } from 'vitest';
 import { getAbilityMeterValue, RAGE_DECAY_STAT, CALM_RATE_STAT } from '../abilityMeter';
 import type { ActiveEffect } from '../effect';
@@ -9,7 +9,7 @@ const effect = (stat: string, value: number, duration: number): ActiveEffect => 
 });
 
 describe('getAbilityMeterValue', () => {
-  it('怒氣＝剩餘秒數 × 每秒減少量', () => {
+  it('堅毅＝剩餘秒數 × 每秒減少量', () => {
     const rage = effect(RAGE_DECAY_STAT, 10, 8000);
     expect(getAbilityMeterValue(rage, 1000)).toBe(80);
     expect(getAbilityMeterValue(rage, 4500)).toBe(45);

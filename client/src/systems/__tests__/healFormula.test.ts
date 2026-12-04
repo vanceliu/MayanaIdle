@@ -24,7 +24,7 @@ function char(int: number): Character {
     gold: 0,
     currentArea: 'dawn-plains', currentZone: 'newbie-neutral',
     currentRegion: 'dawn-plains', currentFloor: null,
-    skills: [], quests: [], areaEnteredAt: 0, createdAt: 0,
+    skills: [], areaEnteredAt: 0, createdAt: 0,
   };
 }
 

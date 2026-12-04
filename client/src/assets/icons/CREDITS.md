@@ -17,6 +17,7 @@
 | aura.svg | Lorc | https://game-icons.net/1x1/lorc/aura.html |
 | beams-aura.svg | Lorc | https://game-icons.net/1x1/lorc/beams-aura.html |
 | bubble-field.svg | Lorc | https://game-icons.net/1x1/lorc/bubble-field.html |
+| burning-passion.svg | Lorc | https://game-icons.net/1x1/lorc/burning-passion.html |
 | concentration-orb.svg | Lorc | https://game-icons.net/1x1/lorc/concentration-orb.html |
 | crosshair.svg | Lorc | https://game-icons.net/1x1/lorc/crosshair.html |
 | deadly-strike.svg | Lorc | https://game-icons.net/1x1/lorc/deadly-strike.html |
@@ -36,6 +37,7 @@
 | on-target.svg | Lorc | https://game-icons.net/1x1/lorc/on-target.html |
 | poison-bottle.svg | Lorc | https://game-icons.net/1x1/lorc/poison-bottle.html |
 | run.svg | Lorc | https://game-icons.net/1x1/lorc/run.html |
+| screaming.svg | Lorc | https://game-icons.net/1x1/lorc/screaming.html |
 | shield-echoes.svg | Lorc | https://game-icons.net/1x1/lorc/shield-echoes.html |
 | shield-reflect.svg | Lorc | https://game-icons.net/1x1/lorc/shield-reflect.html |
 | sparkling-sabre.svg | Lorc | https://game-icons.net/1x1/lorc/sparkling-sabre.html |
@@ -101,6 +103,7 @@
 |---|---|---|
 | arrow-cluster.svg | Lorc | https://game-icons.net/1x1/lorc/arrow-cluster.html |
 | atomic-slashes.svg | Lorc | https://game-icons.net/1x1/lorc/atomic-slashes.html |
+| axe-swing.svg | Lorc | https://game-icons.net/1x1/lorc/axe-swing.html |
 | backstab.svg | Lorc | https://game-icons.net/1x1/lorc/backstab.html |
 | bloody-sword.svg | Lorc | https://game-icons.net/1x1/lorc/bloody-sword.html |
 | bright-explosion.svg | Lorc | https://game-icons.net/1x1/lorc/bright-explosion.html |
@@ -109,6 +112,7 @@
 | burning-meteor.svg | Lorc | https://game-icons.net/1x1/lorc/burning-meteor.html |
 | charging-bull.svg | Delapouite | https://game-icons.net/1x1/delapouite/charging-bull.html |
 | cursed-star.svg | Lorc | https://game-icons.net/1x1/lorc/cursed-star.html |
+| decapitation.svg | Lorc | https://game-icons.net/1x1/lorc/decapitation.html |
 | earth-crack.svg | Lorc | https://game-icons.net/1x1/lorc/earth-crack.html |
 | explosion-rays.svg | Lorc | https://game-icons.net/1x1/lorc/explosion-rays.html |
 | falling-boulder.svg | Lorc | https://game-icons.net/1x1/lorc/falling-boulder.html |
@@ -152,6 +156,7 @@
 | snowflake-2.svg | Lorc | https://game-icons.net/1x1/lorc/snowflake-2.html |
 | snowing.svg | Lorc | https://game-icons.net/1x1/lorc/snowing.html |
 | sonic-shout.svg | Lorc | https://game-icons.net/1x1/lorc/sonic-shout.html |
+| spinning-blades.svg | Lorc | https://game-icons.net/1x1/lorc/spinning-blades.html |
 | split-arrows.svg | Delapouite | https://game-icons.net/1x1/delapouite/split-arrows.html |
 | star-swirl.svg | Lorc | https://game-icons.net/1x1/lorc/star-swirl.html |
 | sunbeams.svg | Lorc | https://game-icons.net/1x1/lorc/sunbeams.html |

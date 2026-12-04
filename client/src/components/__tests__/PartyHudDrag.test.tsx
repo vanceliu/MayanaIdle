@@ -87,3 +87,22 @@ describe('隊伍 HUD 拖曳', () => {
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 });
+
+describe('隊伍 HUD 的資源條', () => {
+  it('戰士隊友顯示怒氣條，其他職業顯示 MP 條（`23-class-magic.md` § 23.9）', () => {
+    usePartyStore.setState({
+      party: {
+        id: 'p1', leaderId: 1, dropMode: 'participants',
+        members: [
+          { characterId: 1, name: '我', className: 'knight', level: 10, online: true, hp: 10, maxHp: 10, mp: 1, maxMp: 2, regionId: 'neutral-town', floor: null },
+          { characterId: 3, name: '妖精', className: 'elf', level: 12, online: true, hp: 8, maxHp: 10, mp: 1, maxMp: 2, regionId: 'neutral-town', floor: null },
+          { characterId: 2, name: '戰士', className: 'warrior', level: 12, online: true, hp: 8, maxHp: 10, mp: 0, maxMp: 0, rage: 50, maxRage: 100, regionId: 'neutral-town', floor: null },
+        ],
+      },
+    } as never);
+    const { container } = render(<PartyHud />);
+    expect(container.querySelectorAll('.party-mp')).toHaveLength(1);
+    const rage = container.querySelector('.party-rage .party-bar-fill') as HTMLElement;
+    expect(rage.style.width).toBe('50%');
+  });
+});

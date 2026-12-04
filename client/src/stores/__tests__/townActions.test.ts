@@ -8,7 +8,6 @@ import { TRAINING_GROUND_REGION_ID } from '../../models/trainingGround';
 import { SPELLBOOK_FRAGMENT_ID, SPELLBOOK_RECIPES, LEARN_PRICES } from '../../models/magicAcademy';
 import type { Character } from '../../models/character';
 import { SKILL_CATALOG } from '../../models/skill';
-import { CLASS_SKILLS } from '../../models/classSkills';
 
 /**
  * 城鎮設施的動作（旅館、魔法學院、試驗場）。
@@ -26,7 +25,7 @@ function character(overrides: Partial<Character> = {}): Character {
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     gold: 1000,
     currentArea: 'neutral-town', currentZone: 'newbie-neutral', currentRegion: 'neutral-town',
-    currentFloor: null, skills: [], quests: [], areaEnteredAt: 0, createdAt: 0,
+    currentFloor: null, skills: [], areaEnteredAt: 0, createdAt: 0,
     ...overrides,
   } as Character;
 }
@@ -57,7 +56,7 @@ beforeEach(() => {
 describe('RPC 白名單', () => {
   it('城鎮設施的動作都在白名單裡（不在就等於還是本機自己算）', () => {
     for (const action of [
-      'restAtInn', 'learnClassSkill', 'learnBasicMagic', 'craftSpellbook', 'setAfterCombatThreshold',
+      'restAtInn', 'learnBasicMagic', 'craftSpellbook', 'setAfterCombatThreshold',
     ]) {
       expect(ACTION_ALLOWLIST.game.has(action), action).toBe(true);
     }
@@ -123,66 +122,6 @@ describe('旅館休息（`13-town.md` § 13.7）', () => {
     setup({ hp: MAX_HP, mp: MAX_MP, gold: 1000 });
     expect(useGameStore.getState().restAtInn('full')).toBe(false);
     expect(useGameStore.getState().character!.gold).toBe(1000);
-  });
-});
-
-describe('職業技能書（`13-town.md` § 13.9）', () => {
-  // 盾擊：騎士 Lv.10，技能書 id 102
-  const BOOK = 102;
-
-  it('學會之後書要消耗掉', () => {
-    setup({ level: 10 }, { bagItems: [bagItemById(BOOK, 1)] });
-
-    expect(useGameStore.getState().learnClassSkill('shield-bash')).toBe(true);
-
-    const state = useGameStore.getState();
-    expect(state.skills.map(s => s.id)).toEqual(['shield-bash']);
-    expect(state.character!.skills.map(s => s.id)).toEqual(['shield-bash']);
-    expect(state.bagItems.find(i => i.itemId === BOOK)).toBeUndefined();
-  });
-
-  it('沒有書、等級不夠、已經學過都學不了，書也不會被吃掉', () => {
-    setup({ level: 10 }, { bagItems: [] });
-    expect(useGameStore.getState().learnClassSkill('shield-bash')).toBe(false);
-
-    setup({ level: 9 }, { bagItems: [bagItemById(BOOK, 1)] });
-    expect(useGameStore.getState().learnClassSkill('shield-bash')).toBe(false);
-    expect(useGameStore.getState().bagItems[0].amount).toBe(1);
-
-    setup({ level: 10 }, { bagItems: [bagItemById(BOOK, 2)] });
-    useGameStore.getState().learnClassSkill('shield-bash');
-    expect(useGameStore.getState().learnClassSkill('shield-bash')).toBe(false);
-    expect(useGameStore.getState().bagItems[0].amount).toBe(1);
-  });
-
-  it('技能書在個人倉庫或帳號倉庫也學得起來，先扣個人倉庫（`06-equipment-acquire.md` § 6A.3「取用來源」）', () => {
-    setup({ level: 10 }, {
-      personalStoredMaterials: [bagItemById(BOOK, 1)], storedMaterials: [bagItemById(BOOK, 1)],
-    });
-    expect(useGameStore.getState().learnClassSkill('shield-bash')).toBe(true);
-    const state = useGameStore.getState();
-    expect(state.personalStoredMaterials).toEqual([]);
-    expect(state.storedMaterials[0].amount).toBe(1);
-  });
-
-  it('別的職業的技能書學不起來', () => {
-    setup({ level: 40, className: 'thief' }, { bagItems: [bagItemById(BOOK, 1)] });
-    expect(useGameStore.getState().learnClassSkill('shield-bash')).toBe(false);
-  });
-
-  it('同職業同級已學會一個，同級其他職業魔法學不了，書也不會被吃掉（`23-class-magic.md` § 23.1）', () => {
-    const shieldBash = CLASS_SKILLS.find(d => d.id === 'shield-bash')!;
-    const sameTier = { ...shieldBash, id: 'test-same-tier', name: '同級測試', skill: { ...shieldBash.skill, id: 'test-same-tier' } };
-    CLASS_SKILLS.push(sameTier);
-    try {
-      setup({ level: 10 }, { bagItems: [bagItemById(BOOK, 2)] });
-      expect(useGameStore.getState().learnClassSkill('shield-bash')).toBe(true);
-      expect(useGameStore.getState().learnClassSkill('test-same-tier')).toBe(false);
-      expect(useGameStore.getState().skills.map(s => s.id)).toEqual(['shield-bash']);
-      expect(useGameStore.getState().bagItems[0].amount).toBe(1);
-    } finally {
-      CLASS_SKILLS.splice(CLASS_SKILLS.indexOf(sameTier), 1);
-    }
   });
 });
 

@@ -32,11 +32,13 @@ const PERSISTENT: TalentType[] = ['persistent'];
 const SUPPLY: TalentType[] = ['supply'];
 
 export const TALENT_RULE_DEFS: TalentRuleDef[] = [
-  // === 共用條件（戰鬥 ∪ 常駐）：16 筆 ===
+  // === 共用條件（戰鬥 ∪ 常駐）：18 筆 ===
   { ruleId: 'hp_below', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'vitals' },
   { ruleId: 'hp_above', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'vitals' },
   { ruleId: 'mp_below', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'vitals' },
   { ruleId: 'mp_above', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'vitals' },
+  { ruleId: 'rage_below', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'vitals' },
+  { ruleId: 'rage_above', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'vitals' },
   { ruleId: 'hp_dropped_recently', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'vitals' },
   { ruleId: 'skill_ready', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'self' },
   { ruleId: 'buff_not_active', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'self' },

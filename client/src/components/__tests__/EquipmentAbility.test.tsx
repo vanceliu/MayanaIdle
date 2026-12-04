@@ -17,7 +17,7 @@ function knight(): Character {
     baseAttributes: { STR: 30, AGI: 30, VIT: 30, SPI: 30, INT: 30, CHA: 10 },
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     gold: 0, currentArea: 'dawn-plains', currentZone: 'newbie-neutral', currentRegion: 'dawn-plains',
-    currentFloor: null, skills: [], quests: [], areaEnteredAt: 0, createdAt: 0, userId: 1,
+    currentFloor: null, skills: [], areaEnteredAt: 0, createdAt: 0, userId: 1,
   };
 }
 
@@ -66,15 +66,15 @@ describe('隨機技能「；」之後另包一段（`34-ui-guidelines.md` § 34.
   it('「；」留在前段，之後的敘述包進 tail', () => {
     const { container } = render(<EquipmentDetail item={rage()} />);
     const tail = row(container).querySelector('.equip-detail-affix-tail');
-    expect(tail?.textContent).toBe('有怒氣時魔法抗性 +10、防禦 +5');
-    expect(row(container).textContent).toBe('怒氣：被命中時累積等同受到傷害的怒氣（上限 100），每秒減少 15；有怒氣時魔法抗性 +10、防禦 +5');
+    expect(tail?.textContent).toBe('有堅毅時魔法抗性 +10、防禦 +5');
+    expect(row(container).textContent).toBe('堅毅：被命中時累積等同受到傷害的堅毅（上限 100），每秒減少 15；有堅毅時魔法抗性 +10、防禦 +5');
   });
 
   it('按住 Alt：區間留在前段，tail 不變', () => {
     const { container } = render(<EquipmentDetail item={rage()} />);
     act(() => { fireEvent.keyDown(window, { key: 'Alt', altKey: true }); });
     const tail = row(container).querySelector('.equip-detail-affix-tail')!;
-    expect(tail.textContent).toBe('有怒氣時魔法抗性 +10、防禦 +5');
+    expect(tail.textContent).toBe('有堅毅時魔法抗性 +10、防禦 +5');
     expect(tail.querySelector('.stat-range')).toBeNull();
     expect(row(container).querySelector('.stat-range')?.textContent).toBe('(5 ~ 15)');
   });
@@ -111,12 +111,12 @@ describe('同種類多件未生效的隨機技能劃線（§ 7S.3／§ 7S.7）',
     expect(line(r1, '閃避回復').suppressed).toBe(true);
   });
 
-  it('越小越好的參數取小（怒氣衰減）', () => {
+  it('越小越好的參數取小（堅毅衰減）', () => {
     const r1 = accessory(31, 'ring1', { type: 'rage', params: { decay: 12 } });
     const r2 = accessory(32, 'ring2', { type: 'rage', params: { decay: 6 } });
     useGameStore.setState({ equippedGear: { ring1: r1, ring2: r2 } });
-    expect(line(r1, '怒氣').suppressed).toBe(true);
-    expect(line(r2, '怒氣').suppressed).toBe(false);
+    expect(line(r1, '堅毅').suppressed).toBe(true);
+    expect(line(r2, '堅毅').suppressed).toBe(false);
   });
 
   it('荊棘反彈同樣只取一件', () => {

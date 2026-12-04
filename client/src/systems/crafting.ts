@@ -20,6 +20,7 @@ import {
 export function generateCraftAffixes(
   category: AffixCategory,
   tpl: { tier?: number; smallMonsterDamage?: number | null; largeMonsterDamage?: number | null },
+  ownerClass?: ClassName,
 ): Affix[] {
   const range = CRAFT_AFFIX_TIER_RANGE[tpl.tier ?? 0];
   if (!range) throw new Error(`T${tpl.tier} 沒有製作詞綴範圍`);
@@ -30,6 +31,7 @@ export function generateCraftAffixes(
     tierWeights: getCraftAffixTierWeights(range),
     noSpecialAffix: true,
     weaponBaseDamage: getWeaponBaseDamage(tpl),
+    ownerClass,
   });
 }
 
@@ -40,12 +42,14 @@ export function generateCraftAffixes(
 export function generateUniqueCraftAffixes(
   category: AffixCategory,
   tpl: { tier?: number; smallMonsterDamage?: number | null; largeMonsterDamage?: number | null },
+  ownerClass?: ClassName,
 ): Affix[] {
   if (!isUniqueCraftTier(tpl.tier)) throw new Error(`T${tpl.tier} 沒有獨特製作詞綴規則`);
   return generateAffixes(category, 1, 4, false, {
     tierPlan: UNIQUE_CRAFT_AFFIX_TIERS[tpl.tier],
     noSpecialAffix: true,
     weaponBaseDamage: getWeaponBaseDamage(tpl),
+    ownerClass,
   });
 }
 
@@ -54,7 +58,7 @@ export function generateUniqueCraftAffixes(
  * （100% 帶、職業池取製作角色，`07-affix-ability.md` § 7S.2）與防具安定值／額外防禦。
  */
 export function rollUniqueCraftProduct(recipe: EquipmentTemplate, className: ClassName): Partial<EquipmentInstance> {
-  const affixes = generateUniqueCraftAffixes(getAffixCategoryForSlot(recipe.slot, recipe.type), recipe);
+  const affixes = generateUniqueCraftAffixes(getAffixCategoryForSlot(recipe.slot, recipe.type), recipe, className);
   const fields = rollNewInstanceFields(recipe, { channel: 'drop', className, guaranteed: true });
   return { ...fields, affixes };
 }

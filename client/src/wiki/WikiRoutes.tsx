@@ -18,6 +18,7 @@ import { TalentsPage } from './pages/TalentsPage'
 import { ArenaPage } from './pages/ArenaPage'
 import { CreditsPage } from './pages/CreditsPage'
 import { StartPage } from './pages/StartPage'
+import { ClassesPage } from './pages/ClassesPage'
 
 /**
  * Wiki 的整棵路由樹，由 `main.tsx` 以 `React.lazy` 動態載入。
@@ -34,6 +35,7 @@ export default function WikiRoutes() {
       <Route path="/" element={<WikiLayout />}>
         <Route index element={<WikiHome />} />
         <Route path="start" element={<StartPage />} />
+        <Route path="classes" element={<ClassesPage />} />
         <Route path="weapons" element={<WeaponsPage />} />
         <Route path="weapons/:name" element={<WeaponsPage />} />
         <Route path="armor" element={<ArmorPage />} />

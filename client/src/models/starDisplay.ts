@@ -3,7 +3,7 @@
  * 遊戲星盤面板與管理介面角色查詢（`97-selfhosted-server.md` § 97.8）共用；不含 React。
  */
 import {
-  STAR_COOLDOWN_BY_NODES, STAR_FLAG_LABEL, STAR_NODE_BY_ID, STAR_POINT_VALUE, STAR_SKILL_LEVEL_CAP,
+  STAR_FLAG_LABEL, STAR_NODE_BY_ID, STAR_SKILL_LEVEL_CAP,
   isStarEffectActive, type StarEffect, type StarNode,
 } from './starChart';
 import type { ClassName } from './character';
@@ -34,7 +34,7 @@ export function starNodeFill(n: StarNode): string {
 export const starMixPairs = (nodes: readonly StarNode[]): string[][] =>
   [...new Map(nodes.map(starNodeAttrs).filter(a => a.length === 2).map(a => [starMixId(a), a])).values()];
 
-export interface StarSummaryRow { key: string; label: string; value: number; unit: StarEffect['unit']; effective: boolean; valueText?: string }
+export interface StarSummaryRow { key: string; label: string; value: number; unit: StarEffect['unit']; effective: boolean }
 
 export interface StarSummary {
   attrs: StarSummaryRow[];
@@ -43,15 +43,14 @@ export interface StarSummary {
   keystones: { name: string; flags: string[] }[];
 }
 
-/** 冷卻依節點數表的技能：冷卻列改顯示目前冷卻秒數（§ 56.5） */
-function withCooldownSeconds(rows: Map<string, StarSummaryRow>) {
-  for (const [id, steps] of Object.entries(STAR_COOLDOWN_BY_NODES)) {
-    for (const effective of [true, false]) {
-      const cd = rows.get(`skill:${id}:cd|${effective}`);
-      if (!cd) continue;
-      const nodes = -cd.value / STAR_POINT_VALUE.skillCd + (rows.get(`skill:${id}:level|${effective}`)?.value ?? 0);
-      cd.valueText = `${steps[Math.min(steps.length - 1, nodes)] / 1000}s`;
-    }
+/** 職業魔法一招一列：生效列帶上同招等級節點數，等級列併入（§ 56.5） */
+function mergeSkillLevels(rows: Map<string, StarSummaryRow>) {
+  for (const [key, row] of rows) {
+    const m = /^skill:(.+):learn\|(true|false)$/.exec(key);
+    if (!m) continue;
+    const levelKey = `skill:${m[1]}:level|${m[2]}`;
+    row.value = Math.min(1 + (rows.get(levelKey)?.value ?? 0), STAR_SKILL_LEVEL_CAP);
+    rows.delete(levelKey);
   }
 }
 
@@ -71,7 +70,7 @@ export function summarizeStarChart(allocated: Iterable<string>, classId: ClassNa
       else rows.set(key, { key, label: e.label, value: e.value, unit: e.unit, effective });
     }
   }
-  withCooldownSeconds(rows);
+  mergeSkillLevels(rows);
   const all = [...rows.values()];
   return {
     attrs: all.filter(r => r.key.startsWith('attr:')),
@@ -81,11 +80,10 @@ export function summarizeStarChart(allocated: Iterable<string>, classId: ClassNa
   };
 }
 
-/** 技能列的名稱與數值：等級列為 `名稱(II)`，其餘為 `名稱 數值`（§ 56.5） */
+/** 技能列的名稱與數值：學會的職業魔法為 `名稱(II)`，其餘為 `名稱 數值`（§ 56.5） */
 export function starSkillRowParts(r: StarSummaryRow): { label: string; value: string; bracket: boolean } {
-  if (/^(?:skill|magic):.+:level\|/.test(r.key)) {
-    const level = Math.min(1 + r.value, STAR_SKILL_LEVEL_CAP);
-    return { label: r.label.replace(/ 等級$/, ''), value: STAR_ROMAN[level - 1], bracket: true };
+  if (/^skill:.+:learn\|/.test(r.key)) {
+    return { label: r.label.replace(/ 生效$/, ''), value: STAR_ROMAN[r.value - 1], bracket: true };
   }
-  return { label: r.label, value: r.valueText ?? formatStarEffect(r), bracket: false };
+  return { label: r.label, value: formatStarEffect(r), bracket: false };
 }

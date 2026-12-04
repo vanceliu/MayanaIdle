@@ -42,7 +42,7 @@ function knight(): Character {
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     gold: 0, currentArea: 'dawn-plains', currentZone: 'newbie-neutral',
     currentRegion: 'dawn-plains', currentFloor: null, skills: [],
-    quests: [], areaEnteredAt: NOW, createdAt: NOW, userId: 1,
+    areaEnteredAt: NOW, createdAt: NOW, userId: 1,
   };
 }
 
@@ -381,7 +381,7 @@ describe('飾品共通池（§ 7S.5）', () => {
 
   });
 
-  it('怒氣：累積減傷後傷害（上限 100）、每秒依最慢衰減減少；有怒氣時魔抗 +10、防禦 +5', () => {
+  it('堅毅：累積減傷後傷害（上限 100）、每秒依最慢衰減減少；有堅毅時魔抗 +10、防禦 +5', () => {
     const holder: { abilityRage?: number; abilityRageAt?: number } = {};
     const gear = [ring({ type: 'rage', params: { decay: 15 } }), ring({ type: 'rage', params: { decay: 5 } }, 'ring2')];
     const first = gainRage(holder, gear, 40, 0)!;
@@ -397,7 +397,7 @@ describe('飾品共通池（§ 7S.5）', () => {
     expect(gainRage({}, [], 40, 0)).toBeUndefined();
   });
 
-  it('怒氣：被命中時掛上 buff', () => {
+  it('堅毅：被命中時掛上 buff', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     useGameStore.setState({ character: { ...knight(), hp: 1000 } });
     defaultSession.loop.abilityRage = undefined;
@@ -473,12 +473,12 @@ describe('演出旗標與平靜 buff（§ 7S.7）', () => {
 });
 
 describe('天賦條件 ability_meter（`51-auto-talent.md`）', () => {
-  it('依當下怒氣比較；沒有 buff 時為 0', async () => {
+  it('依當下堅毅比較；沒有 buff 時為 0', async () => {
     const { evaluatePersistentScript } = await import('../../systems/scriptRunner');
     const { TOWN_SCROLL_CONFIG } = await import('../../models/townScroll');
     const rage = {
-      id: 'r', sourceSkillId: 'rage', sourceSkillName: '怒氣', category: 'ability-rage', type: 'buff' as const, target: 'player' as const,
-      modifiers: [{ stat: 'rage_decay', value: 10, isPercent: false }], startTime: NOW, duration: 6000, tags: [], name: '怒氣', description: '',
+      id: 'r', sourceSkillId: 'rage', sourceSkillName: '堅毅', category: 'ability-rage', type: 'buff' as const, target: 'player' as const,
+      modifiers: [{ stat: 'rage_decay', value: 10, isPercent: false }], startTime: NOW, duration: 6000, tags: [], name: '堅毅', description: '',
     };
     const scroll = { itemId: TOWN_SCROLL_CONFIG['neutral-town'].itemId, amount: 1 };
     const decide = (compare: 'gt' | 'lt', value: number, effects: typeof rage[]) => evaluatePersistentScript([{
@@ -490,7 +490,7 @@ describe('天賦條件 ability_meter（`51-auto-talent.md`）', () => {
       effectiveMaxHp: 100, effectiveMaxMp: 100, bagItems: [scroll], skills: [], activeEffects: effects,
       lastPotionUsedAt: 0, now: NOW,
     } as never);
-    // 怒氣 60（6 秒 × 每秒 10）
+    // 堅毅 60（6 秒 × 每秒 10）
     expect(decide('gt', 50, [rage])?.type).toBe('use_town_scroll');
     expect(decide('gt', 70, [rage])).toBeNull();
     expect(decide('lt', 70, [rage])?.type).toBe('use_town_scroll');

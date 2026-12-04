@@ -50,7 +50,7 @@ function character(overrides: Partial<Character> = {}): Character {
     bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 },
     gold: 0,
     currentArea: 'ivory-tower-1f', currentZone: 'ivory-tower', currentRegion: 'ivory-tower', currentFloor: 1,
-    skills: [], quests: [], areaEnteredAt: NOW, createdAt: NOW,
+    skills: [], areaEnteredAt: NOW, createdAt: NOW,
     ...overrides,
   };
 }

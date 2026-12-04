@@ -53,6 +53,7 @@
 
   --hp-bar: linear-gradient(90deg, #F70B0B, #FF3457);
   --mp-bar: linear-gradient(90deg, #0141F4, #3280FF);
+  --rage-bar: linear-gradient(90deg, #A3122A, #FF5A1F);
   --exp-bar: linear-gradient(90deg, #DF7700, #FFA101);
   /* 負重條依比例變色：條快滿了＝該回村了（`20-attributes.md` § 20.7） */
   --weight-bar: linear-gradient(90deg, #42546E, #8FA2BD);
@@ -1268,6 +1269,7 @@ button.active {
 
 .hp-bar .bar-fill { background: var(--hp-bar); }
 .mp-bar .bar-fill { background: var(--mp-bar); }
+.rage-bar .bar-fill { background: var(--rage-bar); }
 .exp-bar .bar-fill { background: var(--exp-bar); }
 
 /* 負重：70% 起轉黃、90% 起轉橘、超過上限轉紅並停止攻擊與施法 */
@@ -3568,6 +3570,8 @@ button.active {
 .equip-detail-ability { padding-bottom: 4px; }
 .equip-detail-affix.ability { color: #86EFAC; text-shadow: 0 0 6px rgba(134,239,172,0.3); font-weight: 700; }
 .equip-detail-affix.ability.suppressed { text-decoration: line-through; opacity: 0.5; }
+/* 對目前職業無效的詞綴（戰士的 MP 類、其他職業的戰士專屬，`07-affix.md` § 7.6） */
+.equip-detail-affix.void { color: var(--text-dim); }
 
 /* § 7S.8 技能結晶：拆解清單標記、技能更換分頁（左欄結晶／右欄裝備） */
 .bs-ability-text { color: #86EFAC; }
@@ -10156,6 +10160,7 @@ button.active {
 
 .party-hp .party-bar-fill { background: var(--hp-bar); }
 .party-mp .party-bar-fill { background: var(--mp-bar); }
+.party-rage .party-bar-fill { background: var(--rage-bar); }
 
 .party-panel {
   display: flex;
@@ -10909,6 +10914,9 @@ button.active {
   background: var(--bg-inset); border: var(--border-width) solid var(--outline-dark); border-radius: var(--radius-md);
 }
 .legacy-section-title { font-family: var(--font-display); color: var(--accent-gold); font-size: var(--fs-md); margin: 12px 0 6px; }
+.legacy-star-board { height: 420px; display: flex; }
+.legacy-star-board .star-board { flex: 1 1 auto; }
+.legacy-star-board .star-board.is-locked svg { opacity: 1; }
 .legacy-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 16px; margin: 0; font-size: var(--fs-sm); }
 .legacy-fields > div { display: flex; gap: 8px; }
 .legacy-fields dt { color: var(--text-dim); }

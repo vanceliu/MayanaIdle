@@ -1,5 +1,6 @@
 import {
   BASE_CHARACTER_DEFENSE,
+  CLASS_BASE_DODGE,
   DAMAGE_REDUCTION_CAP,
   ELEMENT_COUNTER,
   ELEMENT_COUNTER_BONUS,
@@ -235,7 +236,7 @@ export function CombatPage() {
         title="迴避率"
         formula={
           <>
-            基礎迴避 = 盜賊 10% / 其他職業 5%
+            基礎迴避 = 盜賊 {CLASS_BASE_DODGE.thief}% / 其他職業 {CLASS_BASE_DODGE.knight}%
             <br />
             AGI迴避 = 有效AGI / 3
             <br />

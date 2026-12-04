@@ -102,4 +102,6 @@ export interface GameRepository {
   listLegacyArchives(userId: number): Promise<LegacyArchiveSummary[]>;
   getLegacyArchive(id: number, userId: number): Promise<LegacyArchive | undefined>;
   deleteLegacyArchive(id: number, userId: number): Promise<boolean>;
+  /** 該季封存的星盤盤面 JSON；沒有時 undefined */
+  getLegacyStarBoard(season: number): Promise<string | undefined>;
 }

@@ -85,7 +85,7 @@ export function rollNewInstanceFields(
   template: Pick<EquipmentTemplate, 'id' | 'slot' | 'type' | 'stability' | 'acquireType' | 'tier' | 'requiredClass' | 'smallMonsterDamage' | 'largeMonsterDamage'>,
   abilityCtx?: AbilityRollContext,
 ): { defenseBonus?: number; stability?: number; uniqueAffix?: UniqueAffix; ability?: Ability } {
-  const uniqueAffix = rollUniqueAffix(template);
+  const uniqueAffix = rollUniqueAffix(template, abilityCtx?.className);
   const ability = abilityCtx ? rollAbility(template, abilityCtx) : undefined;
   const unique = { ...(uniqueAffix ? { uniqueAffix } : {}), ...(ability ? { ability } : {}) };
   if (template.stability !== undefined) return { stability: template.stability, ...unique };

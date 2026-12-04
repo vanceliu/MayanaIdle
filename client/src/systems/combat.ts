@@ -1,12 +1,13 @@
-import type { Character } from '../models/character';
+import type { Character, ClassName } from '../models/character';
 import { monsterLogName } from '../models/monsterAffix';
 import type { Attributes } from '../models/attributes';
 import type { MonsterInstance } from '../models/monster';
 import type { EquipmentInstance, WeaponMaterial } from '../models/equipment';
-import { isAccessorySlot, enhancementCountsAsDefense, isRangedWeapon } from '../models/equipment';
+import { isAccessorySlot, enhancementCountsAsDefense, isRangedWeapon, isOffhandDefenseType } from '../models/equipment';
 import { getAccessoryMagicResist } from './enhancement';
 import type { ActiveEffect } from '../models/effect';
 import { getTotalAttributes, getEffectiveSTR, getEffectiveAGI, getEffectiveINT, getMagicResist } from '../models/character';
+import { RAGE_MAX, usesRage } from '../models/rage';
 import { collectAffixBonuses, getEffectiveAffixValue, getBrandElement, elementDownCategory, isPartySharedAffixDebuff, ELEMENT_DOWN_STAT, HIT_DOWN_STAT, EVASION_POINTS_PER_PERCENT, roundAffixTenth, type AffixBonuses, type BrandElement } from '../models/affix';
 import { sumUniqueAffix, type UniqueAffixType } from '../models/uniqueAffix';
 import { FIRE_ENCHANT_ANY_WEAPON_STAT } from '../models/abilitySkill';
@@ -287,6 +288,24 @@ export function getEquippedWeapon(
     ?? null;
 }
 
+/** 職業小盤雙持節點的效果 key（`56a-star-chart-1.0.0-draft.md` § 4.3） */
+export const DUAL_WIELD_STAR_KEY = 'dualWield';
+
+/** 戰士點了雙持節點（`06-equipment.md` § 6.4） */
+export function canDualWield(char: Pick<Character, 'className' | 'starChart'>): boolean {
+  return usesRage(char.className) && starTotalsOf(char.starChart, char.className).totals.has(DUAL_WIELD_STAR_KEY);
+}
+
+/** 雙持的副手武器：左手的單手武器；不能雙持時為 null */
+export function getOffhandWeapon(
+  equippedGear: (EquipmentInstance | null)[],
+  char: Pick<Character, 'className' | 'starChart'>,
+): EquipmentInstance | null {
+  if (!canDualWield(char) || !equippedGear.some(g => g?.slot === 'rightHand')) return null;
+  const left = equippedGear.find(g => g?.slot === 'leftHand');
+  return left && left.type !== 'armor' && !left.isTwoHanded && !isOffhandDefenseType(left.type) ? left : null;
+}
+
 /** 左手是否裝備盾牌（雙手武器佔用左手，必為 false） */
 export function isShieldEquipped(equippedGear: (EquipmentInstance | null)[]): boolean {
   return equippedGear.some(g => g?.slot === 'leftHand' && g.type === 'shield');
@@ -330,6 +349,14 @@ export interface HitBreakdown {
   /** 隨機技能追打觸發的那一下（`07-affix-ability.md` § 7S.7） */
   combo?: boolean;
 }
+
+/** 各職業基礎迴避 %（`21-combat-formula.md` § 21.6） */
+export const CLASS_BASE_DODGE: Record<ClassName, number> = { knight: 5, elf: 5, elementalist: 5, priest: 5, thief: 10, warrior: 5 };
+
+/** 戰士雙持的攻速加成 %（`21-combat-formula.md` § 21.3） */
+export let DUAL_WIELD_ATTACK_SPEED_PERCENT = 10;
+/** 模擬調參用（`simulateReaperFight.mts --dual-speed=N`） */
+export function setDualWieldAttackSpeedPercent(n: number): void { DUAL_WIELD_ATTACK_SPEED_PERCENT = n; }
 
 /** 雙刀、鋼爪每次普攻打兩下的機率 %（`21-combat-formula.md` § 21.4） */
 export const DUAL_STRIKE_CHANCE = 30;
@@ -378,7 +405,7 @@ export function getTotalDefense(equippedGear: (EquipmentInstance | null)[]): num
  * 可由 buff 提供的詞綴類加成。
  * 這些 stat 原本只從裝備詞綴聚合，導致同名的技能 buff 完全失效。
  */
-const BUFFABLE_AFFIX_STATS = ['attack_power', 'crit_rate', 'crit_damage', 'skill_elemental', 'cooldown_reduction'] as const;
+const BUFFABLE_AFFIX_STATS = ['attack_power', 'crit_rate', 'crit_damage', 'skill_elemental', 'cooldown_reduction', 'attack_lifesteal'] as const;
 
 function getBuffPercentBonus(activeEffects: ActiveEffect[], stat: string): number {
   const now = gameNow();
@@ -394,15 +421,24 @@ function getBuffPercentBonus(activeEffects: ActiveEffect[], stat: string): numbe
   return bonus;
 }
 
+/** 怒氣上限：基礎 100 ＋ 詞綴「怒氣上限」（`23-class-magic.md` § 23.9） */
+export function getRageMax(equippedGear: readonly (EquipmentInstance | null)[]): number {
+  return RAGE_MAX + getAffixBonusesFromGear([...equippedGear]).rage_max;
+}
+
 /** 裝備詞綴 + 角色 buff 的合計加成 */
 export function getCombatBonuses(
   equippedGear: (EquipmentInstance | null)[],
   activeEffects: ActiveEffect[] = [],
-  char?: Pick<Character, 'className' | 'starChart'>,
+  char?: Pick<Character, 'className' | 'starChart' | 'rage'>,
 ): AffixBonuses {
   const bonuses = getAffixBonusesFromGear(equippedGear);
   for (const stat of BUFFABLE_AFFIX_STATS) {
     bonuses[stat] += getBuffPercentBonus(activeEffects, stat);
+  }
+  // 詞綴「怒氣攻擊」：怒氣超過上限一半時（`07-affix.md` § 7.6）
+  if (char && usesRage(char.className) && (char.rage ?? 0) * 2 > RAGE_MAX + bonuses.rage_max) {
+    bonuses.attack_power += bonuses.rage_attack;
   }
   if (char) addStarBonuses(bonuses, char, equippedGear);
   return bonuses;
@@ -563,7 +599,7 @@ export function getUncappedPlayerDodgeRate(
 ): number {
   const attrs = getTotalAttributes(char, activeEffects, equippedGear);
   const bonuses = getCombatBonuses(equippedGear, activeEffects, char);
-  const baseDodge = char.className === 'thief' ? 10 : 5;
+  const baseDodge = CLASS_BASE_DODGE[char.className];
   const agiDodge = Math.floor(getEffectiveAGI(attrs.AGI) / 3);
   const finalDefense = getEffectiveDefense(equippedGear, activeEffects, bonuses.defense);
   const defOverflowDodge = finalDefense > DAMAGE_REDUCTION_CAP ? Math.floor((finalDefense - DAMAGE_REDUCTION_CAP) / 5) : 0;
@@ -640,7 +676,8 @@ export function getTotalAttackSpeedPercent(
   return getAffixBonusesFromGear(equippedGear).attack_speed
     + getBuffPercentBonus(activeEffects, 'attack_speed')
     + getPlayerDebuffModifier(activeEffects, 'attack_speed')
-    + (char ? starStat(char, 'attackSpeedPct') : 0);
+    + (char ? starStat(char, 'attackSpeedPct') : 0)
+    + (char && getOffhandWeapon(equippedGear, char) ? DUAL_WIELD_ATTACK_SPEED_PERCENT : 0);
 }
 
 export function getPlayerAttackInterval(
@@ -843,14 +880,13 @@ export function calculatePlayerAttack(
   const agiBonus = Math.floor(effAGI / 3);
   const levelDiff = char.level - monster.level;
   const monsterDodge = 5;
-  const weaponHitBonus = getWeaponAttackSuccess(weapon);
   const raceHitBonus = getRaceHitBonus(activeEffects, monster.race);
   const buffHitBonus = getBuffFlatBonus(activeEffects, 'hit');
-  const hitRate = Math.min(95, Math.max(5, baseHit + agiBonus + weaponHitBonus + levelDiff + raceHitBonus + buffHitBonus + starStat(char, 'hit') - monsterDodge));
+  const hitRateOf = (w: EquipmentInstance | null) =>
+    Math.min(95, Math.max(5, baseHit + agiBonus + getWeaponAttackSuccess(w) + levelDiff + raceHitBonus + buffHitBonus + starStat(char, 'hit') - monsterDodge));
 
   // `21-combat-formula.md` § 21.4：每下獨立判定命中與爆擊
   const hitCount = getWeaponHitCount(weapon);
-  const strBonus = getWeaponAttributeBonus(weapon, attrs);
   const rawFireEnchantDmg = getFireEnchantBonus(activeEffects);
   const fireEnchantDmg = fireEnchantApplies(weapon, activeEffects) ? rawFireEnchantDmg : 0;
   const hasFireEnchantActive = rawFireEnchantDmg > 0;
@@ -873,7 +909,8 @@ export function calculatePlayerAttack(
   const hits: HitBreakdown[] = [];
 
   for (let i = 0; i < hitCount; i++) {
-    if (!(random() * 100 < hitRate)) {
+    const w = weapon;
+    if (!(random() * 100 < hitRateOf(w))) {
       hits.push({ damage: 0, isCrit: false, isMiss: true });
       continue;
     }
@@ -881,9 +918,9 @@ export function calculatePlayerAttack(
     let hitCrit = false;
 
     // Base damage (including race/element counter bonuses)
-    let damage = rollWeaponDamage(weapon, monster.size) + strBonus + (weapon?.extraAttack ?? 0)
-      + getBuffFlatBonus(activeEffects, 'extra_attack') + getRangedAttackBonus(weapon, activeEffects)
-      + fireEnchantDmg + getMaterialRaceBonus(weapon?.material, monster.race)
+    let damage = rollWeaponDamage(w, monster.size) + getWeaponAttributeBonus(w, attrs) + (w?.extraAttack ?? 0)
+      + getBuffFlatBonus(activeEffects, 'extra_attack') + getRangedAttackBonus(w, activeEffects)
+      + fireEnchantDmg + getMaterialRaceBonus(w?.material, monster.race)
       + getElementCounterBonus(attackElement, monster.element);
 
     // Apply attack% multiplier
