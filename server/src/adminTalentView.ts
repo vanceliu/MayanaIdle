@@ -2,8 +2,8 @@
  * 管理介面角色查詢的天賦配置（`97-selfhosted-server.md` § 97.8、`03-combat.md` § 3.14、`51-auto-talent.md`）。
  * 每份配置列出常駐／戰鬥／補給天賦格（同遊戲分頁順序）與緊急撤退；條件與動作名稱同遊戲（`models/talentLabels.ts`）。
  */
-import type { TalentSlot, TalentSlotEntry, TalentType } from '../../client/src/models/talent';
-import { TALENT_TYPE_LABELS, slotActions } from '../../client/src/models/talent';
+import type { TalentSlotEntry, TalentSlotRecord, TalentType } from '../../client/src/models/talent';
+import { TALENT_TYPE_LABELS, installedViews, isInstalledInAny, slotActions } from '../../client/src/models/talent';
 import { ruleLabel } from '../../client/src/models/talentLabels';
 import {
   AFFIX_TYPE_OPTIONS, EQUIP_TYPE_OPTIONS, POTION_BUFF_OPTIONS, getParamFields, visibleParamFields, type ParamField,
@@ -45,7 +45,7 @@ export interface TalentView {
   templates: TalentTemplateView[];
   /** 戰鬥後等待（不分配置，§ 3.13） */
   afterCombat: string[];
-  /** 未安裝（還在背包）的天賦格數 */
+  /** 每份配置都沒安裝的天賦格數 */
   uninstalled: number;
 }
 
@@ -110,8 +110,10 @@ function retreatText(t: ScriptTemplate): string {
   return `HP 低於 ${r.hpThreshold}% → 回城（${town}）`;
 }
 
-export function buildTalentView(slots: TalentSlot[], prefs: TalentPrefs): TalentView {
+export function buildTalentView(records: TalentSlotRecord[], prefs: TalentPrefs): TalentView {
   const templates = prefs.scriptTemplates?.length ? prefs.scriptTemplates : [createDefaultTemplate()];
+  const slots = installedViews(records);
+  const templateIds = templates.map(t => t.id);
   const activeId = prefs.activeTemplateId ?? DEFAULT_TEMPLATE_ID;
   const wait = { ...DEFAULT_AFTER_COMBAT_THRESHOLDS, ...prefs };
   return {
@@ -131,6 +133,6 @@ export function buildTalentView(slots: TalentSlot[], prefs: TalentPrefs): Talent
       `HP ≤ ${wait.afterCombatHpThreshold}%、MP ≤ ${wait.afterCombatMpThreshold}% 時停下休息`,
       `HP ≥ ${wait.afterCombatHpResumeThreshold}%、MP ≥ ${wait.afterCombatMpResumeThreshold}% 時恢復行動`,
     ],
-    uninstalled: slots.filter(s => s.assignedType === null).length,
+    uninstalled: records.filter(r => !isInstalledInAny(r, templateIds)).length,
   };
 }

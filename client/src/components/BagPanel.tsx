@@ -177,12 +177,12 @@ export function BagPanel() {
   const talentOrderSent = useLatestSent(useGameStore(s => s.talentBagOrder), useGameStore(s => s.character?.id));
   const talentOrder = talentOrderSent.latest();
   const setTalentOrder = (next: BagSlotMap) => talentOrderSent.send(next, setTalentBagOrder);
-  const talentSlots = useTalentStore(s => s.slots);
+  const talentRecords = useTalentStore(s => s.records);
   const activeTemplateId = useGameStore(s => s.activeTemplateId);
 
   /** 天賦分頁的整理。把當下的排序結果整批寫成位置 */
   function handleTalentSort() {
-    const cells = buildTalentBagCells(availableSlots(talentSlots, activeTemplateId));
+    const cells = buildTalentBagCells(availableSlots(talentRecords, activeTemplateId));
     const next = sortTalentBag(cells);
     setTalentOrder(next);
   }

@@ -6,7 +6,7 @@ import { AuthService } from '../auth';
 import { buildConfig } from '../config';
 import { GameServer } from '../ws';
 import { defaultSession } from '../../../client/src/stores/session';
-import { TALENT_INSTALL_MAX } from '../../../client/src/models/talent';
+import { TALENT_INSTALL_MAX, slotView } from '../../../client/src/models/talent';
 import { PROTOCOL_VERSION, type ServerMessage } from '../../../client/src/net/protocol';
 import type { PlayerSession } from '../playerSession';
 
@@ -71,13 +71,14 @@ describe('天賦與緊急撤退驗證', () => {
   /** 把一格改成補給天賦並放上「販售素材」動作，回傳格 id */
   async function supplySellSlot(c: Client): Promise<number> {
     const id = c.session.talent.getState().slots[0].id!;
+    await c.act('talent', 'uninstallSlot', id);
     await c.act('talent', 'installSlot', id, 'supply', 'default');
     await c.act('talent', 'setEntry', id, null, 'sell_materials');
     return id;
   }
 
   async function actionParams(c: Client, slotId: number) {
-    return (await repo.listTalentSlots(c.characterId)).find(s => s.id === slotId)!.action!.params;
+    return slotView((await repo.listTalentSlots(c.characterId)).find(s => s.id === slotId)!, 'default').action!.params;
   }
 
   describe('setEntryParams', () => {
@@ -134,12 +135,12 @@ describe('天賦與緊急撤退驗證', () => {
 
   describe('多個動作（`51-auto-talent.md` § 51.3.0）', () => {
     async function t3CombatSlot(c: Client): Promise<number> {
-      const id = await repo.addTalentSlot({ characterId: c.characterId, tier: 3, assignedType: null, templateId: null, order: null, enabled: true, conditions: [null, null, null], action: null });
+      const id = await repo.addTalentSlot({ characterId: c.characterId, tier: 3, configs: {} });
       await c.session.talent.getState().load(c.characterId);
       await c.act('talent', 'installSlot', id, 'combat', 'default');
       return id;
     }
-    const slotOf = async (c: Client, id: number) => (await repo.listTalentSlots(c.characterId)).find(s => s.id === id)!;
+    const slotOf = async (c: Client, id: number) => slotView((await repo.listTalentSlots(c.characterId)).find(s => s.id === id)!, 'default');
 
     it('遠端可以增減動作槽並設定多出來的動作', async () => {
       const c = await enter();
@@ -176,14 +177,14 @@ describe('天賦與緊急撤退驗證', () => {
     async function freeSlots(c: Client, count: number): Promise<number[]> {
       const ids: number[] = [];
       for (let i = 0; i < count; i++) {
-        ids.push(await repo.addTalentSlot({ characterId: c.characterId, tier: 1, assignedType: null, templateId: null, order: null, enabled: true, conditions: [null], action: null }));
+        ids.push(await repo.addTalentSlot({ characterId: c.characterId, tier: 1, configs: {} }));
       }
       await c.session.talent.getState().load(c.characterId);
       return ids;
     }
 
     const installedIn = async (c: Client, type: string) =>
-      (await repo.listTalentSlots(c.characterId)).filter(s => s.assignedType === type && s.templateId === 'default').length;
+      (await repo.listTalentSlots(c.characterId)).filter(s => s.configs.default?.assignedType === type).length;
 
     it(`同類型同配置最多 ${TALENT_INSTALL_MAX} 個`, async () => {
       const c = await enter();
@@ -200,7 +201,7 @@ describe('天賦與緊急撤退驗證', () => {
 
       await c.act('talent', 'installSlot', id, type, templateId);
 
-      expect((await repo.listTalentSlots(c.characterId)).find(s => s.id === id)!.assignedType).toBeNull();
+      expect((await repo.listTalentSlots(c.characterId)).find(s => s.id === id)!.configs).toEqual({});
     });
   });
 

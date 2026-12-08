@@ -7,7 +7,7 @@ import type { LegacyArchive, LegacyArchiveSummary } from '../models/legacyArchiv
 import type { Character } from '../models/character';
 import type { EquipmentInstance, EquipmentTemplate } from '../models/equipment';
 import type { MonsterTemplate } from '../models/monster';
-import type { TalentSlot } from '../models/talent';
+import type { TalentSlotConfig, TalentSlotRecord } from '../models/talent';
 import type { Mail } from '../models/mailbox';
 import type {
   UserEntry, WarehouseEntry, DropTableEntry, BossDropTableEntry, CharacterBagEntry,
@@ -56,10 +56,11 @@ export interface GameRepository {
   getWarehouseGold(userId: number): Promise<number>;
   putWarehouseGold(userId: number, amount: number): Promise<void>;
 
-  listTalentSlots(characterId: number): Promise<TalentSlot[]>;
+  listTalentSlots(characterId: number): Promise<TalentSlotRecord[]>;
   countTalentSlots(characterId: number): Promise<number>;
-  addTalentSlot(slot: TalentSlot): Promise<number>;
-  updateTalentSlot(id: number, changes: Partial<TalentSlot>): Promise<void>;
+  addTalentSlot(slot: TalentSlotRecord): Promise<number>;
+  /** 寫入天賦格在一份配置的設定；`config` 為 null ＝ 刪除該配置的設定。其他配置不動 */
+  setTalentSlotConfig(id: number, templateId: string, config: TalentSlotConfig | null): Promise<void>;
   bulkDeleteTalentSlots(ids: number[]): Promise<void>;
   deleteTalentSlots(characterId: number): Promise<void>;
 

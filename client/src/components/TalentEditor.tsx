@@ -464,13 +464,14 @@ function SlotRow({ slot, order }: { slot: TalentSlot; order: number }) {
 
 export function TalentTypeEditor({ type }: { type: TalentType }) {
   const slots = useTalentStore(s => s.slots);
+  const records = useTalentStore(s => s.records);
   const installSlot = useTalentStore(s => s.installSlot);
   const templateId = useGameStore(s => s.activeTemplateId);
 
   const mine = slots
     .filter(s => isSlotInstalled(s) && s.assignedType === type && s.templateId === templateId)
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const spare = availableSlots(slots, templateId);
+  const spare = availableSlots(records, templateId);
   const tailOver = useIsDragOver('talent-row', mine.length);
   const installOver = useIsDragOver('talent-install', -1);
   const [adding, setAdding] = useState(false);

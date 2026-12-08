@@ -5,7 +5,7 @@ import { useGameStore } from '../../stores/gameStore';
 import { useTalentStore } from '../../stores/talentStore';
 import { useDragStore } from '../../stores/dragStore';
 import { pointAt, restoreElementFromPoint } from '../../testing/pointerDrag';
-import { emptyConditions, type TalentSlot } from '../../models/talent';
+import type { TalentSlotRecord } from '../../models/talent';
 
 vi.mock('../../hooks/useEquipmentTemplates', () => ({
   useEquipmentTemplates: () => [],
@@ -20,18 +20,8 @@ vi.mock('../../hooks/useEquipmentTemplates', () => ({
 
 const CHAR = 1;
 
-function slot(id: number): TalentSlot {
-  return {
-    id,
-    characterId: CHAR,
-    tier: 1,
-    assignedType: null,
-    templateId: null,
-    order: null,
-    enabled: true,
-    conditions: emptyConditions(1),
-    action: null,
-  };
+function slot(id: number): TalentSlotRecord {
+  return { id, characterId: CHAR, tier: 1, configs: {} };
 }
 
 function openTalentTab() {
@@ -45,7 +35,7 @@ describe('天賦分頁的拖曳', () => {
   beforeEach(() => {
     useDragStore.getState().cancel();
     useGameStore.setState({ character: { id: CHAR } as never, bagItems: [], inventory: [] });
-    useTalentStore.setState({ characterId: CHAR, slots: [slot(10)] });
+    useTalentStore.setState({ characterId: CHAR, records: [slot(10)] });
   });
 
   it('只是點一下不會開始拖曳', () => {

@@ -21,7 +21,8 @@ import { buildStarView } from './adminStarView';
 import { buildCombatView } from './adminCombatView';
 import { buildTalentView, type TalentPrefs } from './adminTalentView';
 import type { EquipmentInstance } from '../../client/src/models/equipment';
-import type { TalentSlot } from '../../client/src/models/talent';
+import { normalizeTalentSlotRecord, type TalentSlotRecord } from '../../client/src/models/talent';
+import { DEFAULT_TEMPLATE_ID } from '../../client/src/models/scriptTemplate';
 import { resolveEquipment } from '../../client/src/systems/templateSync';
 import { randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -372,7 +373,7 @@ function buildRoutes(deps: AdminDeps): Record<string, (ctx: Ctx) => Promise<void
       const prefRow = db.prepare('SELECT data FROM character_prefs WHERE character_id = ?').get(row.id) as { data: string } | undefined;
       const prefs = prefRow ? JSON.parse(prefRow.data) as TalentPrefs & { statistics?: Record<string, number>; quickSlots?: unknown } : {};
       const talentSlots = (db.prepare('SELECT id, data FROM talent_slots WHERE character_id = ?').all(row.id) as { id: number; data: string }[])
-        .map(t => ({ ...(JSON.parse(t.data) as TalentSlot), id: t.id }));
+        .map(t => normalizeTalentSlotRecord({ ...(JSON.parse(t.data) as TalentSlotRecord), id: t.id }, DEFAULT_TEMPLATE_ID));
       const statistics = normalizeStatistics(prefs.statistics);
       json(res, 200, {
         /** 彈出視窗的顯示用：中文名稱與詞綴文字，裝備中的排前面 */

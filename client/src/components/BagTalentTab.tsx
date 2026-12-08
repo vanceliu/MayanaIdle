@@ -31,7 +31,7 @@ export function BagTalentTab({ rows, order, onReorder }: {
   order: TalentBagOrder;
   onReorder: (next: TalentBagOrder) => void;
 }) {
-  const slots = useTalentStore(s => s.slots);
+  const records = useTalentStore(s => s.records);
   const installSlot = useTalentStore(s => s.installSlot);
   const activeTemplateId = useGameStore(s => s.activeTemplateId);
   const endDrag = useDragStore(s => s.drop);
@@ -41,8 +41,8 @@ export function BagTalentTab({ rows, order, onReorder }: {
   const [tooltip, setTooltip] = useState<{ cell: Cell; anchor: AnchorRect } | null>(null);
   // 與一般分頁共用同一支：按下先記著，超過容忍距離才轉拖曳，觸控不拖
   const pressDrag = usePressDrag(() => setTooltip(null));
-  /* 顯示這份天賦配置沒用到的，含別份配置佔著的（§ 51.3.2） */
-  const spareSlots = availableSlots(slots, activeTemplateId);
+  /* 這份天賦配置沒裝的（§ 51.3.2） */
+  const spareSlots = availableSlots(records, activeTemplateId);
   const cells = buildTalentBagCells(spareSlots).filter(c => tier === 'all' || c.tier === tier);
 
   // 手動擺過的照位置放，其餘依取得順序流進剩下的空格（與一般分頁同一套）

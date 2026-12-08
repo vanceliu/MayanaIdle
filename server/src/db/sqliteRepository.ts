@@ -7,7 +7,8 @@ import type { GameRepository } from '../../../client/src/db/repository';
 import type { Character } from '../../../client/src/models/character';
 import type { EquipmentInstance, EquipmentTemplate } from '../../../client/src/models/equipment';
 import type { MonsterTemplate } from '../../../client/src/models/monster';
-import type { TalentSlot } from '../../../client/src/models/talent';
+import { normalizeTalentSlotRecord, withConfig, type TalentSlotConfig, type TalentSlotRecord } from '../../../client/src/models/talent';
+import { DEFAULT_TEMPLATE_ID } from '../../../client/src/models/scriptTemplate';
 import type { Mail } from '../../../client/src/models/mailbox';
 import type { LegacyArchive, LegacyArchiveSummary, LegacyArchiveType } from '../../../client/src/models/legacyArchive';
 import type {
@@ -240,23 +241,26 @@ export class SqliteRepository implements GameRepository {
 
   // ---------- talent slots ----------
   async listTalentSlots(characterId: number) {
-    return parseRows<TalentSlot>(this.db.prepare('SELECT id, data FROM talent_slots WHERE character_id = ? ORDER BY id').all(characterId) as Row[]);
+    return parseRows<TalentSlotRecord>(this.db.prepare('SELECT id, data FROM talent_slots WHERE character_id = ? ORDER BY id').all(characterId) as Row[])
+      .map(r => normalizeTalentSlotRecord(r, DEFAULT_TEMPLATE_ID));
   }
   async countTalentSlots(characterId: number) {
     const row = this.db.prepare('SELECT COUNT(*) AS n FROM talent_slots WHERE character_id = ?').get(characterId) as { n: number };
     return row.n;
   }
-  async addTalentSlot(slot: TalentSlot) {
+  async addTalentSlot(slot: TalentSlotRecord) {
     return this.gate.write(() => {
       const r = this.db.prepare('INSERT INTO talent_slots (character_id, data) VALUES (?, ?)').run(slot.characterId, JSON.stringify(stripId(slot)));
       return Number(r.lastInsertRowid);
     });
   }
-  async updateTalentSlot(id: number, changes: Partial<TalentSlot>) {
+  async setTalentSlotConfig(id: number, templateId: string, config: TalentSlotConfig | null) {
     return this.gate.write(() => {
-      const current = parseRow<TalentSlot>(this.db.prepare('SELECT id, data FROM talent_slots WHERE id = ?').get(id) as Row | undefined);
-      if (!current) return;
-      this.db.prepare('UPDATE talent_slots SET data = ? WHERE id = ?').run(JSON.stringify(stripId({ ...current, ...changes })), id);
+      const raw = parseRow<TalentSlotRecord>(this.db.prepare('SELECT id, data FROM talent_slots WHERE id = ?').get(id) as Row | undefined);
+      if (!raw) return;
+      const current = normalizeTalentSlotRecord(raw, DEFAULT_TEMPLATE_ID);
+      const next = { ...current, configs: withConfig(current.configs, templateId, config) };
+      this.db.prepare('UPDATE talent_slots SET data = ? WHERE id = ?').run(JSON.stringify(stripId(next)), id);
     });
   }
   async bulkDeleteTalentSlots(ids: number[]) {

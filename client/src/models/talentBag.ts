@@ -4,7 +4,7 @@ import { buildBagLayout, type BagSlotMap } from './bagLayout';
 /**
  * 背包「天賦」分頁的格子與順序（`35-inventory-constraints.md` § 35.21）。
  *
- * **只有未安裝的天賦格。** 條件與動作一律內建、不是物品，不進背包
+ * **只有目前天賦配置沒裝的天賦格**（`51-auto-talent.md` § 51.3.2）。 條件與動作一律內建、不是物品，不進背包
  * （`51-auto-talent.md` § 51.5）。
  *
  * 整理是一次性落位（§ 35.8）；位置是清單順序，不是格子索引。
@@ -28,7 +28,7 @@ export function talentBagOrderStorageKey(characterId: number): string {
 }
 
 /** 可動用的格子清單，未套用位置表。同階天賦格堆成一格帶數量 */
-export function buildTalentBagCells(spareSlots: TalentSlot[]): TalentBagCell[] {
+export function buildTalentBagCells(spareSlots: Pick<TalentSlot, 'tier'>[]): TalentBagCell[] {
   return ([1, 2, 3, 4] as const)
     .map(tier => ({ tier, count: spareSlots.filter(s => s.tier === tier).length }))
     .filter(x => x.count > 0);

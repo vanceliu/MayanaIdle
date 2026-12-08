@@ -1,5 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useGameStore, selectEmergencyRetreat, selectActiveTemplate } from '../gameStore';
+import { useTalentStore } from '../talentStore';
+import { db } from '../../testing/testDb';
 import { createDefaultTemplate, DEFAULT_TEMPLATE_ID } from '../../models/scriptTemplate';
 import { DEFAULT_EMERGENCY_RETREAT } from '../../models/scriptEngine';
 import type { EmergencyRetreat } from '../../models/scriptEngine';
@@ -79,5 +81,47 @@ describe('腳本 template：store 行為', () => {
     useGameStore.getState().setActiveTemplate('ghost');
     expect(useGameStore.getState().activeTemplateId).toBe(DEFAULT_TEMPLATE_ID);
     expect(selectActiveTemplate(useGameStore.getState()).id).toBe(DEFAULT_TEMPLATE_ID);
+  });
+
+  describe('天賦格設定跟著分頁（`51-auto-talent.md` § 51.3.2）', () => {
+    const CHAR = 1;
+    let slotId: number;
+
+    beforeEach(async () => {
+      await db.talentSlots.clear();
+      slotId = await db.talentSlots.add({
+        characterId: CHAR, tier: 1,
+        configs: { [DEFAULT_TEMPLATE_ID]: { assignedType: 'combat', order: 0, enabled: true, conditions: [null], action: { ruleId: 'normal_attack', params: null } } },
+      }) as number;
+      await useTalentStore.getState().load(CHAR);
+    });
+
+    const configsOf = () => useTalentStore.getState().records.find(r => r.id === slotId)!.configs;
+
+    it('新增分頁是空白的，預設分頁的天賦格不動', () => {
+      useGameStore.getState().addScriptTemplate();
+      const newId = useGameStore.getState().activeTemplateId;
+
+      expect(configsOf()[newId]).toBeUndefined();
+      expect(configsOf()[DEFAULT_TEMPLATE_ID].assignedType).toBe('combat');
+    });
+
+    it('複製分頁連同天賦格設定一起複製', async () => {
+      useGameStore.getState().duplicateScriptTemplate(DEFAULT_TEMPLATE_ID);
+      const copyId = useGameStore.getState().activeTemplateId;
+
+      await vi.waitFor(() => expect(configsOf()[copyId]).toEqual(configsOf()[DEFAULT_TEMPLATE_ID]));
+    });
+
+    it('刪除分頁時該分頁的天賦格設定一併刪除', async () => {
+      useGameStore.getState().duplicateScriptTemplate(DEFAULT_TEMPLATE_ID);
+      const copyId = useGameStore.getState().activeTemplateId;
+      await vi.waitFor(() => expect(configsOf()[copyId]).toBeDefined());
+
+      useGameStore.getState().removeScriptTemplate(copyId);
+
+      await vi.waitFor(() => expect(configsOf()[copyId]).toBeUndefined());
+      expect(configsOf()[DEFAULT_TEMPLATE_ID]).toBeDefined();
+    });
   });
 });

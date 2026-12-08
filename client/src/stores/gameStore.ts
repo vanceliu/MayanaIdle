@@ -12,7 +12,6 @@ import { settleKillExp } from '../systems/globalRates';
 import { syncTalentSlotGrants, syncCompensations, sendOfflineGoldMail } from '../systems/mailbox';
 import { addHuntGold, isHunting, settleOfflineGold } from '../systems/offlineGold';
 import { rollTalentSlotDrop } from '../systems/talentDrops';
-import { emptyConditions } from '../models/talent';
 import { purgeClaimedMailOnVersionChange } from '../systems/mailbox';
 import { talentPersistentRules, talentVillageRules } from './talentStore';
 import { BUILD_INFO } from '../buildInfo';
@@ -1932,6 +1931,7 @@ export function createGameStore(session: Session) {
     set({ scriptTemplates: [...templates, copy], activeTemplateId: copy.id });
     get().startPersistentLoop();
     persistTemplates(get, session);
+    void session.talent.getState().copyTemplate(source.id, copy.id);
   },
 
   renameScriptTemplate: (id, name) => {
@@ -1952,6 +1952,7 @@ export function createGameStore(session: Session) {
     set({ scriptTemplates: remaining, activeTemplateId: activeId });
     get().startPersistentLoop();
     persistTemplates(get, session);
+    void session.talent.getState().dropTemplate(id);
   },
 
   startPersistentLoop: () => {
@@ -3571,16 +3572,7 @@ export function processMonsterDeath(
     const talentSlotTier = withDrops ? rollTalentSlotDrop(areaLevel, rank, rates.drop) : null;
     const talentLogs: string[] = [];
     if (char.id && talentSlotTier !== null) {
-      await session.repo.addTalentSlot({
-        characterId: char.id,
-        tier: talentSlotTier,
-        assignedType: null,
-        templateId: null,
-        order: null,
-        enabled: true,
-        conditions: emptyConditions(talentSlotTier),
-        action: null,
-      });
+      await session.repo.addTalentSlot({ characterId: char.id, tier: talentSlotTier, configs: {} });
       talentLogs.push(`獲得天賦格（T${talentSlotTier}）`);
       // 掉落只寫 DB，天賦面板與背包分頁讀的是 store，不重載就要等下次載入角色才看得到
       await session.talent.getState().load(char.id);

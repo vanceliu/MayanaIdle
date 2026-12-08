@@ -357,9 +357,14 @@ seed 資料，運行期不查 DB。一律**用 id 查表，不可用名字查**�
 | `id` | 天賦格 id |
 | `characterId` | 持有角色。**不跨角色轉移**，不進倉庫表 |
 | `tier` | T1~T4，決定總格數（2~5，`51-auto-talent.md` § 51.3） |
-| `assignedType` | 指派給哪個類型：`combat`／`persistent`／`supply`。**null ＝ 未安裝** |
-| `templateId` | 屬於哪一組天賦配置。未安裝時為 null |
-| `order` | 判定順序。未安裝時為 null |
+| `configs` | 依天賦配置分開的安裝與設定：`templateId` → 該配置的設定（見下表）。沒有該鍵＝該配置沒裝過 |
+
+天賦格在一份天賦配置的設定：
+
+| 欄位 | 說明 |
+|---|---|
+| `assignedType` | 指派給哪個類型：`combat`／`persistent`／`supply`。**null ＝ 這份配置沒安裝** |
+| `order` | 判定順序。沒安裝時為 null |
 | `enabled` | 啟用／停用 |
 | `conditions` | 條件槽陣列，每項為 `{ ruleId, params }`。長度＝`tier`－`extraActions` 長度，空槽為 null |
 | `action` | 第 1 個動作槽 `{ ruleId, params }`，未設為 null |
@@ -369,13 +374,15 @@ seed 資料，運行期不查 DB。一律**用 id 查表，不可用名字查**�
 各自帶不同 `params`（`51-auto-talent.md` § 51.5.1）。
 `params` 內的技能與道具指涉**一律存 id**（§ 99.1 第 7 條）。
 
-**未安裝的天賦格躺在背包「天賦」分頁，不進判定**（`51-auto-talent.md` § 51.3.4）。
-安裝＝指派類型。改類型走拆下再安裝，拆下時 `assignedType`／`templateId`／`order`
-一併清回 null，`conditions`／`action`／`extraActions` **原樣保留**，重新安裝到同類型即復原。
+**這份配置沒裝的天賦格列在背包「天賦」分頁，不進這份配置的判定**（`51-auto-talent.md` § 51.3.4）。
+安裝＝在該配置指派類型。拆下時該配置的 `assignedType`／`order` 清回 null，
+`conditions`／`action`／`extraActions` **原樣保留**，在同一份配置重新安裝到同類型即復原。
 
-`templateId` 是單一值 —— **同一個天賦格不可能同時在兩份天賦配置裡**。
-安裝一個已屬於別份配置的天賦格等於搬家，那一份就少一格
-（`51-auto-talent.md` § 51.3.2）。
+**每份配置各存一份，互不影響** —— 同一個天賦格可以同時裝在每一份配置（`51-auto-talent.md` § 51.3.2）。
+複製配置時複製該鍵，刪除配置時刪除該鍵。合成只吃每份配置都沒安裝的天賦格（§ 51.5.2）。
+
+舊資料（頂層的 `assignedType`／`templateId`／`order`／`enabled`／`conditions`／`action`／`extraActions`）
+讀取時轉成 `configs`：有 `templateId` 者放在該鍵；沒安裝但有設定者放在預設配置、未安裝。
 
 ### 天賦配置
 

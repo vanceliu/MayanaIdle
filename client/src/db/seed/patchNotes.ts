@@ -8,6 +8,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.9.17',
+    date: '2026-12-08',
+    changes: [
+      '天賦頁改為切換設定：每頁各自安裝天賦格，持有的天賦格每頁都能全部裝上',
+      '修正在新天賦頁安裝天賦時，其他天賦頁的天賦會跟著減少',
+      '複製天賦頁會連同天賦格設定一起複製',
+      '天賦合成只使用每一頁都沒安裝的天賦格',
+    ],
+  },
+  {
     version: '0.9.16',
     date: '2026-12-04',
     changes: [
@@ -43,16 +53,6 @@ export const PATCH_NOTES: PatchNote[] = [
     date: '2026-11-26',
     changes: [
       '穩定度修正',
-    ],
-  },
-  {
-    version: '0.9.12',
-    date: '2026-11-25',
-    changes: [
-      'Wiki 鐵匠鋪新增「獨特製作」配方表',
-      'Wiki 詳細頁可返回上一頁',
-      '修正突進技能（背刺、衝鋒突進）遇障礙物時卡住不動',
-      '走不到的怪物會暫時略過，改打下一隻',
     ],
   },
 ];

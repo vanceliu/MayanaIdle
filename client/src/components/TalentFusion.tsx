@@ -1,4 +1,5 @@
 import { useTalentStore, uninstalledSlots } from '../stores/talentStore';
+import { useGameStore } from '../stores/gameStore';
 import { FUSE_INPUT_COUNT, type TalentSlotTier } from '../models/talent';
 
 /**
@@ -10,10 +11,11 @@ import { FUSE_INPUT_COUNT, type TalentSlotTier } from '../models/talent';
  * 不需要 NPC、不限地點、不收金幣，且**必定成功**：純換算、產物確定。
  */
 export function TalentFusion() {
-  const slots = useTalentStore(s => s.slots);
+  const records = useTalentStore(s => s.records);
   const fuseSlots = useTalentStore(s => s.fuseSlots);
-  // 合成只吃完全沒安裝的，不會去拆別份配置（§ 51.5.2）
-  const spare = uninstalledSlots(slots);
+  const templates = useGameStore(s => s.scriptTemplates);
+  // 合成只吃每份配置都沒安裝的（§ 51.5.2）
+  const spare = uninstalledSlots(records, templates.map(t => t.id));
 
   return (
     <div className="talent-fusion">
@@ -42,7 +44,7 @@ export function TalentFusion() {
           })}
         </div>
         <p className="fusion-note">
-          只使用未安裝的天賦格。
+          只使用每份天賦配置都沒安裝的天賦格。
         </p>
       </section>
     </div>

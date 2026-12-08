@@ -9,7 +9,7 @@ import type { LegacyArchive, LegacyArchiveSummary } from '../models/legacyArchiv
 import type { GameRepository } from './repository';
 import type { Character } from '../models/character';
 import type { EquipmentInstance, EquipmentTemplate } from '../models/equipment';
-import type { TalentSlot } from '../models/talent';
+import { withConfig, type TalentSlotConfig, type TalentSlotRecord } from '../models/talent';
 import type { Mail } from '../models/mailbox';
 import type { WarehouseEntry, CharacterBagEntry, UserEntry } from './rowTypes';
 import { bagLayoutStorageKey } from '../models/bagLayout';
@@ -163,12 +163,13 @@ export class MemoryRepository implements GameRepository {
     return this.talentSlots.rows().filter(t => t.characterId === characterId).length;
   }
 
-  async addTalentSlot(slot: TalentSlot) {
+  async addTalentSlot(slot: TalentSlotRecord) {
     return this.talentSlots.add(slot);
   }
 
-  async updateTalentSlot(id: number, changes: Partial<TalentSlot>) {
-    await this.talentSlots.update(id, changes);
+  async setTalentSlotConfig(id: number, templateId: string, config: TalentSlotConfig | null) {
+    const current = await this.talentSlots.get(id);
+    if (current) await this.talentSlots.update(id, { configs: withConfig(current.configs, templateId, config) });
   }
 
   async bulkDeleteTalentSlots(ids: number[]) {

@@ -11,7 +11,7 @@
 import type { Character } from '../models/character';
 import type { EquipmentInstance, EquipmentTemplate } from '../models/equipment';
 import type { MonsterTemplate } from '../models/monster';
-import type { TalentSlot } from '../models/talent';
+import type { TalentSlotRecord } from '../models/talent';
 import type { Mail } from '../models/mailbox';
 import type { UserEntry, WarehouseEntry, DropTableEntry, BossDropTableEntry, CharacterBagEntry } from './rowTypes';
 import type { ItemDefinition } from '../models/items';
@@ -221,7 +221,7 @@ export class MemoryDb {
   readonly characterBag = new MemoryTable<CharacterBagEntry>();
   readonly warehouses = new MemoryTable<WarehouseEntry>();
   readonly warehouseGold = new GoldTable();
-  readonly talentSlots = new MemoryTable<TalentSlot>();
+  readonly talentSlots = new MemoryTable<TalentSlotRecord>();
   /** (characterId, sourceKey) 唯一（`52-mailbox.md` § 52.7.1），與 SQLite 的唯一索引一致 */
   readonly mailbox = new MemoryTable<Mail>([], m => `${m.characterId}/${m.sourceKey}`);
   readonly equipmentTemplates = new MemoryTable<EquipmentTemplate>(EQUIPMENT_SEEDS as EquipmentTemplate[]);

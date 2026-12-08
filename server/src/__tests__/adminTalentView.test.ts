@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { buildTalentView } from '../adminTalentView';
-import type { TalentSlot } from '../../../client/src/models/talent';
+import { normalizeTalentSlotRecord, type TalentSlot, type TalentSlotRecord } from '../../../client/src/models/talent';
 import { DEFAULT_AFTER_COMBAT_THRESHOLDS } from '../../../client/src/models/scriptEngine';
 import { ALL_TOWN_SCROLLS } from '../../../client/src/models/townScroll';
 
-const slot = (over: Partial<TalentSlot>): TalentSlot => ({
+/** 單一配置的天賦格，寫法同檢視；轉成實體 */
+const slot = (over: Partial<TalentSlot>): TalentSlotRecord => normalizeTalentSlotRecord({
   characterId: 1, tier: 1, assignedType: 'combat', templateId: 'default', order: 0, enabled: true, conditions: [null], action: null, ...over,
-});
+}, 'default');
 const retreat = { enabled: true, hpThreshold: 15, action: 'flee_town' as const };
 
 describe('管理介面角色查詢的天賦配置（`97-selfhosted-server.md` § 97.8）', () => {
@@ -33,6 +34,20 @@ describe('管理介面角色查詢的天賦配置（`97-selfhosted-server.md` §
     expect(main.types[1].slots.map(s => s.actions[0]?.name)).toEqual(['施放攻擊技能', '普通攻擊']);
     expect(main.types[1].slots[0].actions[0]?.params).toEqual(['盾擊']);
     expect(main.types[0].slots).toEqual([]);
+    expect(boss.types[0].slots).toHaveLength(1);
+    expect(view.uninstalled).toBe(1);
+  });
+
+  it('同一格裝在兩份配置：兩份各列一次；未安裝只算每份配置都沒裝的', () => {
+    const conf = { order: 0, enabled: true, conditions: [null], action: null };
+    const view = buildTalentView([
+      { characterId: 1, tier: 1, configs: { default: { ...conf, assignedType: 'combat' }, boss: { ...conf, assignedType: 'persistent' } } },
+      { characterId: 1, tier: 1, configs: { gone: { ...conf, assignedType: 'combat' } } },
+    ], {
+      scriptTemplates: [{ id: 'default', name: '預設', emergencyRetreat: retreat }, { id: 'boss', name: '打王', emergencyRetreat: retreat }],
+    });
+    const [main, boss] = view.templates;
+    expect(main.types[1].slots).toHaveLength(1);
     expect(boss.types[0].slots).toHaveLength(1);
     expect(view.uninstalled).toBe(1);
   });

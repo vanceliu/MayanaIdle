@@ -120,10 +120,38 @@ export interface TalentSlotEntry {
 }
 
 /**
- * 天賦格（`18-data-schema.md` § 18.9）。**自動天賦唯一的實例。**
+ * 天賦格在一份天賦配置的安裝與設定（`18-data-schema.md` § 18.9）。
+ * 每份配置各存一份，互不影響（§ 51.3.2）。
+ */
+export interface TalentSlotConfig {
+  /** 這份配置指派的類型。**null ＝ 這份配置沒安裝** */
+  assignedType: TalentType | null;
+  /** 判定順序。沒安裝時為 null */
+  order: number | null;
+  enabled: boolean;
+  /** 拆下時原樣保留，在同一份配置重新安裝到同類型即復原（§ 51.3.4） */
+  conditions: (TalentSlotEntry | null)[];
+  action: TalentSlotEntry | null;
+  extraActions?: (TalentSlotEntry | null)[];
+}
+
+/**
+ * 天賦格實體（`18-data-schema.md` § 18.9）。**自動天賦唯一的實例**，持有與合成的單位。
  *
- * **取得後不會自動生效**（§ 51.3.4）：先以未安裝狀態躺在背包「天賦」分頁，
- * 玩家在天賦面板安裝並指定類型後才進入判定。
+ * **取得後不會自動生效**（§ 51.3.4）：先以未安裝狀態列在背包「天賦」分頁，
+ * 玩家在天賦面板安裝並指定類型後才進入該配置的判定。
+ */
+export interface TalentSlotRecord {
+  id?: number;
+  characterId: number;
+  tier: TalentSlotTier;
+  /** `templateId` → 該配置的設定。沒有該鍵＝該配置沒裝過 */
+  configs: Record<string, TalentSlotConfig>;
+}
+
+/**
+ * 天賦格在一份天賦配置的檢視：實體 ＋ 該配置的設定。
+ * 判定、編輯器、後台檢視吃這個；寫入走 `TalentSlotRecord.configs`。
  */
 export interface TalentSlot {
   id?: number;
@@ -188,6 +216,90 @@ export function isSlotPristine(slot: TalentSlot): boolean {
 /** 預設分配的空白條件槽陣列。天賦格新建與 tier 變動時用 */
 export function emptyConditions(tier: TalentSlotTier): (TalentSlotEntry | null)[] {
   return Array.from({ length: defaultConditionCount(tier) }, () => null);
+}
+
+/** 這份配置第一次裝這格時的設定：空白、預設分配（§ 51.3.2） */
+export function blankConfig(tier: TalentSlotTier): TalentSlotConfig {
+  return { assignedType: null, order: null, enabled: true, conditions: emptyConditions(tier), action: null, extraActions: [] };
+}
+
+/** 天賦格在這份配置的檢視；沒裝過就是空白設定 */
+export function slotView(record: TalentSlotRecord, templateId: string): TalentSlot {
+  const config = record.configs[templateId] ?? blankConfig(record.tier);
+  return {
+    id: record.id,
+    characterId: record.characterId,
+    tier: record.tier,
+    assignedType: config.assignedType,
+    templateId: config.assignedType === null ? null : templateId,
+    order: config.order,
+    enabled: config.enabled,
+    conditions: config.conditions,
+    action: config.action,
+    extraActions: config.extraActions ?? [],
+  };
+}
+
+/** 檢視 → 該配置的設定 */
+export function configOf(slot: Pick<TalentSlot, 'assignedType' | 'order' | 'enabled' | 'conditions' | 'action' | 'extraActions'>): TalentSlotConfig {
+  return {
+    assignedType: slot.assignedType,
+    order: slot.order,
+    enabled: slot.enabled,
+    conditions: slot.conditions,
+    action: slot.action,
+    extraActions: slot.extraActions ?? [],
+  };
+}
+
+/** 所有配置裡已安裝的檢視，每個（天賦格, 配置）一筆 */
+export function installedViews(records: TalentSlotRecord[]): TalentSlot[] {
+  return records.flatMap(r =>
+    Object.entries(r.configs)
+      .filter(([, c]) => c.assignedType !== null)
+      .map(([templateId]) => slotView(r, templateId)),
+  );
+}
+
+export function isInstalledIn(record: TalentSlotRecord, templateId: string): boolean {
+  return (record.configs[templateId]?.assignedType ?? null) !== null;
+}
+
+/** 在 `templateIds` 任一份配置裡有安裝。不存在的配置不算（§ 51.5.2） */
+export function isInstalledInAny(record: TalentSlotRecord, templateIds: readonly string[]): boolean {
+  return templateIds.some(id => isInstalledIn(record, id));
+}
+
+/** 換掉一份配置的設定；`config` 為 null ＝ 刪除該鍵 */
+export function withConfig(
+  configs: Record<string, TalentSlotConfig>,
+  templateId: string,
+  config: TalentSlotConfig | null,
+): Record<string, TalentSlotConfig> {
+  const next = { ...configs };
+  if (config === null) delete next[templateId];
+  else next[templateId] = config;
+  return next;
+}
+
+type LegacyTalentSlot = Omit<TalentSlot, 'id'> & { id?: number };
+
+/**
+ * 讀取時把舊資料（頂層一份設定）轉成 `configs`（`18-data-schema.md` § 18.9）：
+ * 有 `templateId` 放在該鍵；沒安裝但有設定放在預設配置、未安裝。
+ */
+export function normalizeTalentSlotRecord(raw: TalentSlotRecord | LegacyTalentSlot, defaultTemplateId: string): TalentSlotRecord {
+  if ('configs' in raw && raw.configs) {
+    return { id: raw.id, characterId: raw.characterId, tier: raw.tier, configs: raw.configs };
+  }
+  const legacy = raw as LegacyTalentSlot;
+  const base = { id: legacy.id, characterId: legacy.characterId, tier: legacy.tier };
+  const config = configOf(legacy);
+  if (legacy.assignedType !== null && legacy.templateId !== null) {
+    return { ...base, configs: { [legacy.templateId]: config } };
+  }
+  if (isSlotPristine({ ...legacy, assignedType: null })) return { ...base, configs: {} };
+  return { ...base, configs: { [defaultTemplateId]: { ...config, assignedType: null, order: null } } };
 }
 
 // === 取得 ===

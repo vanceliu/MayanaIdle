@@ -123,13 +123,13 @@ describe('天賦掉落與 store 同步', () => {
     // 模擬玩家已經在遊戲裡：起始配置載完才開打
     await talentInitReady();
     const characterId = useGameStore.getState().character!.id!;
-    const before = useTalentStore.getState().slots.length;
+    const before = useTalentStore.getState().records.length;
 
     await killBoss();
 
     const dbSlots = await db.talentSlots.where('characterId').equals(characterId).count();
     expect(dbSlots).toBeGreaterThan(before);
-    expect(useTalentStore.getState().slots).toHaveLength(dbSlots);
+    expect(useTalentStore.getState().records).toHaveLength(dbSlots);
   });
 
   it('擊殺後 store 與 DB 完全一致', async () => {
@@ -140,6 +140,6 @@ describe('天賦掉落與 store 同步', () => {
     const characterId = useGameStore.getState().character!.id!;
     const dbSlots = await db.talentSlots.where('characterId').equals(characterId).count();
 
-    expect(useTalentStore.getState().slots).toHaveLength(dbSlots);
+    expect(useTalentStore.getState().records).toHaveLength(dbSlots);
   });
 });

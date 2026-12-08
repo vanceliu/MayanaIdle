@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { TalentTypeEditor } from '../TalentEditor';
 import { useGameStore } from '../../stores/gameStore';
 import { useTalentStore } from '../../stores/talentStore';
-import type { TalentSlot, TalentSlotEntry, TalentSlotTier, TalentType } from '../../models/talent';
+import type { TalentSlot, TalentSlotEntry, TalentSlotRecord, TalentSlotTier, TalentType } from '../../models/talent';
 
 vi.mock('../../hooks/useEquipmentTemplates', () => ({
   useEquipmentTemplates: () => [],
@@ -102,11 +102,8 @@ describe('天賦編輯器的多個動作', () => {
   });
 
   it('安裝選單寫總格數；戰鬥、常駐的 T3 起標「可分配」，補給不標', () => {
-    const spare = (id: number, tier: TalentSlotTier): TalentSlot => ({
-      id, characterId: 1, tier, assignedType: null, templateId: null, order: null, enabled: true,
-      conditions: [], action: null,
-    });
-    useTalentStore.setState({ characterId: 1, slots: [spare(11, 1), spare(12, 3)] } as never);
+    const spare = (id: number, tier: TalentSlotTier): TalentSlotRecord => ({ id, characterId: 1, tier, configs: {} });
+    useTalentStore.setState({ characterId: 1, records: [spare(11, 1), spare(12, 3)], slots: [] } as never);
     const { unmount } = render(<TalentTypeEditor type="combat" />);
     fireEvent.click(screen.getByTitle('安裝天賦格到「戰鬥」'));
     expect(screen.getByText('共 2 格')).toBeDefined();

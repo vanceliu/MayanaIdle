@@ -192,11 +192,11 @@ describe('擁有權檢查', () => {
       const attacker = await enter('Attacker');
       await vi.waitFor(async () => expect((await repo.listTalentSlots(victim.characterId)).length).toBeGreaterThan(0));
       const [slot] = await repo.listTalentSlots(victim.characterId);
-      expect(slot.assignedType).not.toBeNull();
+      expect(slot.configs.default?.assignedType).not.toBeNull();
 
       await attacker.act('talent', 'uninstallSlot', slot.id);
 
-      expect((await repo.listTalentSlots(victim.characterId))[0].assignedType).toBe(slot.assignedType);
+      expect((await repo.listTalentSlots(victim.characterId))[0].configs).toEqual(slot.configs);
     });
   });
 

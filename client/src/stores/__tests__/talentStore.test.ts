@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 // 安裝時驗證天賦配置存在，需要 game store 掛上 session
-import '../gameStore';
+import { useGameStore } from '../gameStore';
 import { db } from '../../testing/testDb';
 import {
   useTalentStore,
@@ -12,11 +12,13 @@ import {
   STARTING_SLOT_COUNT,
   emptyConditions,
   isSlotInstalled,
+  slotView,
   type TalentSlot,
   type TalentSlotTier,
   type TalentType,
 } from '../../models/talent';
 import { STARTING_LAYOUT } from '../../db/seed/talentSeeds';
+import { createDefaultTemplate, createScriptTemplate } from '../../models/scriptTemplate';
 
 const CHAR = 1;
 
@@ -29,22 +31,28 @@ async function addSlot(
   return await db.talentSlots.add({
     characterId: CHAR,
     tier,
-    assignedType: type,
-    templateId: type === null ? null : templateId,
-    order: type === null ? null : 0,
-    enabled: true,
-    conditions: emptyConditions(tier),
-    action: null,
+    configs: type === null ? {} : {
+      [templateId]: { assignedType: type, order: 0, enabled: true, conditions: emptyConditions(tier), action: null },
+    },
   }) as number;
 }
 
 const load = () => useTalentStore.getState().load(CHAR);
-const slotById = (id: number) => useTalentStore.getState().slots.find(s => s.id === id)!;
+const recordById = (id: number) => useTalentStore.getState().records.find(r => r.id === id)!;
+const slotById = (id: number, templateId = 'default') => slotView(recordById(id), templateId);
+
+function useTemplates(...ids: string[]) {
+  useGameStore.setState({
+    scriptTemplates: [createDefaultTemplate(), ...ids.map(id => createScriptTemplate(id, id))],
+    activeTemplateId: 'default',
+  });
+}
 
 describe('talentStore（`51-auto-talent.md`）', () => {
   beforeEach(async () => {
     await db.talentSlots.clear();
-    useTalentStore.setState({ characterId: null, slots: [] });
+    useTalentStore.setState({ characterId: null, records: [], slots: [] });
+    useTemplates();
   });
 
   describe('起始配置（§ 51.3.3、§ 51.7）', () => {
@@ -248,6 +256,7 @@ describe('talentStore（`51-auto-talent.md`）', () => {
       await load();
       await useTalentStore.getState().setEntry(id, null, 'normal_attack');
 
+      await useTalentStore.getState().uninstallSlot(id);
       await useTalentStore.getState().installSlot(id, 'supply', 'default');
 
       expect(slotById(id).action).toBeNull();
@@ -258,6 +267,7 @@ describe('talentStore（`51-auto-talent.md`）', () => {
       await load();
       await useTalentStore.getState().setEntry(id, 0, 'hp_below');
 
+      await useTalentStore.getState().uninstallSlot(id);
       await useTalentStore.getState().installSlot(id, 'persistent', 'default');
 
       expect(slotById(id).conditions[0]?.ruleId).toBe('hp_below');
@@ -273,10 +283,10 @@ describe('talentStore（`51-auto-talent.md`）', () => {
       const produced = await useTalentStore.getState().fuseSlots(1);
 
       expect(produced?.tier).toBe(2);
-      const { slots } = useTalentStore.getState();
-      expect(slots).toHaveLength(1);
-      expect(slots[0].tier).toBe(2);
-      expect(slots[0].conditions).toHaveLength(2);
+      const { records } = useTalentStore.getState();
+      expect(records).toHaveLength(1);
+      expect(records[0].tier).toBe(2);
+      expect(slotView(records[0], 'default').conditions).toHaveLength(2);
     });
 
     it('已安裝的格子不能拿去合成', async () => {
@@ -285,7 +295,7 @@ describe('talentStore（`51-auto-talent.md`）', () => {
       await load();
 
       expect(await useTalentStore.getState().fuseSlots(1)).toBeNull();
-      expect(useTalentStore.getState().slots).toHaveLength(2);
+      expect(useTalentStore.getState().records).toHaveLength(2);
     });
 
     it('T4 是上限，不再合成', async () => {
@@ -341,8 +351,8 @@ describe('talentStore（`51-auto-talent.md`）', () => {
       ids = [];
       for (let i = 0; i < 3; i++) {
         const id = await db.talentSlots.add({
-          characterId: CHAR, tier: 1, assignedType: 'combat', templateId: 'default',
-          order: i, enabled: true, conditions: [null], action: null,
+          characterId: CHAR, tier: 1,
+          configs: { default: { assignedType: 'combat', order: i, enabled: true, conditions: [null], action: null } },
         }) as number;
         ids.push(id);
       }
@@ -492,60 +502,129 @@ describe('talentStore（`51-auto-talent.md`）', () => {
       await store().addActionSlot(id);
       await store().setEntry(id, { action: 1 }, 'normal_attack');
 
+      await store().uninstallSlot(id);
       await store().installSlot(id, 'persistent', 'default');
       expect(slotById(id).extraActions).toEqual([null]);
       expect(slotById(id).conditions).toHaveLength(2);
 
       await store().setEntry(id, { action: 1 }, 'potion');
+      await store().uninstallSlot(id);
       await store().installSlot(id, 'supply', 'default');
       expect(slotById(id).extraActions).toEqual([]);
       expect(slotById(id).conditions).toHaveLength(3);
     });
   });
 
-  describe('天賦配置之間的換裝（§ 51.3.2）', () => {
-    it('別份配置佔用的天賦格，在這一頁算可動用；本頁用掉的不算', async () => {
-      const here = await addSlot(1, 'combat', 'default');
-      const there = await addSlot(1, 'combat', 'other');
-      const spare = await addSlot(1);
+  describe('天賦配置是設定切換（§ 51.3.2）', () => {
+    beforeEach(() => useTemplates('other'));
+
+    it('新配置裝天賦格，預設配置不少格', async () => {
+      const ids = [await addSlot(1, 'combat'), await addSlot(1, 'combat')];
       await load();
 
-      const ids = availableSlots(useTalentStore.getState().slots, 'default').map(s => s.id);
+      for (const id of ids) await useTalentStore.getState().installSlot(id, 'persistent', 'other');
 
-      expect(ids).toContain(there);
-      expect(ids).toContain(spare);
+      const { slots } = useTalentStore.getState();
+      expect(slots.filter(s => s.templateId === 'default')).toHaveLength(2);
+      expect(slots.filter(s => s.templateId === 'other')).toHaveLength(2);
+      expect(slotById(ids[0], 'default').assignedType).toBe('combat');
+      expect(slotById(ids[0], 'other').assignedType).toBe('persistent');
+    });
+
+    it('新配置第一次裝的格子從空白開始，不帶其他配置的設定', async () => {
+      const id = await addSlot(1, 'combat');
+      await load();
+      await useTalentStore.getState().setEntry(id, null, 'normal_attack');
+
+      await useTalentStore.getState().installSlot(id, 'combat', 'other');
+
+      expect(slotById(id, 'other').action).toBeNull();
+      expect(slotById(id, 'default').action?.ruleId).toBe('normal_attack');
+    });
+
+    it('編輯只作用在使用中的配置', async () => {
+      const id = await addSlot(1, 'combat');
+      await load();
+      await useTalentStore.getState().installSlot(id, 'combat', 'other');
+      useGameStore.setState({ activeTemplateId: 'other' });
+
+      await useTalentStore.getState().setEntry(id, null, 'wait');
+      await useTalentStore.getState().uninstallSlot(id);
+
+      expect(isSlotInstalled(slotById(id, 'other'))).toBe(false);
+      expect(slotById(id, 'other').action?.ruleId).toBe('wait');
+      expect(isSlotInstalled(slotById(id, 'default'))).toBe(true);
+      expect(slotById(id, 'default').action).toBeNull();
+    });
+
+    it('這份配置已裝的不能再裝一次', async () => {
+      const id = await addSlot(1, 'combat');
+      await load();
+
+      await useTalentStore.getState().installSlot(id, 'persistent', 'default');
+
+      expect(slotById(id).assignedType).toBe('combat');
+    });
+
+    it('背包列出這份配置沒裝的；已裝在其他配置的排前面，每份都沒裝的留給合成', async () => {
+      const here = await addSlot(1, 'combat', 'default');
+      const idle = await addSlot(1);
+      const there = await addSlot(1, 'combat', 'other');
+      await load();
+
+      const ids = availableSlots(useTalentStore.getState().records, 'default').map(r => r.id);
+
+      expect(ids).toEqual([there, idle]);
       expect(ids).not.toContain(here);
     });
 
-    /* 全新的排前面：手上有閒置格時不該去動別份配置 */
-    it('全新的排在別份配置佔用的前面', async () => {
-      await addSlot(1, 'combat', 'other');
-      const spare = await addSlot(1);
+    it('合成只吃每份配置都沒安裝的；裝在任一份就不算材料', async () => {
+      await addSlot(1, 'combat', 'default');
+      await addSlot(1, 'combat', 'default');
       await load();
 
-      const ids = availableSlots(useTalentStore.getState().slots, 'default').map(s => s.id);
-
-      expect(ids[0]).toBe(spare);
-    });
-
-    it('把別份配置的天賦格裝過來＝搬家，設定跟著走', async () => {
-      const there = await addSlot(1, 'combat', 'other');
-      await load();
-      await useTalentStore.getState().setEntry(there, null, 'normal_attack');
-
-      await useTalentStore.getState().installSlot(there, 'combat', 'default');
-
-      expect(slotById(there).templateId).toBe('default');
-      expect(slotById(there).action?.ruleId).toBe('normal_attack');
-    });
-
-    it('合成只吃完全沒安裝的，不會去拆別份配置', async () => {
-      await addSlot(1, 'combat', 'other');
-      await addSlot(1, 'combat', 'other');
-      await load();
-
-      expect(uninstalledSlots(useTalentStore.getState().slots)).toHaveLength(0);
+      useGameStore.setState({ activeTemplateId: 'other' });
+      expect(uninstalledSlots(useTalentStore.getState().records, ['default', 'other'])).toHaveLength(0);
       expect(await useTalentStore.getState().fuseSlots(1)).toBeNull();
+      expect(useTalentStore.getState().records).toHaveLength(2);
+    });
+
+    it('同 tier 未安裝的不足 2 個不能合成', async () => {
+      await addSlot(1, 'combat', 'other');
+      await addSlot(1);
+      await load();
+
+      expect(await useTalentStore.getState().fuseSlots(1)).toBeNull();
+    });
+
+    it('已刪除配置上的舊設定不擋合成', async () => {
+      await addSlot(1, 'combat', 'gone');
+      await addSlot(1, 'combat', 'gone');
+      await load();
+
+      expect((await useTalentStore.getState().fuseSlots(1))?.tier).toBe(2);
+    });
+
+    it('複製配置連同天賦格設定一起複製', async () => {
+      const id = await addSlot(1, 'combat');
+      await load();
+      await useTalentStore.getState().setEntry(id, null, 'normal_attack');
+
+      await useTalentStore.getState().copyTemplate('default', 'other');
+
+      expect(slotById(id, 'other').assignedType).toBe('combat');
+      expect(slotById(id, 'other').action?.ruleId).toBe('normal_attack');
+    });
+
+    it('刪除配置時該配置的設定一併刪除，其他配置不動', async () => {
+      const id = await addSlot(1, 'combat');
+      await load();
+      await useTalentStore.getState().installSlot(id, 'supply', 'other');
+
+      await useTalentStore.getState().dropTemplate('other');
+
+      expect(recordById(id).configs.other).toBeUndefined();
+      expect(slotById(id).assignedType).toBe('combat');
     });
   });
 
@@ -555,6 +634,7 @@ describe('talentStore（`51-auto-talent.md`）', () => {
 
     useTalentStore.getState().reset();
 
+    expect(useTalentStore.getState().records).toEqual([]);
     expect(useTalentStore.getState().slots).toEqual([]);
     expect(useTalentStore.getState().characterId).toBeNull();
   });
@@ -563,7 +643,7 @@ describe('talentStore（`51-auto-talent.md`）', () => {
 describe('舊角色遷移（`51-auto-talent.md` § 51.9）', () => {
   beforeEach(async () => {
     await db.talentSlots.clear();
-    useTalentStore.setState({ characterId: null, slots: [] });
+    useTalentStore.setState({ characterId: null, records: [], slots: [] });
   });
 
   it('沒有天賦資料的舊角色，載入時直接拿到預設配置', async () => {
@@ -576,10 +656,7 @@ describe('舊角色遷移（`51-auto-talent.md` § 51.9）', () => {
   });
 
   it('已經有天賦資料的角色不會被重置', async () => {
-    await db.talentSlots.add({
-      characterId: CHAR, tier: 3, assignedType: null, templateId: null, order: null,
-      enabled: true, conditions: emptyConditions(3), action: null,
-    });
+    await db.talentSlots.add({ characterId: CHAR, tier: 3, configs: {} });
 
     await useTalentStore.getState().grantStartingIfEmpty(CHAR);
 

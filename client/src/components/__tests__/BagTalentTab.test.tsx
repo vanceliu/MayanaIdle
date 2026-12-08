@@ -5,7 +5,7 @@ import { useGameStore } from '../../stores/gameStore';
 import { useTalentStore } from '../../stores/talentStore';
 import { talentBagOrderStorageKey } from '../../models/talentBag';
 import { rowsForSlots } from '../BagGrid';
-import { emptyConditions, type TalentSlot, type TalentSlotTier } from '../../models/talent';
+import type { TalentSlotRecord, TalentSlotTier } from '../../models/talent';
 
 vi.mock('../../hooks/useEquipmentTemplates', () => ({
   useEquipmentTemplates: () => [],
@@ -17,18 +17,8 @@ vi.mock('../../hooks/useEquipmentTemplates', () => ({
 
 const CHAR = 1;
 
-function slot(id: number, tier: TalentSlotTier): TalentSlot {
-  return {
-    id,
-    characterId: CHAR,
-    tier,
-    assignedType: null,
-    templateId: null,
-    order: null,
-    enabled: true,
-    conditions: emptyConditions(tier),
-    action: null,
-  };
+function slot(id: number, tier: TalentSlotTier): TalentSlotRecord {
+  return { id, characterId: CHAR, tier, configs: {} };
 }
 
 /** 重開面板：位置是否持久化，只有關掉再開才驗得出來 */
@@ -50,7 +40,7 @@ describe('背包「天賦」分頁（§ 35.21）', () => {
     // 取得順序刻意亂序：低階在高階之前
     useTalentStore.setState({
       characterId: CHAR,
-      slots: [slot(1, 1), slot(2, 1), slot(3, 3), slot(4, 2)],
+      records: [slot(1, 1), slot(2, 1), slot(3, 3), slot(4, 2)],
     });
   });
 
@@ -96,7 +86,7 @@ describe('背包「天賦」分頁（§ 35.21）', () => {
     fireEvent.click(screen.getByRole('button', { name: '整理' }));
 
     useTalentStore.setState({
-      slots: [slot(1, 1), slot(2, 1), slot(3, 3), slot(4, 2), slot(5, 4)],
+      records: [slot(1, 1), slot(2, 1), slot(3, 3), slot(4, 2), slot(5, 4)],
     });
     openTalentTab();
     expect(cells()).toEqual(['T3', 'T2', 'T1', 'T4']);

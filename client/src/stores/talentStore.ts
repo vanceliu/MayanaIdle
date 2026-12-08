@@ -15,16 +15,22 @@ import {
   TALENT_TYPES,
   actionSlotCount,
   conditionSlotCount,
+  configOf,
   defaultConditionCount,
-  emptyConditions,
+  installedViews,
+  isInstalledIn,
+  isInstalledInAny,
   isSlotInstalled,
   slotActions,
+  slotView,
   supportsExtraActions,
   type TalentSlot,
   type TalentSlotEntry,
+  type TalentSlotRecord,
   type TalentSlotTier,
   type TalentType,
 } from '../models/talent';
+import { DEFAULT_TEMPLATE_ID } from '../models/scriptTemplate';
 import { STARTING_LAYOUT, getTalentRuleDef } from '../db/seed/talentSeeds';
 import { defaultParams, sanitizeParams } from '../models/talentParams';
 import { buildCombatRules, buildPersistentRules, buildVillageRules } from '../systems/talentRules';
@@ -34,6 +40,9 @@ import { defaultSession, type Session } from './session';
 
 export interface TalentState {
   characterId: number | null;
+  /** 持有的天賦格實體（§ 51.3.2） */
+  records: TalentSlotRecord[];
+  /** 各配置已安裝的檢視，每個（天賦格, 配置）一筆。由 `records` 導出 */
   slots: TalentSlot[];
 
   load: (characterId: number) => Promise<void>;
@@ -54,7 +63,12 @@ export interface TalentState {
   /** 第 `actionIndex`＋1 個動作槽（≥ 1）→ 條件槽，補在條件列最後，該動作槽的內容清除 */
   removeActionSlot: (slotId: number, actionIndex: number) => Promise<void>;
 
-  fuseSlots: (tier: TalentSlotTier) => Promise<TalentSlot | null>;
+  fuseSlots: (tier: TalentSlotTier) => Promise<TalentSlotRecord | null>;
+
+  /** 複製天賦配置：每格在 `fromId` 的設定複製到 `toId`（§ 51.3.2） */
+  copyTemplate: (fromId: string, toId: string) => Promise<void>;
+  /** 刪除天賦配置：每格在該配置的設定一併刪除（§ 51.3.2） */
+  dropTemplate: (templateId: string) => Promise<void>;
 }
 
 /** 格位：非負整數＝條件槽；null＝第 1 個動作槽；`{ action: n }`＝第 n＋1 個動作槽（§ 51.3.0） */
@@ -87,19 +101,16 @@ function entryAt(slot: TalentSlot, pos: TalentSlotPos): TalentSlotEntry | null {
   return slotActions(slot)[actionIndex] ?? null;
 }
 
-/** 完全沒安裝在任何天賦配置裡的天賦格。合成只能吃這一種（§ 51.5.2） */
-export function uninstalledSlots(slots: TalentSlot[]): TalentSlot[] {
-  return slots.filter(s => !isSlotInstalled(s));
+/** 每份配置（`templateIds`）都沒安裝的天賦格。合成只能吃這一種（§ 51.5.2） */
+export function uninstalledSlots(records: TalentSlotRecord[], templateIds: readonly string[]): TalentSlotRecord[] {
+  return records.filter(r => !isInstalledInAny(r, templateIds));
 }
 
-/**
- * 這份天賦配置可動用的天賦格（§ 51.3.2）：沒安裝的 ＋ 擺在別份配置裡的。
- * 全新的排在前面 —— 手上有閒置格時不該去動別份配置。
- */
-export function availableSlots(slots: TalentSlot[], templateId: string): TalentSlot[] {
-  const free = slots.filter(s => !isSlotInstalled(s));
-  const elsewhere = slots.filter(s => isSlotInstalled(s) && s.templateId !== templateId);
-  return [...free, ...elsewhere];
+/** 這份天賦配置沒裝的天賦格（§ 51.3.2）。已裝在其他配置的排前面，每份都沒裝的留給合成 */
+export function availableSlots(records: TalentSlotRecord[], templateId: string): TalentSlotRecord[] {
+  const spare = records.filter(r => !isInstalledIn(r, templateId));
+  const usedElsewhere = (r: TalentSlotRecord) => Object.values(r.configs).some(c => c.assignedType !== null);
+  return [...spare.filter(usedElsewhere), ...spare.filter(r => !usedElsewhere(r))];
 }
 
 /**
@@ -170,17 +181,30 @@ function withEntry(
 }
 
 export function createTalentStore(session: Session) {
-  return create<TalentState>((set, get) => ({
+  const activeTemplateId = () => session.game.getState().activeTemplateId;
+
+  return create<TalentState>((set, get) => {
+  /** 使用中配置裡已安裝的那一筆檢視。編輯一律作用在使用中的配置 */
+  const installedView = (slotId: number): TalentSlot | undefined => {
+    const templateId = activeTemplateId();
+    return get().slots.find(s => s.id === slotId && s.templateId === templateId);
+  };
+
+  const writeView = (slot: TalentSlot, changes: Partial<TalentSlot>) =>
+    session.repo.setTalentSlotConfig(slot.id!, slot.templateId!, configOf({ ...slot, ...changes }));
+
+  return {
   characterId: null,
+  records: [],
   slots: [],
 
   load: async characterId => {
-    const slots = await session.repo.listTalentSlots(characterId);
-    set({ characterId, slots });
+    const records = await session.repo.listTalentSlots(characterId);
+    set({ characterId, records, slots: installedViews(records) });
   },
 
   /**
-   * 創角配置（§ 51.3.3、§ 51.7）：5 個 T1 格，直接安裝好並設定內容。
+   * 創角配置（§ 51.3.3、§ 51.7）：5 個 T1 格，直接安裝在預設配置並設定內容。
    * 已經有資料就不重發。
    */
   grantStartingIfEmpty: async characterId => {
@@ -193,52 +217,58 @@ export function createTalentStore(session: Session) {
         await session.repo.addTalentSlot({
           characterId,
           tier: 1,
-          assignedType: layout.type,
-          templateId: 'default',
-          order: i,
-          enabled: true,
-          conditions: layout.conditions,
-          action: layout.action,
+          configs: {
+            [DEFAULT_TEMPLATE_ID]: {
+              assignedType: layout.type,
+              order: i,
+              enabled: true,
+              conditions: layout.conditions,
+              action: layout.action,
+              extraActions: [],
+            },
+          },
         });
       }
     });
     await get().load(characterId);
   },
 
-  reset: () => set({ characterId: null, slots: [] }),
+  reset: () => set({ characterId: null, records: [], slots: [] }),
 
   /**
-   * 安裝天賦格到某個類型。來源含別份配置裡的格子（等於搬家，§ 51.3.2）。
-   * 設定跟著走，不適用新類型的槽位清空。
+   * 安裝天賦格到這份配置的某個類型，其他配置不受影響（§ 51.3.2）。
+   * 這份配置拆下過就復原當時的設定，不適用新類型的槽位清空；沒裝過從空白開始。
    */
   installSlot: async (slotId, type, templateId) => {
-    const { slots, characterId } = get();
+    const { records, slots, characterId } = get();
     if (characterId === null || !TALENT_TYPES.includes(type)) return;
     if (!session.game.getState().scriptTemplates.some(t => t.id === templateId)) return;
-    const slot = slots.find(s => s.id === slotId);
-    if (!slot) return;
+    const record = records.find(r => r.id === slotId);
+    if (!record || isInstalledIn(record, templateId)) return;
 
     const sameType = slots.filter(s => s.assignedType === type && s.templateId === templateId);
-    if (sameType.filter(s => s.id !== slotId).length >= TALENT_INSTALL_MAX) return;
+    if (sameType.length >= TALENT_INSTALL_MAX) return;
     const nextOrder = sameType.reduce((max, s) => Math.max(max, s.order ?? -1), -1) + 1;
 
-    await session.repo.updateTalentSlot(slotId, {
+    const current = slotView(record, templateId);
+    await session.repo.setTalentSlotConfig(slotId, templateId, configOf({
+      ...current,
       assignedType: type,
-      templateId,
       order: nextOrder,
-      ...keepApplicable(slot, type),
-    });
+      ...keepApplicable(current, type),
+    }));
     await get().load(characterId);
   },
 
   /**
-   * 拆下天賦格 → 回背包。**設定原樣保留**（§ 51.3.4）：
-   * 條件與動作不是實體，沒有東西需要退回，重新安裝到同類型即復原。
+   * 從使用中的配置拆下 → 回背包。**這份配置的設定原樣保留**（§ 51.3.4），
+   * 在同一份配置重新安裝到同類型即復原。
    */
   uninstallSlot: async slotId => {
-    const { characterId, slots } = get();
-    if (characterId === null || !slots.some(s => s.id === slotId)) return;
-    await session.repo.updateTalentSlot(slotId, { assignedType: null, templateId: null, order: null });
+    const { characterId } = get();
+    const slot = installedView(slotId);
+    if (characterId === null || !slot) return;
+    await writeView(slot, { assignedType: null, order: null });
     await get().load(characterId);
   },
 
@@ -246,8 +276,8 @@ export function createTalentStore(session: Session) {
   reorderSlot: async (slotId, toOrder) => {
     const { characterId, slots } = get();
     if (characterId === null) return;
-    const moving = slots.find(s => s.id === slotId);
-    if (!moving || !isSlotInstalled(moving)) return;
+    const moving = installedView(slotId);
+    if (!moving) return;
 
     const siblings = slots
       .filter(s => s.assignedType === moving.assignedType && s.templateId === moving.templateId)
@@ -259,7 +289,7 @@ export function createTalentStore(session: Session) {
 
     await session.repo.transaction(async () => {
       for (let i = 0; i < without.length; i++) {
-        await session.repo.updateTalentSlot(without[i].id!, { order: i });
+        await writeView(without[i], { order: i });
       }
     });
     await get().load(characterId);
@@ -267,11 +297,11 @@ export function createTalentStore(session: Session) {
 
   /** 停用的天賦格照樣組進規則，但帶 `enabled: false`，由 evaluator 跳過 */
   toggleSlot: async slotId => {
-    const { characterId, slots } = get();
+    const { characterId } = get();
     if (characterId === null) return;
-    const slot = slots.find(s => s.id === slotId);
+    const slot = installedView(slotId);
     if (!slot) return;
-    await session.repo.updateTalentSlot(slotId, { enabled: !slot.enabled });
+    await writeView(slot, { enabled: !slot.enabled });
     await get().load(characterId);
   },
 
@@ -280,9 +310,9 @@ export function createTalentStore(session: Session) {
    * 所以這裡不必去別處清位置 —— 沒有「一實體一格」要維護。
    */
   setEntry: async (slotId, slotIndex, ruleId) => {
-    const { characterId, slots } = get();
+    const { characterId } = get();
     if (characterId === null || !isSlotPos(slotIndex)) return;
-    const slot = slots.find(s => s.id === slotId);
+    const slot = installedView(slotId);
     if (!slot) return;
 
     let entry: TalentSlotEntry | null = null;
@@ -290,29 +320,29 @@ export function createTalentStore(session: Session) {
       if (!canPlaceRule(ruleId, slot, slotIndex)) return;
       entry = { ruleId, params: defaultParams(ruleId) };
     }
-    await session.repo.updateTalentSlot(slotId, withEntry(slot, slotIndex, entry));
+    await writeView(slot, withEntry(slot, slotIndex, entry));
     await get().load(characterId);
   },
 
   setEntryParams: async (slotId, slotIndex, params) => {
-    const { characterId, slots } = get();
+    const { characterId } = get();
     if (characterId === null || !isSlotPos(slotIndex)) return;
-    const slot = slots.find(s => s.id === slotId);
+    const slot = installedView(slotId);
     if (!slot) return;
     const current = entryAt(slot, slotIndex);
     if (!current) return;
     const clean = sanitizeParams(current.ruleId, params);
     if (!clean) return;
-    await session.repo.updateTalentSlot(slotId, withEntry(slot, slotIndex, { ...current, params: clean }));
+    await writeView(slot, withEntry(slot, slotIndex, { ...current, params: clean }));
     await get().load(characterId);
   },
 
   addActionSlot: async slotId => {
-    const { characterId, slots } = get();
+    const { characterId } = get();
     if (characterId === null) return;
-    const slot = slots.find(s => s.id === slotId);
+    const slot = installedView(slotId);
     if (!slot || !supportsExtraActions(slot) || conditionSlotCount(slot) <= 1) return;
-    await session.repo.updateTalentSlot(slotId, {
+    await writeView(slot, {
       conditions: paddedConditions(slot).slice(0, -1),
       extraActions: [...(slot.extraActions ?? []), null],
     });
@@ -320,11 +350,11 @@ export function createTalentStore(session: Session) {
   },
 
   removeActionSlot: async (slotId, actionIndex) => {
-    const { characterId, slots } = get();
+    const { characterId } = get();
     if (characterId === null || !Number.isSafeInteger(actionIndex)) return;
-    const slot = slots.find(s => s.id === slotId);
+    const slot = installedView(slotId);
     if (!slot || actionIndex < 1 || actionIndex >= actionSlotCount(slot)) return;
-    await session.repo.updateTalentSlot(slotId, {
+    await writeView(slot, {
       conditions: [...paddedConditions(slot), null],
       extraActions: (slot.extraActions ?? []).filter((_, i) => i !== actionIndex - 1),
     });
@@ -333,34 +363,49 @@ export function createTalentStore(session: Session) {
 
   /**
    * 天賦格合成：同 tier ×2 → T+1 ×1，**必定成功**（§ 51.5.2）。
-   * 純換算、產物確定，沒有成功率表 —— 這是系統唯一的合成。
+   * 只吃每份配置都沒安裝的；純換算、產物確定，沒有成功率表 —— 這是系統唯一的合成。
    */
   fuseSlots: async tier => {
-    const { characterId, slots } = get();
+    const { characterId, records } = get();
     if (characterId === null || tier >= 4) return null;
-    const pool = uninstalledSlots(slots).filter(s => s.tier === tier);
+    const templateIds = session.game.getState().scriptTemplates.map(t => t.id);
+    const pool = uninstalledSlots(records, templateIds).filter(r => r.tier === tier);
     if (pool.length < FUSE_INPUT_COUNT) return null;
 
     const consumed = pool.slice(0, FUSE_INPUT_COUNT);
-    const nextTier = (tier + 1) as TalentSlotTier;
-    const produced: TalentSlot = {
-      characterId,
-      tier: nextTier,
-      assignedType: null,
-      templateId: null,
-      order: null,
-      enabled: true,
-      conditions: emptyConditions(nextTier),
-      action: null,
-    };
+    const produced: TalentSlotRecord = { characterId, tier: (tier + 1) as TalentSlotTier, configs: {} };
     await session.repo.transaction(async () => {
-      await session.repo.bulkDeleteTalentSlots(consumed.map(s => s.id!));
+      await session.repo.bulkDeleteTalentSlots(consumed.map(r => r.id!));
       await session.repo.addTalentSlot(produced);
     });
     await get().load(characterId);
     return produced;
   },
-}));
+
+  copyTemplate: async (fromId, toId) => {
+    const { characterId, records } = get();
+    if (characterId === null) return;
+    await session.repo.transaction(async () => {
+      for (const r of records) {
+        const config = r.configs[fromId];
+        if (config) await session.repo.setTalentSlotConfig(r.id!, toId, config);
+      }
+    });
+    await get().load(characterId);
+  },
+
+  dropTemplate: async templateId => {
+    const { characterId, records } = get();
+    if (characterId === null) return;
+    await session.repo.transaction(async () => {
+      for (const r of records) {
+        if (r.configs[templateId]) await session.repo.setTalentSlotConfig(r.id!, templateId, null);
+      }
+    });
+    await get().load(characterId);
+  },
+  };
+  });
 }
 
 export const useTalentStore = createTalentStore(defaultSession);

@@ -90,10 +90,11 @@ describe('Wiki 自動天賦頁', () => {
     expect(screen.getByText(/不掉落、不合成/)).toBeDefined();
   });
 
-  /* § 51.3.2：天賦格是換裝，Wiki 沒講清楚玩家會以為切分頁能複製一整套 */
-  it('說明天賦格是換裝、條件與動作是複製', () => {
+  /* § 51.3.2 */
+  it('說明切換配置＝切換設定，各配置互不影響', () => {
     render(<TalentsPage />);
-    expect(screen.getByText(/天賦格是換裝，條件與動作是複製/)).toBeDefined();
+    expect(screen.getByText(/切換配置＝切換設定/)).toBeDefined();
+    expect(screen.getByText(/都不影響其他配置/)).toBeDefined();
   });
 
   it('說明天賦格的取得與階級', () => {

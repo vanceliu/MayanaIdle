@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { db, resetTestDb } from '../../testing/testDb';
 import { useTalentStore } from '../talentStore';
 import { STARTING_SLOT_COUNT } from '../../models/talent';
+import { DEFAULT_TEMPLATE_ID } from '../../models/scriptTemplate';
 import { STARTING_LAYOUT } from '../../db/seed/talentSeeds';
 import { useGameStore } from '../gameStore';
 import { createDefaultAppearance, normalizeAppearance } from '../../models/appearance';
@@ -190,8 +191,8 @@ describe('Multi-character system', () => {
       });
       const slots = await db.talentSlots.where('characterId').equals(charId).toArray();
       expect(slots).toHaveLength(STARTING_LAYOUT.length);
-      // 全部已安裝並設好內容，不是躺在背包
-      expect(slots.every(s => s.assignedType !== null && s.action !== null)).toBe(true);
+      // 全部已安裝在預設配置並設好內容，不是躺在背包
+      expect(slots.every(s => s.configs[DEFAULT_TEMPLATE_ID]?.assignedType != null && s.configs[DEFAULT_TEMPLATE_ID]?.action !== null)).toBe(true);
     });
 
     /* characterId 會被重用，殘留資料會被下一隻角色撿走 */

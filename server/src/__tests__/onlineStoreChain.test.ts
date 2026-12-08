@@ -102,7 +102,7 @@ describe('線上模式的存檔與連動', () => {
       await repo.bulkAddMail([{ characterId, sourceKey: key, title: 't', items: [{ type: 'talent_slot', slotTier: 2 }], createdAt: Date.now(), claimedAt: null } as never]);
       return (await repo.listMail(characterId)).find(m => m.sourceKey === key)!;
     }
-    const tier2Count = (client: Client) => client.session.talent.getState().slots.filter(s => s.tier === 2).length;
+    const tier2Count = (client: Client) => client.session.talent.getState().records.filter(s => s.tier === 2).length;
 
     it('claim：server 端天賦 store 立即含新格', async () => {
       const player = await enter('Player');

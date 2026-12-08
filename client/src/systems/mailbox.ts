@@ -12,8 +12,7 @@ import type { EquipmentInstance } from '../models/equipment';
 import { resolveEquipment } from './templateSync';
 import {
   SLOT_GRANT_LEVEL_INTERVAL,
-  emptyConditions,
-  type TalentSlot,
+  type TalentSlotRecord,
   type TalentSlotTier,
 } from '../models/talent';
 import { talentSlotGrantKey, type Mail, type MailItem } from '../models/mailbox';
@@ -170,17 +169,8 @@ async function grantItem(characterId: number, item: MailItem, repo: GameReposito
   }
   if (item.type !== 'talent_slot') return null;
   const tier = (item.slotTier ?? 1) as TalentSlotTier;
-  const slot: TalentSlot = {
-    characterId,
-    tier,
-    // 未安裝狀態（§ 51.3.4）
-    assignedType: null,
-    templateId: null,
-    order: null,
-    enabled: true,
-    conditions: emptyConditions(tier),
-    action: null,
-  };
+  // 每份配置都沒安裝（§ 51.3.4）
+  const slot: TalentSlotRecord = { characterId, tier, configs: {} };
   await repo.addTalentSlot(slot);
   return null;
 }

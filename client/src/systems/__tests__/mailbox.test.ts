@@ -14,7 +14,8 @@ import {
 } from '../mailbox';
 import { COMPENSATIONS, type Compensation } from '../../db/seed/compensations';
 import { talentSlotGrantKey } from '../../models/mailbox';
-import { isSlotInstalled } from '../../models/talent';
+import { isInstalledInAny } from '../../models/talent';
+import { DEFAULT_TEMPLATE_ID } from '../../models/scriptTemplate';
 
 const CHAR = 1;
 
@@ -81,7 +82,7 @@ describe('系統信箱（`52-mailbox.md`）', () => {
       expect(slots).toHaveLength(1);
       expect(slots[0].tier).toBe(1);
       // 領取後是未安裝，玩家自己裝（§ 51.3.4）
-      expect(isSlotInstalled(slots[0])).toBe(false);
+      expect(isInstalledInAny(slots[0], [DEFAULT_TEMPLATE_ID])).toBe(false);
     });
 
     it('同一封不可領兩次', async () => {
