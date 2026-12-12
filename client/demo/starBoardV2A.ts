@@ -87,7 +87,7 @@ const START_ROADS: Record<StarV2Class, { attack: { name: string; effects: StarEf
   elf: { attack: { name: '鷹目', effects: [hit(2)] }, defense: { name: '林影', effects: [eva(150), mp(4)] } },
   elementalist: { attack: { name: '奧識', effects: [matk(1), attr('INT', 1)] }, defense: { name: '靈壁', effects: [mp(6), def(3)] } },
   priest: { attack: { name: '聖輝', effects: [matk(1), attr('SPI', 1)] }, defense: { name: '庇佑', effects: [hp(4), def(3)] } },
-  warrior: { attack: { name: '戰吼', effects: [atk(1)] }, defense: { name: '蠻骨', effects: [def(6), hp(2)] } },
+  warrior: { attack: { name: '怒鋒', effects: [atk(1)] }, defense: { name: '蠻骨', effects: [def(6), hp(2)] } },
 };
 /** 兩路 4 星點：攻擊路＝主屬性、主路線輸出%、副路線屬性、副路線輸出%；防禦路＝防禦屬性、防禦力%（騎士、妖精為迴避值）、另一項防禦屬性、同第 2 點 */
 const OFF_ROUTE_ROAD: Record<StarV2Class, AttrKey> = { knight: 'INT', warrior: 'INT', thief: 'STR', elf: 'STR', elementalist: 'STR', priest: 'STR' };

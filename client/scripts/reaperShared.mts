@@ -56,7 +56,7 @@ import {
 import { resolveSkill } from '../src/models/skillStar';
 import { withNextAttackBonus } from '../src/models/abilitySkill';
 import { setActiveStarBoard, starTotalsOf } from '../src/models/starChart';
-import { STAR_V2_CLASSES, buildClassStarBoard, buildCommonStarBoard, starV2Points } from '../src/models/starBoardV2';
+import { buildStarBoardV2, starV2Points } from '../src/models/starBoardV2';
 import { simStarChart, type StarPolicy, type StarTarget } from './starAllocation.mts';
 import { setRandomSource } from '../src/core/rng';
 import { EQUIPMENT_SEEDS } from '../src/db/seed/equipmentSeeds';
@@ -203,12 +203,8 @@ export const ATTRIBUTE_CAP_NOTE = '建角 80 點（單項上限 18）＋星盤�
  */
 export const STAR_V2 = process.argv.includes('--board=v2')
   || (process.argv.find(a => a.startsWith('--class='))?.split('=')[1].split(',').includes('warrior') ?? false);
-export const STAR_BOARD_V2 = (() => {
-  const boards = [buildCommonStarBoard(), ...STAR_V2_CLASSES.map(c => buildClassStarBoard(c))];
-  const nodes = new Map(boards.flatMap(b => b.nodes).map(n => [n.id, n]));
-  return { nodes: [...nodes.values()], edges: boards.flatMap(b => b.edges) };
-})();
-if (STAR_V2) setActiveStarBoard(STAR_BOARD_V2.nodes);
+export const STAR_BOARD_V2 = buildStarBoardV2();
+if (STAR_V2) setActiveStarBoard(STAR_BOARD_V2);
 
 /**
  * `--warrior-skill=power:1.3,cd:0.8,ww:60`：戰士攻擊類職業魔法的技能攻擊力、冷卻倍率與旋風斬每下技能攻擊力（試算，只改模擬程序的記憶體）

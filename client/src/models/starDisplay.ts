@@ -3,7 +3,7 @@
  * 遊戲星盤面板與管理介面角色查詢（`97-selfhosted-server.md` § 97.8）共用；不含 React。
  */
 import {
-  STAR_FLAG_LABEL, STAR_NODE_BY_ID, STAR_SKILL_LEVEL_CAP,
+  STAR_FLAG_LABEL, STAR_SKILL_LEVEL_CAP, starNodeById,
   isStarEffectActive, type StarEffect, type StarNode,
 } from './starChart';
 import type { ClassName } from './character';
@@ -40,8 +40,13 @@ export interface StarSummary {
   attrs: StarSummaryRow[];
   stats: StarSummaryRow[];
   skills: StarSummaryRow[];
+  /** 機制型效果（只有文字，`56a-star-chart-1.0.0-draft.md` § 3）；命星的併入該命星 */
+  rules: string[];
   keystones: { name: string; flags: string[] }[];
 }
+
+/** 機制型效果：只有文字、沒有數值 */
+const isRuleEffect = (e: StarEffect) => e.text !== undefined && e.value === 0;
 
 /** 職業魔法一招一列：生效列帶上同招等級節點數，等級列併入（§ 56.5） */
 function mergeSkillLevels(rows: Map<string, StarSummaryRow>) {
@@ -58,11 +63,18 @@ function mergeSkillLevels(rows: Map<string, StarSummaryRow>) {
 export function summarizeStarChart(allocated: Iterable<string>, classId: ClassName): StarSummary {
   const rows = new Map<string, StarSummaryRow>();
   const keystones: StarSummary['keystones'] = [];
+  const rules: string[] = [];
   for (const id of allocated) {
-    const node = STAR_NODE_BY_ID.get(id);
+    const node = starNodeById(id);
     if (!node) continue;
-    if (node.kind === 'keystone') keystones.push({ name: node.name, flags: (node.flags ?? []).map(f => STAR_FLAG_LABEL[f]) });
+    const keystone = node.kind === 'keystone' ? { name: node.name, flags: (node.flags ?? []).map(f => STAR_FLAG_LABEL[f]) } : null;
+    if (keystone) keystones.push(keystone);
     for (const e of node.effects) {
+      if (isRuleEffect(e)) {
+        const text = isStarEffectActive(e, node, classId) ? e.text! : `${e.text}（不生效）`;
+        (keystone ? keystone.flags : rules).push(text);
+        continue;
+      }
       const effective = isStarEffectActive(e, node, classId);
       const key = `${e.key}|${effective}`;
       const row = rows.get(key);
@@ -76,6 +88,7 @@ export function summarizeStarChart(allocated: Iterable<string>, classId: ClassNa
     attrs: all.filter(r => r.key.startsWith('attr:')),
     stats: all.filter(r => !/^(attr|skill|magic):/.test(r.key)),
     skills: all.filter(r => /^(skill|magic):/.test(r.key)),
+    rules,
     keystones,
   };
 }

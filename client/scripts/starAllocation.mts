@@ -8,7 +8,7 @@
  * 分數：輸出%（物理職業攻擊力%、法系魔法攻擊%）每 1% 得 1；主攻屬性每點 1；最大 HP% 每 1% 得 `hpWeight`（預設 0.5）；其餘 0（命星不點）。
  */
 import {
-  STAR_NODES, STAR_NODE_BY_ID, starNeighbors, starPoints, starStartNodeId, normalizeStarAllocation,
+  activeStarBoard, starPoints, starStartNodeId, normalizeStarAllocation,
   type StarNode,
 } from '../src/models/starChart';
 import type { Attributes, ClassName } from '../src/models/character';
@@ -40,7 +40,7 @@ export interface StarPlanInput {
   mainStat: keyof Attributes;
   offenseKey: 'atkPct' | 'matkPct';
   policy?: StarPolicy;
-  /** 配點用的盤面；省略為現行星盤（平衡調校頁傳入候選盤面） */
+  /** 配點用的盤面；省略為使用中盤面（平衡調校頁傳入候選盤面） */
   board?: { nodes: readonly StarNode[]; edges: readonly (readonly [string, string])[] };
   /** 點數；省略為 `starPoints(level)` */
   points?: number;
@@ -58,11 +58,8 @@ interface StarGraph {
   neighbors: (id: string) => readonly string[];
 }
 
-const CURRENT_GRAPH: StarGraph = { byId: STAR_NODE_BY_ID, nodes: STAR_NODES, neighbors: starNeighbors };
-
-/** 命星是終點（§ 56.2），與 `starNeighbors` 同一條規則 */
-function graphOf(board: StarPlanInput['board']): StarGraph {
-  if (!board) return CURRENT_GRAPH;
+/** 命星是終點（§ 56.2），與 `starNeighbors` 同一條規則；省略盤面為使用中盤面（`activeStarBoard`） */
+function graphOf(board: StarPlanInput['board'] = activeStarBoard()): StarGraph {
   const byId = new Map(board.nodes.map(n => [n.id, n]));
   const adj = new Map<string, string[]>(board.nodes.map(n => [n.id, []]));
   for (const [a, b] of board.edges) { adj.get(a)?.push(b); adj.get(b)?.push(a); }

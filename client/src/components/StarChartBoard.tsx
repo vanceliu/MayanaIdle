@@ -5,9 +5,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
 import {
-  STAR_EDGES, STAR_FLAG_LABEL, STAR_NODES, STAR_NODE_BY_ID,
+  STAR_FLAG_LABEL, activeStarBoard,
   isStarEffectActive, starNeighbors, starPathTo, starRefundSet, starStartNodeId,
-  type StarNode,
+  type StarBoardData, type StarNode,
 } from '../models/starChart';
 import { CLASS_NAMES_ZH, type ClassName } from '../models/character';
 import { STAR_KIND_LABEL, starFilterTerms, starNodeMatches } from '../models/starFilter';
@@ -16,13 +16,7 @@ import { STAR_NODE_RADIUS as NODE_RADIUS, starEffectText, starMixId as mixId, st
 /** 盤面取景半徑下限；盤面節點超出時依實際範圍放大 */
 const BOARD_HALF = 990;
 
-/** 盤面資料：預設為現行星盤；遺產頁傳入該季封存盤面（`45-legacy-archive.md` § 45.3） */
-export interface StarBoardData {
-  nodes: readonly StarNode[];
-  edges: readonly (readonly [string, string])[];
-}
-const CURRENT_BOARD: StarBoardData = { nodes: STAR_NODES, edges: STAR_EDGES };
-const CURRENT_MIX_PAIRS = starMixPairs(STAR_NODES);
+export type { StarBoardData };
 
 interface View { scale: number; tx: number; ty: number }
 const INITIAL_VIEW: View = { scale: 1, tx: 0, ty: 0 };
@@ -72,7 +66,7 @@ export interface StarChartBoardProps {
   costPerPoint: number;
   /** 只能看，不能點（未開放、遺產） */
   locked?: boolean;
-  /** 顯示的盤面；省略為現行星盤。非現行盤面須搭配 `locked` */
+  /** 顯示的盤面；省略為使用中盤面（`activeStarBoard`）。可配點時須為使用中盤面的一部分；遺產頁傳入該季封存盤面並搭配 `locked`（`45-legacy-archive.md` § 45.3） */
   board?: StarBoardData;
   /** 角色等級：路徑不經未達門檻的節點（§ 56.5）；省略為不限 */
   level?: number;
@@ -82,12 +76,9 @@ export interface StarChartBoardProps {
   renderNodeDetail?: (node: StarNode, allocated: ReadonlySet<string>) => ReactNode;
 }
 
-export function StarChartBoard({ classId, allocated, committed, remaining, costPerPoint, locked = false, board = CURRENT_BOARD, level, onActivate, renderNodeDetail }: StarChartBoardProps) {
-  const nodeById = useMemo(
-    () => (board === CURRENT_BOARD ? STAR_NODE_BY_ID : new Map(board.nodes.map(n => [n.id, n]))),
-    [board],
-  );
-  const mixPairs = useMemo(() => (board === CURRENT_BOARD ? CURRENT_MIX_PAIRS : starMixPairs(board.nodes)), [board]);
+export function StarChartBoard({ classId, allocated, committed, remaining, costPerPoint, locked = false, board = activeStarBoard(), level, onActivate, renderNodeDetail }: StarChartBoardProps) {
+  const nodeById = useMemo(() => new Map(board.nodes.map(n => [n.id, n])), [board]);
+  const mixPairs = useMemo(() => starMixPairs(board.nodes), [board]);
   const boardHalf = useMemo(() => Math.max(BOARD_HALF, ...board.nodes.map(n => Math.max(Math.abs(n.x), Math.abs(n.y)) + 40)), [board]);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [filter, setFilter] = useState('');

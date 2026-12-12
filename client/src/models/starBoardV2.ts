@@ -1,7 +1,7 @@
 /**
  * 星盤 1.0.0 草案盤面（`docs/design/56a-star-chart-1.0.0-draft.md`）：
  * 共通盤六職業、依主屬性分區（力量／敏捷／智力各兩職業），職業技能線畫在各職業的小盤；兩盤共用同一份點數。
- * 目前只供 `demo/star-board-v2.html` 檢視，遊戲仍用 `starChart.ts` 的 `STAR_NODES`。
+ * 整份盤面（`buildStarBoardV2`）＝共通盤＋六職業小盤，職業小盤的根與共通盤起點同 id；以 `setActiveStarBoard` 啟用。
  * 數值皆為草案提案；條件型效果只有顯示，尚未接戰鬥判定。
  */
 import type { Attributes } from './attributes';
@@ -84,7 +84,7 @@ const START_ROADS: Record<StarV2Class, { attack: { name: string; effects: StarEf
   elf: { attack: { name: '鷹目', effects: [hit(2)] }, defense: { name: '林影', effects: [eva(150), mp(4)] } },
   elementalist: { attack: { name: '奧識', effects: [matk(1), attr('INT', 1)] }, defense: { name: '靈壁', effects: [mp(6), def(3)] } },
   priest: { attack: { name: '聖輝', effects: [matk(1), attr('SPI', 1)] }, defense: { name: '庇佑', effects: [hp(4), def(3)] } },
-  warrior: { attack: { name: '戰吼', effects: [atk(1)] }, defense: { name: '蠻骨', effects: [def(6), hp(2)] } },
+  warrior: { attack: { name: '怒鋒', effects: [atk(1)] }, defense: { name: '蠻骨', effects: [def(6), hp(2)] } },
 };
 /** 兩路 4 星點：攻擊路＝主屬性、主路線輸出%、副路線屬性、副路線輸出%；防禦路＝防禦屬性、防禦力%（騎士、妖精為迴避值）、另一項防禦屬性、同第 2 點 */
 const OFF_ROUTE_ROAD: Record<StarV2Class, AttrKey> = { knight: 'INT', warrior: 'INT', thief: 'STR', elf: 'STR', elementalist: 'STR', priest: 'STR' };
@@ -211,23 +211,23 @@ function boardBuilder() {
 }
 
 /** 職業小盤的強化效果、分支效果（§ 5，依 `CLASS_SKILLS` 的 id） */
-const SKILL_EXTENSIONS: Record<string, [string, string]> = {
+const SKILL_EXTENSIONS: Record<string, string[]> = {
   'shield-bash': ['盾擊強化：暈眩時間 ×1.25', '震盪盾擊：暈眩改套主目標 3 格內所有怪，暈眩時間 ×0.5'],
-  rend: ['裂傷斬強化：流血每秒傷害 ×1.2', '撕裂：流血改套主目標 3 格內所有怪'],
+  rend: ['裂傷斬強化：流血每秒傷害 ×1.2', '撕裂：流血改套主目標 3 格內所有怪；直接傷害仍只打主目標'],
   'iron-shield': ['鋼鐵護盾強化：減傷提高 15%', '反擊之壁：被命中時反彈實際受到傷害 30%；減傷 ×0.75'],
   taunt: ['挑釁降攻 +10%、持續 +5 秒', '挑釁怒吼擴散：挑釁套到主目標 3 格內所有怪'],
-  charge: ['射程 +2 格、技能攻擊力 ×1.2', '衝鋒震地：落點 3 格內其他怪受本次傷害 50% 並減速 3 秒'],
+  charge: ['射程 +2 格、技能攻擊力 ×1.2', '衝鋒震地：改走魔法公式（吃智力、魔攻%）；落點 3 格內其他怪受本次傷害 50% 並減速 3 秒'],
   'blood-curse': ['血濺咒殺強化：打擊次數 +2', '血濺斬擊：改走物理普攻公式'],
   vengeance: ['攻擊力加成上限 +20%、持續 +5 秒', '復仇之刃強化：固定攻擊力 +15%，不依已損失血量'],
   'precise-shot': ['命中 +3', '破甲射擊：不加命中，改為普攻無視目標 20% 防禦'],
   'fire-arrow': ['弓額外火傷 +10', '火矢附魔強化：非弓也附加火屬性傷害 +15'],
-  'triple-shot': ['三連射強化：箭數 +1', '散射：主目標與 3 格內各射 1 箭（最多 3 隻）'],
-  'hawk-eye': ['鷹眼強化：遠程攻擊力再 +2', '鷹眼凝視：改為爆擊傷害 +15%（不限弓）'],
+  'triple-shot': ['三連射強化：箭數 +1', '三連斬：需近戰武器；改為近戰連擊 3 下，每下照普攻公式'],
+  'hawk-eye': ['鷹眼強化：遠程攻擊力再 +2', '需近戰武器；不加遠程攻擊力，改為近戰攻擊力 +—'],
   'binding-arrow': ['束縛箭強化：冷卻 −1.5 秒、定身 +2 秒', '束縛網：定身改套主目標 3 格內所有怪，時間 ×0.5'],
-  'leap-shot': ['後躍射擊強化：冷卻 −2 秒', '煙幕後躍：後退後迴避值 +200，持續 4 秒'],
+  'leap-shot': ['後躍射擊強化：冷卻 −2 秒', '突進斬：需近戰武器；不後退，改為突進至目標旁攻擊'],
   'arrow-rain': ['最多目標 +2、無視防禦 +10%', '穿透箭雨強化：改走物理普攻公式、受火矢附魔影響'],
   'cd-reduce': ['冷卻縮減 +10%', '時間扭曲：施放瞬間所有冷卻中技能剩餘冷卻 −30%'],
-  'mana-drain': ['魔力奪取強化：傷害 ×1.2', '魔力爆裂：打主目標 3 格內最多 3 隻，回魔為總傷害 50%'],
+  'mana-drain': ['魔力奪取強化：傷害 ×1.2', '魔力斬：改走物理普攻公式（近戰），回魔照舊'],
   'element-boost': ['元素增幅強化：冷卻 −5 秒', '元素精通：改為被動，元素技能傷害常駐 +12%'],
   'greater-cd-reduce': ['魔法節約強化：持續時間改為 180 秒', '法力循環：施放技能回復該次 MP 消耗 30%'],
   'mana-shield': ['魔力護盾強化：另有 buff 減傷 10%', '魔力屏障：受到傷害的 30% 由 MP 扣抵'],
@@ -236,17 +236,24 @@ const SKILL_EXTENSIONS: Record<string, [string, string]> = {
   'holy-shield': ['聖光護盾強化：吸收量固定值 +55、持續 +3 秒', '聖光反擊：護盾破裂時對 3 格內怪造成光屬性傷害'],
   'high-heal': ['回魔加成 +3%、冷卻減免 +5%', '精神匯聚強化：下一次攻擊技能傷害 ×1.1'],
   'group-heal': ['群體治癒強化：MP 消耗 −10、技能攻擊力 ×1.3', '持續治癒：改為 5 秒內每秒回復，總量 ×1.3'],
-  'holy-judgment': ['聖光審判強化：目標數 +1、技能攻擊力 ×1.2', '單體審判：只打主目標，技能攻擊力 ×1.6'],
+  'holy-judgment': ['聖光審判強化：目標數 +1、技能攻擊力 ×1.2', '需近戰武器；改走物理普攻公式，維持光屬性'],
   'blood-mana': ['血魔轉換強化：扣 HP 改為 5%', '魔血轉換：扣有效最大 MP 20%，回復有效最大 HP 15%'],
   'holy-smite': ['回血比例 +5%、技能攻擊力 ×1.15', '神聖懲擊強化：突進至相鄰格並暈眩 2 秒'],
-  'holy-domain': ['神聖領域強化：MP 消耗 −10、冷卻 −10 秒', '神聖光環：不免疫負面狀態，改為每秒回復全隊 HP 2%'],
+  'holy-domain': ['神聖領域強化：MP 消耗 −10、冷卻 −10 秒', '神聖武裝：不免疫負面狀態，改為近戰普攻附加光屬性傷害 —'],
   envenom: ['淬毒強化：毒傷害 ×1.65', '劇毒技藝：毒改由技能命中施加，毒傷害 ×1.3'],
   'deadly-strike': ['技能攻擊力 ×1.2、冷卻 −2 秒', '致命一擊強化：施放後爆傷 +50%，持續 4 秒'],
-  'smoke-bomb': ['煙霧彈強化：絕對迴避 +1 次', '煙幕：自身 4 格內的怪命中 −20%，持續 8 秒'],
+  'smoke-bomb': ['煙霧彈強化：絕對迴避 +1 次', '煙幕後撤：不再絕對迴避，改為後退 — 格'],
   'precision-strike': ['精準打擊強化：防禦 +3、爆擊率再 +5%', '致命節奏：不加命中，改為爆擊傷害 +20%'],
-  backstab: ['背刺強化：增益持續 +3 秒', '暗影步：增益改為迴避值 +200；突進後下一次普攻必定爆擊'],
+  backstab: ['背刺強化：增益持續 +3 秒', '影射：需弓；不突進，改為遠程射擊，增益照舊'],
   'poison-mist': ['減速 +10%、範圍 +1 格', '冰霧強化：改為施放當下一次打出凍傷傷害'],
-  'dodge-counter': ['閃避反擊強化：7% 機率再追加 1 次普攻', '影返：迴避成功時不反擊，改為下一次攻擊必定爆擊'],
+  'battle-shout': ['攻擊力加成 +—、持續 +— 秒', '攻擊力 +10% 改為魔攻 +—%', '不加攻擊力，改為持續期間每秒怒氣 +—'],
+  'rage-strike': ['技能攻擊力 ×—', '改走魔法公式；命中仍獲得怒氣', '命中怒氣 +20 改為 +—、冷卻 −— 秒'],
+  whirlwind: ['範圍 +— 格', '改走魔法公式（每下）', '每下每命中 1 隻怒氣 +—'],
+  bloodthirst: ['普攻回血 +—%、持續 +— 秒', '普攻回血改為技能傷害回血 —%', '改為消耗全部怒氣，回血比例依消耗量每點 +—%'],
+  sunder: ['防禦下降 +—%、持續 +— 秒', '改走魔法公式；防禦下降照舊', '不消耗怒氣，改為命中怒氣 +—'],
+  execute: ['HP 門檻 30% 改為 —%', '改走魔法公式', '改為消耗全部怒氣（≥ 30），每點傷害 +—%'],
+  berserk: ['每點怒氣攻擊力 +—%、持續 +— 秒', '每點怒氣改為魔攻 +—%', '期間怒氣消耗減半改為期間獲得的怒氣加倍'],
+  'dodge-counter': ['閃避反擊強化：7% 機率再追加 1 次普攻', '影返：不限武器；迴避成功時不反擊，改為下一次攻擊必定爆擊'],
 };
 
 const NODE_RADIUS: Record<StarNodeKind, number> = { point: 7, constellation: 12, keystone: 16, start: 16 };
@@ -637,44 +644,84 @@ const CLUSTER_INNER_DEG = 13;
 const CLUSTER_OUTER_DEGS = [-18, -6, 6, 18];
 const END_FORK_DEG = 8;
 
-/** 職業小盤（§ 5）：根 → 7 條技能線（生效 → 原支：等級、等級、強化／分支：分支效果、等級、等級）；戰士另有雙持線。點數與共通盤共用 */
+/** 職業小盤：技能線（戰士另加雙持線）以根為中心整圈平均排開，0° 朝上；同一招的線距（依分支數）與各層半徑（生效、第 1～3 點） */
+const CLASS_LINE_SPREAD: Record<number, number> = { 1: 16, 2: 13 };
+const CLASS_LINE_RADII = [340, 620, 900, 1180] as const;
+
+/** 技能延伸的分支線名稱：戰士兩條分支（智力、怒氣，§ 5），其他職業一條 */
+const BRANCH_LINES: Record<'default' | 'warrior', { id: string; name: string }[]> = {
+  default: [{ id: 'branch', name: '分支' }],
+  warrior: [{ id: 'branch', name: '智力分支' }, { id: 'rage', name: '怒氣分支' }],
+};
+
+/**
+ * 職業小盤（§ 5）：根 → 7 條技能線（生效 → 原支：等級、等級、強化／分支：分支效果、等級、等級；戰士兩條分支）；
+ * 戰士另有雙持線（雙持 → 雙持精通 → 雙刃之星、盾鋒之星，§ 6）。點數與共通盤共用
+ */
 export function buildClassStarBoard(cls: StarV2Class): Board {
   const b = boardBuilder();
   const classId = classIdOf(cls);
-  const root = b.add(starV2StartId(cls), '職業', 'start', 0, 700, [], { classId });
-  const fan = (dist: number, deg: number) => ({ x: Math.round(dist * Math.sin((deg * Math.PI) / 180)), y: Math.round(700 - dist * Math.cos((deg * Math.PI) / 180)) });
-  CLASS_SKILLS.filter(s => s.className === cls).sort((a, c) => a.classLevel - c.classLevel).forEach((skill, i) => {
-    const deg = -60 + i * 20;
-    const [boostText, branchText] = SKILL_EXTENSIONS[skill.id] ?? ['—', '—'];
-    const at = (dist: number, d: number) => fan(dist, d);
+  const root = b.add(starV2StartId(cls), '職業', 'start', 0, 0, [], { classId });
+  const fan = (dist: number, deg: number) => ({ x: Math.round(dist * Math.sin((deg * Math.PI) / 180)), y: Math.round(-dist * Math.cos((deg * Math.PI) / 180)) });
+  const branches = BRANCH_LINES[cls === 'warrior' ? 'warrior' : 'default'];
+  /** 同一招各線以該招角度為中心排開：原支在最左，分支依序往右 */
+  const lineDeg = (deg: number, line: number) => deg + (line - branches.length / 2) * CLASS_LINE_SPREAD[branches.length];
+  const [learnR, r1, r2, r3] = CLASS_LINE_RADII;
+  const skills = CLASS_SKILLS.filter(s => s.className === cls).sort((a, c) => a.classLevel - c.classLevel);
+  const armDeg = 360 / (skills.length + (cls === 'warrior' ? 1 : 0));
+  skills.forEach((skill, i) => {
+    const deg = i * armDeg;
+    const [boostText, ...branchTexts] = SKILL_EXTENSIONS[skill.id] ?? ['—', ...branches.map(() => '—')];
     const lvl = (id: string, dist: number, d: number) => {
-      const p = at(dist, d);
+      const p = fan(dist, d);
       return b.add(id, `${skill.name} 等級 +1`, 'point', p.x, p.y, [{ ...eff(`skill:${skill.id}:level`, `${skill.name} 等級`, 1), text: `${skill.name} 等級 +1` }], { classId });
     };
-    const lp = at(300, deg);
+    const lp = fan(learnR, deg);
     const learn = b.add(`${cls}-m${i}-learn`, skill.name, 'point', lp.x, lp.y,
       [{ ...eff(`skill:${skill.id}:learn`, `${skill.name} 生效`, 1), text: `學會 ${skill.name}` }],
       { classId, requiredLevel: skill.requiredLevel, showLabel: true });
     b.link(root, learn);
-    const o1 = lvl(`${cls}-m${i}-o1`, 520, deg - 5);
-    const o2 = lvl(`${cls}-m${i}-o2`, 740, deg - 5);
-    const bp = at(960, deg - 5);
+    const boostDeg = lineDeg(deg, 0);
+    const o1 = lvl(`${cls}-m${i}-o1`, r1, boostDeg);
+    const o2 = lvl(`${cls}-m${i}-o2`, r2, boostDeg);
+    const bp = fan(r3, boostDeg);
     const boost = b.add(`${cls}-m${i}-boost`, `${skill.name}・強化`, 'constellation', bp.x, bp.y, [rule(`skill:${skill.id}:boost`, boostText)], { classId });
     b.link(learn, o1); b.link(o1, o2); b.link(o2, boost);
-    const brp = at(520, deg + 5);
-    const branch = b.add(`${cls}-m${i}-branch`, `${skill.name}・分支`, 'constellation', brp.x, brp.y, [rule(`skill:${skill.id}:branch`, branchText)], { classId });
-    const b1 = lvl(`${cls}-m${i}-b1`, 740, deg + 5);
-    const b2 = lvl(`${cls}-m${i}-b2`, 960, deg + 5);
-    b.link(learn, branch); b.link(branch, b1); b.link(b1, b2);
+    branches.forEach((line, k) => {
+      const d = lineDeg(deg, k + 1);
+      const p = fan(r1, d);
+      const head = b.add(`${cls}-m${i}-${line.id}`, `${skill.name}・${line.name}`, 'constellation', p.x, p.y, [rule(`skill:${skill.id}:${line.id}`, branchTexts[k] ?? '—')], { classId });
+      const l1 = lvl(`${cls}-m${i}-${line.id}1`, r2, d);
+      const l2 = lvl(`${cls}-m${i}-${line.id}2`, r3, d);
+      b.link(learn, head); b.link(head, l1); b.link(l1, l2);
+    });
   });
   if (cls === 'warrior') {
-    const dual = b.add('warrior-dual', '雙持', 'point', 0, 400, [rule('dualWield', '左手可裝備單手武器（雙持）')], { classId, requiredLevel: 30, showLabel: true });
+    const deg = skills.length * armDeg;
+    const at = (dist: number, d = deg) => fan(dist, d);
+    const dp = at(learnR);
+    const dual = b.add('warrior-dual', '雙持', 'point', dp.x, dp.y, [rule('dualWield', '左手可裝備單手武器（雙持）')], { classId, requiredLevel: 30, showLabel: true });
     b.link(root, dual);
-    b.link(dual, b.add('warrior-dual-bonus', '雙持精通', 'constellation', 0, 180, [eff('weapon:雙持:atk', '雙持時攻擊力', 8, '%'), eff('weapon:雙持:aspd', '雙持時攻速', 3, '%')], { classId }));
+    const mp = at(r1);
+    const mastery = b.add('warrior-dual-bonus', '雙持精通', 'constellation', mp.x, mp.y, [eff('weapon:雙持:atk', '雙持時攻擊力', 8, '%'), eff('weapon:雙持:aspd', '雙持時攻速', 3, '%')], { classId });
+    b.link(dual, mastery);
+    const sp = at(r2, deg - CLASS_LINE_SPREAD[1] / 2);
+    b.link(mastery, b.add('warrior-dual-strike', '雙刃之星', 'keystone', sp.x, sp.y,
+      [rule('dualStrike', '雙持時每次出手左右手同時攻擊，兩把各結算一次'), rule('dualStrike:cost', '取消雙持攻速 +10%；每把傷害 ×—%')], { classId }));
+    const ep = at(r2, deg + CLASS_LINE_SPREAD[1] / 2);
+    b.link(mastery, b.add('warrior-shield-edge', '盾鋒之星', 'keystone', ep.x, ep.y,
+      [rule('shieldEdge', '持盾時，盾牌防禦力的 —% 轉為攻擊力'), rule('shieldEdge:cost', '格擋率 −—%')], { classId }));
   }
   return { nodes: b.nodes, edges: b.edges };
 }
 
+
+/** 整份盤面：共通盤＋六職業小盤（同 id 節點只留一份，即各職業起點） */
+export function buildStarBoardV2(): Board {
+  const boards = [buildCommonStarBoard(), ...STAR_V2_CLASSES.map(buildClassStarBoard)];
+  const nodes = new Map(boards.flatMap(b => b.nodes).map(n => [n.id, n]));
+  return { nodes: [...nodes.values()], edges: boards.flatMap(b => b.edges) };
+}
 
 /** 原職業命星降為星座，放在共通盤本職業起點附近（§ 6） */
 /** 職業星座接在哪一路 */

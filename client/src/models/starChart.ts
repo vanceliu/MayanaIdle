@@ -510,26 +510,45 @@ const BUILT = buildStarChart();
 export const STAR_NODES: readonly StarNode[] = BUILT.nodes;
 export const STAR_EDGES: readonly (readonly [string, string])[] = BUILT.edges;
 export const STAR_NODE_BY_ID: ReadonlyMap<string, StarNode> = new Map(STAR_NODES.map(n => [n.id, n]));
-/** 效果加總用的盤面；預設為現行盤面 */
-let activeNodeById: ReadonlyMap<string, StarNode> = STAR_NODE_BY_ID;
-const ADJ = new Map<string, string[]>(STAR_NODES.map(n => [n.id, []]));
-for (const [a, b] of STAR_EDGES) {
-  ADJ.get(a)!.push(b);
-  ADJ.get(b)!.push(a);
+
+/** 盤面資料：節點與連線 */
+export interface StarBoardData {
+  nodes: readonly StarNode[];
+  edges: readonly (readonly [string, string])[];
 }
+interface StarGraph extends StarBoardData {
+  byId: ReadonlyMap<string, StarNode>;
+  adj: ReadonlyMap<string, readonly string[]>;
+}
+function graphOf(board: StarBoardData, byId?: ReadonlyMap<string, StarNode>): StarGraph {
+  const adj = new Map<string, string[]>(board.nodes.map(n => [n.id, []]));
+  for (const [a, b] of board.edges) {
+    adj.get(a)?.push(b);
+    adj.get(b)?.push(a);
+  }
+  return { ...board, byId: byId ?? new Map(board.nodes.map(n => [n.id, n])), adj };
+}
+const CURRENT_GRAPH = graphOf({ nodes: STAR_NODES, edges: STAR_EDGES }, STAR_NODE_BY_ID);
+/** 配點判定、路徑、效果加總共用的盤面；預設為現行盤面 */
+let active: StarGraph = CURRENT_GRAPH;
+
+/** 目前使用中的盤面 */
+export const activeStarBoard = (): StarBoardData => active;
+/** 使用中盤面的節點 */
+export const starNodeById = (id: string): StarNode | undefined => active.byId.get(id);
 
 /** 由 id 往外可走的相鄰節點：命星是終點，不能經命星走到其他節點（§ 56.2） */
 export function starNeighbors(id: string): readonly string[] {
-  return STAR_NODE_BY_ID.get(id)?.kind === 'keystone' ? [] : ADJ.get(id) ?? [];
+  return active.byId.get(id)?.kind === 'keystone' ? [] : active.adj.get(id) ?? [];
 }
 
 /** 角色等級未達節點門檻（§ 56.5） */
 export const isStarNodeLevelLocked = (id: string, level: number): boolean =>
-  (STAR_NODE_BY_ID.get(id)?.requiredLevel ?? 0) > level;
+  (active.byId.get(id)?.requiredLevel ?? 0) > level;
 
 /** 本職業職業魔法的生效節點對應的技能；其他節點回 undefined */
 function learnedSkillOf(id: string, cls: ClassName): ClassSkillDef | undefined {
-  const node = STAR_NODE_BY_ID.get(id);
+  const node = active.byId.get(id);
   if (!node || node.classId !== cls) return undefined;
   const key = node.effects.find(e => e.key.endsWith(':learn'))?.key;
   return key ? CLASS_SKILLS.find(d => d.className === cls && key === `skill:${d.id}:learn`) : undefined;
@@ -598,7 +617,7 @@ export function normalizeStarAllocation(allocated: readonly string[], cls: Class
         if (findLearnedSameTierClassSkill(skill, learned)) continue;
         learned.push(skill.id);
       }
-      if (STAR_NODE_BY_ID.get(nb)?.kind === 'keystone') {
+      if (active.byId.get(nb)?.kind === 'keystone') {
         if (keystones >= KEYSTONE_CAP) continue;
         keystones++;
       }
@@ -619,7 +638,7 @@ export type StarApplyError = 'shape' | 'invalid' | 'points' | 'keystones';
 
 /** 已點的命星顆數 */
 export const countKeystones = (ids: Iterable<string>): number =>
-  [...ids].filter(id => STAR_NODE_BY_ID.get(id)?.kind === 'keystone').length;
+  [...ids].filter(id => active.byId.get(id)?.kind === 'keystone').length;
 
 /** 點下路徑後命星是否超過上限 */
 export const exceedsKeystoneCap = (path: readonly string[], allocated: ReadonlySet<string>): boolean =>
@@ -632,7 +651,7 @@ export const exceedsKeystoneCap = (path: readonly string[], allocated: ReadonlyS
 export function planStarChart(
   current: readonly string[], target: unknown, cls: ClassName, level: number,
 ): { allocated: string[]; refunded: number } | { error: StarApplyError } {
-  if (!Array.isArray(target) || target.length > STAR_NODES.length || !target.every(id => typeof id === 'string')) return { error: 'shape' };
+  if (!Array.isArray(target) || target.length > active.nodes.length || !target.every(id => typeof id === 'string')) return { error: 'shape' };
   const wanted = new Set(target as string[]);
   const allocated = normalizeStarAllocation([...wanted], cls, level);
   if (allocated.length !== wanted.size || allocated.some(id => !wanted.has(id))) {
@@ -655,7 +674,7 @@ export function sumStarEffects(
   const totals = new Map<string, number>();
   const flags = new Set<StarFlag>();
   for (const id of allocated) {
-    const node = activeNodeById.get(id);
+    const node = active.byId.get(id);
     if (!node) continue;
     node.flags?.forEach(f => flags.add(f));
     for (const e of node.effects) {
@@ -668,9 +687,9 @@ export function sumStarEffects(
 
 let TOTALS_CACHE = new WeakMap<readonly string[], { cls: ClassName; result: ReturnType<typeof sumStarEffects> }>();
 
-/** 換用其他盤面計算已點節點的效果（season2 盤面的模擬與測試，`56a-star-chart-1.0.0-draft.md`）；傳 null 回到現行盤面 */
-export function setActiveStarBoard(nodes: readonly StarNode[] | null): void {
-  activeNodeById = nodes ? new Map(nodes.map(n => [n.id, n])) : STAR_NODE_BY_ID;
+/** 換用其他盤面（season2 盤面，`56a-star-chart-1.0.0-draft.md`）；傳 null 回到現行盤面 */
+export function setActiveStarBoard(board: StarBoardData | null): void {
+  active = board ? graphOf(board) : CURRENT_GRAPH;
   TOTALS_CACHE = new WeakMap();
 }
 

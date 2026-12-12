@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import {
-  STAR_CHART_UNLOCK_LEVEL, STAR_NODE_BY_ID,
+  STAR_CHART_UNLOCK_LEVEL, starNodeById,
   exceedsKeystoneCap, KEYSTONE_CAP, normalizeStarAllocation, starPathTo, starPoints, starRefundCostPerPoint, starRefundSet, starStartNodeId, unspentStarPoints,
 } from '../models/starChart';
 import { formatStarEffect, starSkillRowParts, summarizeStarChart, type StarSummaryRow as SummaryRow } from '../models/starDisplay';
@@ -49,6 +49,14 @@ export function StarChartSummary({ classId, allocated }: { classId: ClassName; a
       <SummaryList title="屬性" rows={summary.attrs} />
       <SummaryList title="數值" rows={summary.stats} />
       <SummaryList title="技能" rows={summary.skills} skill />
+      {summary.rules.length > 0 && (
+        <>
+          <h4 className="star-sum-title">效果</h4>
+          <ul className="star-sum-list">
+            {summary.rules.map((t, i) => <li key={i}>{t}</li>)}
+          </ul>
+        </>
+      )}
       {summary.keystones.length > 0 && (
         <>
           <h4 className="star-sum-title">命星</h4>
@@ -98,7 +106,7 @@ export function StarChartPanel({ character, onApply, renderNodeDetail }: StarCha
       setDraft(new Set([...allocated].filter(id => !drop.has(id))));
       return;
     }
-    const required = STAR_NODE_BY_ID.get(nodeId)?.requiredLevel ?? 0;
+    const required = starNodeById(nodeId)?.requiredLevel ?? 0;
     if (required > level) return setMessage(`需要等級 ${required}`);
     const path = starPathTo(nodeId, allocated, level);
     if (!path) return setMessage('無法到達');
