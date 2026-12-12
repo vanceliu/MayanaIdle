@@ -25,10 +25,16 @@ export interface PlayerCombatContext {
   moveIntent: MoveIntent | null;
   /** 走不到的怪 → 排除到期的遊戲時間（`41-arpg-combat.md` § 4.3）。FSM 選目標時跳過 */
   unreachableUntil: Map<string, number>;
+  /** 追擊卡住的計時起點（§ 4.3）：追擊的目標、當時的位置與時間。沒在追擊為 null */
+  chaseAnchor: { targetId: string; position: Position; since: number } | null;
 }
 
 /** 走不到的怪排除多久（`41-arpg-combat.md` § 4.3） */
 export const UNREACHABLE_TARGET_EXCLUDE_MS = 5000;
+
+/** 追擊中連續這麼久移動不到 `CHASE_STALL_DISTANCE`，視同走不到（§ 4.3） */
+export const CHASE_STALL_MS = 2000;
+export const CHASE_STALL_DISTANCE = 0.5;
 
 export function createPlayerCombatContext(): PlayerCombatContext {
   return {
@@ -39,6 +45,7 @@ export function createPlayerCombatContext(): PlayerCombatContext {
     lockedTargetId: null,
     moveIntent: null,
     unreachableUntil: new Map(),
+    chaseAnchor: null,
   };
 }
 
@@ -244,6 +251,25 @@ export function markTargetUnreachable(ctx: PlayerCombatContext, now: number): vo
   }
   ctx.targetMonsterId = null;
   ctx.state = 'idle';
+  ctx.chaseAnchor = null;
+}
+
+/**
+ * 追擊卡住偵測（§ 4.3）：這個 tick 有在追擊才呼叫。回傳 true ＝ 已卡住 `CHASE_STALL_MS`，
+ * 由呼叫端照走不到處理。換目標或移動滿 `CHASE_STALL_DISTANCE` 重新計時。
+ */
+export function trackChaseStall(ctx: PlayerCombatContext, playerPos: Position, now: number): boolean {
+  const targetId = ctx.targetMonsterId;
+  if (!targetId) {
+    ctx.chaseAnchor = null;
+    return false;
+  }
+  const anchor = ctx.chaseAnchor;
+  if (!anchor || anchor.targetId !== targetId || getDistance(anchor.position, playerPos) >= CHASE_STALL_DISTANCE) {
+    ctx.chaseAnchor = { targetId, position: { ...playerPos }, since: now };
+    return false;
+  }
+  return now - anchor.since >= CHASE_STALL_MS;
 }
 
 /** 移除已到期的排除 */

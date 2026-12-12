@@ -1,8 +1,9 @@
 /**
  * 走不到的目標（`41-arpg-combat.md` § 4.3）與突進追擊落腳格（§ 3.6），走完整戰鬥迴圈。
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { tickCombat } from '../combatLoop';
+import { tickPlayerPost } from '../gameLoop';
 import { createMapInstance, attachInstance } from '../mapInstance';
 import { applyManualTarget } from '../arpgEngine';
 import { planDash } from '../dash';
@@ -12,6 +13,7 @@ import { useMapMonsterStore, type MapMonster } from '../../stores/mapMonsterStor
 import { useTalentStore } from '../../stores/talentStore';
 import { defaultSession } from '../../stores/session';
 import { createMonsterCombatContext } from '../monsterCombatFSM';
+import { createPlayerCombatContext } from '../playerCombatFSM';
 import { getSkillTemplate } from '../../models/skillTemplate';
 import { TileType, type MapData, type Position } from '../../models/mapControl';
 import type { Character } from '../../models/character';
@@ -116,6 +118,95 @@ describe('走不到的目標（§ 4.3）', () => {
 
     expect(applyManualTarget(defaultSession.combat.engine, 'stuck')).toBe(true);
     expect(ctx.unreachableUntil.has('stuck')).toBe(false);
+  });
+});
+
+const NORMAL_ATTACK = {
+  id: 1, characterId: 1, tier: 1 as const, assignedType: 'combat' as const, templateId: 'default',
+  order: 0, enabled: true, conditions: [null], action: { ruleId: 'normal_attack', params: null },
+};
+
+/** 只有 y=3 一條單格寬走廊 */
+function corridor(): MapData {
+  const walls: Position[] = [];
+  for (let x = 1; x <= 10; x++) for (const y of [1, 2, 4, 5]) walls.push({ x, y });
+  return makeMap(12, 7, walls);
+}
+
+/** 戰鬥＋角色移動，每步 300ms（遊戲時鐘在測試裡跟 `Date.now()`） */
+function runFor(ms: number): void {
+  for (let t = 0; t < ms; t += 300) {
+    vi.advanceTimersByTime(300);
+    tickCombat(300, defaultSession);
+    tickPlayerPost(300, defaultSession);
+  }
+}
+
+describe('追擊卡住（§ 4.3）', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function blocked(player: Position, m1: Position, m2: Position): void {
+    setup(corridor(), player, [{ id: 'm1', pos: m1 }, { id: 'm2', pos: m2 }]);
+    defaultSession.combat.engine.playerCtx = createPlayerCombatContext();
+    useTalentStore.setState({ slots: [NORMAL_ATTACK] as never });
+    useGameStore.setState({ activeTemplateId: 'default' });
+    defaultSession.combat.engine.playerCtx.targetMonsterId = 'm2';
+  }
+
+  it.each([
+    ['緊貼角色', { x: 2, y: 3 }, { x: 3, y: 3 }, { x: 6, y: 3 }],
+    ['離角色一格', { x: 2, y: 3 }, { x: 4, y: 3 }, { x: 7, y: 3 }],
+  ])('目標被擋在走廊後（擋路的怪%s）：2 秒後排除目標，改打擋路的怪', (_label, player, m1, m2) => {
+    blocked(player, m1, m2);
+
+    runFor(4500);
+
+    const ctx = defaultSession.combat.engine.playerCtx;
+    expect(ctx.unreachableUntil.has('m2')).toBe(true);
+    expect(ctx.targetMonsterId).toBe('m1');
+    expect(defaultSession.combat.monsterInstances.get('m1')!.currentHp).toBeLessThan(99999);
+  });
+
+  it('不到 2 秒不排除', () => {
+    blocked({ x: 2, y: 3 }, { x: 3, y: 3 }, { x: 6, y: 3 });
+
+    runFor(1500);
+
+    expect(defaultSession.combat.engine.playerCtx.unreachableUntil.has('m2')).toBe(false);
+    expect(defaultSession.combat.engine.playerCtx.targetMonsterId).toBe('m2');
+  });
+
+  it('繞牆走遠路時有在移動，不算卡住', () => {
+    // 中間一道牆，只能從最下方繞過去
+    const walls = Array.from({ length: 8 }, (_, i) => ({ x: 6, y: i + 1 }));
+    setup(makeMap(12, 11, walls), { x: 3, y: 2 }, [{ id: 'far', pos: { x: 9, y: 2 } }]);
+    defaultSession.combat.engine.playerCtx = createPlayerCombatContext();
+    useTalentStore.setState({ slots: [NORMAL_ATTACK] as never });
+    defaultSession.combat.engine.playerCtx.targetMonsterId = 'far';
+
+    runFor(3000);
+
+    expect(defaultSession.combat.engine.playerCtx.unreachableUntil.has('far')).toBe(false);
+    expect(defaultSession.combat.engine.playerCtx.targetMonsterId).toBe('far');
+  });
+
+  it.each([
+    ['戰鬥後等待', () => useMapControlStore.setState({ paused: true })],
+    ['關閉自動移動', () => useMapControlStore.setState({ autoMove: false })],
+  ])('%s時不計時', (_label, apply) => {
+    blocked({ x: 2, y: 3 }, { x: 3, y: 3 }, { x: 6, y: 3 });
+    apply();
+
+    runFor(3000);
+
+    expect(defaultSession.combat.engine.playerCtx.unreachableUntil.has('m2')).toBe(false);
   });
 });
 

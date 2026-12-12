@@ -5,6 +5,8 @@ import {
   getWeaponAttackConfig,
   markTargetUnreachable,
   pruneUnreachable,
+  trackChaseStall,
+  CHASE_STALL_MS,
   UNREACHABLE_TARGET_EXCLUDE_MS,
 } from '../playerCombatFSM';
 import type { MapData } from '../../models/mapControl';
@@ -263,6 +265,42 @@ describe('走不到的目標（`41-arpg-combat.md` § 4.3）', () => {
     expect(ctx.unreachableUntil.has('near')).toBe(true);
     pruneUnreachable(ctx, 6000);
     expect(ctx.unreachableUntil.has('near')).toBe(false);
+  });
+
+  describe('追擊卡住', () => {
+    it('連續 2 秒移動不到 0.5 格才算卡住', () => {
+      const ctx = createPlayerCombatContext();
+      ctx.targetMonsterId = 'far';
+      expect(CHASE_STALL_MS).toBe(2000);
+      expect(trackChaseStall(ctx, { x: 1, y: 1 }, 0)).toBe(false);
+      expect(trackChaseStall(ctx, { x: 1.4, y: 1 }, 1999)).toBe(false);
+      expect(trackChaseStall(ctx, { x: 1.4, y: 1 }, 2000)).toBe(true);
+    });
+
+    it('移動滿 0.5 格重新計時', () => {
+      const ctx = createPlayerCombatContext();
+      ctx.targetMonsterId = 'far';
+      trackChaseStall(ctx, { x: 1, y: 1 }, 0);
+      expect(trackChaseStall(ctx, { x: 1.5, y: 1 }, 1500)).toBe(false);
+      expect(trackChaseStall(ctx, { x: 1.5, y: 1 }, 3000)).toBe(false);
+      expect(trackChaseStall(ctx, { x: 1.5, y: 1 }, 3500)).toBe(true);
+    });
+
+    it('換目標重新計時', () => {
+      const ctx = createPlayerCombatContext();
+      ctx.targetMonsterId = 'far';
+      trackChaseStall(ctx, { x: 1, y: 1 }, 0);
+      ctx.targetMonsterId = 'near';
+      expect(trackChaseStall(ctx, { x: 1, y: 1 }, 2500)).toBe(false);
+    });
+
+    it('標記走不到時清掉計時', () => {
+      const ctx = createPlayerCombatContext();
+      ctx.targetMonsterId = 'far';
+      trackChaseStall(ctx, { x: 1, y: 1 }, 0);
+      markTargetUnreachable(ctx, 2000);
+      expect(ctx.chaseAnchor).toBeNull();
+    });
   });
 });
 

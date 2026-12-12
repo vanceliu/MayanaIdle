@@ -32,7 +32,7 @@ import { hasProjectilePath, isWithinAttackRange } from './lineOfSight';
 import { consumeDotTick } from './gameLoop';
 import { findAttackPosition, findNearestWalkable, isAttackPosition } from './pathfinding';
 import { findDashPosition, planDash } from './dash';
-import { markTargetUnreachable } from './playerCombatFSM';
+import { markTargetUnreachable, trackChaseStall } from './playerCombatFSM';
 import {
   tickArpgEngine, applyManualTarget, queueManualSkill, syncMonsterContexts, tickMonsterEngines, isMonsterStunned,
   type MonsterAttackEvent, type PlayerAttackEvent,
@@ -598,6 +598,8 @@ export function tickMemberCombat(deltaMs: number, session: Session): CombatVisua
 
   const logs: CombatLog[] = [];
   const now = gameNow();
+  // 這個 tick 有沒有在追擊；沒有就重設卡住計時（§ 4.3）
+  let chased = false;
 
   for (const event of events) {
     switch (event.type) {
@@ -676,6 +678,13 @@ export function tickMemberCombat(deltaMs: number, session: Session): CombatVisua
               break;
             }
 
+            // 追擊卡住（例如被別的怪擋在路上）視同走不到（§ 4.3）
+            chased = true;
+            if (trackChaseStall(engine.playerCtx, playerPos, now)) {
+              markTargetUnreachable(engine.playerCtx, now);
+              break;
+            }
+
             const currentDest = mapCtrl.currentPath[mapCtrl.currentPath.length - 1];
             const keepCurrent = mapCtrl.isMoving && currentDest && (event.dash
               ? planDash(map, currentDest, event.target, event.range, occupied) !== null
@@ -699,6 +708,8 @@ export function tickMemberCombat(deltaMs: number, session: Session): CombatVisua
       }
     }
   }
+
+  if (!chased) engine.playerCtx.chaseAnchor = null;
 
   appendLogs(session, logs);
 

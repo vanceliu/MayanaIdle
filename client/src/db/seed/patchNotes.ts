@@ -8,6 +8,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.9.18',
+    date: '2026-12-13',
+    changes: [
+      '修正目標被其他怪物擋住時，角色卡在原地只會補血',
+      '追擊卡住 2 秒會先改打最近的怪（通常就是擋路的那隻），之後再回頭打原目標',
+    ],
+  },
+  {
     version: '0.9.17',
     date: '2026-12-08',
     changes: [
@@ -46,13 +54,6 @@ export const PATCH_NOTES: PatchNote[] = [
       '聖光護盾、神聖領域也會套用到同地圖的隊友',
       '常駐天賦新增「隊友 HP 低於」條件',
       '群體治癒在隊友受傷時，自己滿血也能施放',
-    ],
-  },
-  {
-    version: '0.9.13',
-    date: '2026-11-26',
-    changes: [
-      '穩定度修正',
     ],
   },
 ];
