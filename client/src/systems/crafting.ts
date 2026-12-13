@@ -55,7 +55,7 @@ export function generateUniqueCraftAffixes(
 
 /**
  * 製作品 (獨) 生成時抽的欄位（§ 6A.6「製作品 (獨)」）：詞綴，以及同掉落品的隨機技能
- * （100% 帶、職業池取製作角色，`07-affix-ability.md` § 7S.2）與防具安定值／額外防禦。
+ * （100% 帶，`07-affix-ability.md` § 7S.2）與防具安定值／額外防禦。
  */
 export function rollUniqueCraftProduct(recipe: EquipmentTemplate, className: ClassName): Partial<EquipmentInstance> {
   const affixes = generateUniqueCraftAffixes(getAffixCategoryForSlot(recipe.slot, recipe.type), recipe, className);
@@ -131,8 +131,8 @@ export interface DismantleOutcome {
 }
 
 export function getDismantleOutcome(item: EquipmentInstance, template: EquipmentTemplate | undefined): DismantleOutcome {
-  // 競技場擬態品不可拆（`55-arena.md` § 55.9）
-  if (item.isMimicGear) return { yields: null };
+  // 競技場擬態品不可拆（`55-arena.md` § 55.9）；損毀裝備不可拆（`46-sigil.md` § 46.15）
+  if (item.isMimicGear || item.isDestroyed) return { yields: null };
   const crystal = template && yieldsAbilityCrystal(item) ? abilityToCrystal(item.ability!, template) : undefined;
   const rate = item.isUniqueCraftedGear ? UNIQUE_CRAFTED_DISMANTLE_RETURN_RATE : DISMANTLE_RETURN_RATE;
   return { yields: getDismantleYield(template, rate), crystal };

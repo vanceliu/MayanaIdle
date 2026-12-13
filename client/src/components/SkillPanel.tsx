@@ -63,7 +63,7 @@ export function SkillPanel() {
   const equippedGear = useGameStore(s => s.equippedGear);
   const activeEffects = useGameStore(s => s.activeEffects);
   const equippedGearList = character ? getEffectiveGearArray(character, activeEffects, equippedGear) : [];
-  /** tooltip 顯示的技能：套用星盤等級與職業池隨機技能後 */
+  /** tooltip 顯示的技能：套用星盤等級與技能延伸後 */
   const shownSkill = tooltip?.skill && (character
     ? resolveSkill({ ...tooltip.skill, lastUsedAt: 0 }, equippedGearList, character, activeEffects)
     : tooltip.skill);
@@ -292,7 +292,7 @@ export function SkillPanel() {
             name={tooltip.name} skill={tooltip.skill} level={tooltip.level} character={character}
             tags={<SkillTooltipTags base={tooltip.skill} shown={shownSkill} basicAttackElement={getBasicAttackElement(getEquippedWeapon(equippedGearList), activeEffects)} />}
           />
-          {/* 套用星盤等級與職業池隨機技能後的數值；與表列或未點星盤時不同的數字標黃（§ 7S.7、`56-star-chart.md` § 56.5） */}
+          {/* 套用星盤等級與技能延伸後的數值；與表列或未點星盤時不同的數字標黃（§ 7S.7、`56-star-chart.md` § 56.5） */}
           <SkillTooltipBody
             base={tooltip.skill}
             shown={shownSkill}

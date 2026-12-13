@@ -1,3 +1,5 @@
+import { isRangedWeapon } from '../models/equipment';
+import { MELEE_WEAPON_REQUIREMENT } from '../models/skill';
 import type {
   ScriptRule, ScriptAction, CombatRule, CombatCondition, CombatAction,
   PersistentRule, PersistentCondition, PersistentAction, EmergencyRetreat,
@@ -101,6 +103,7 @@ export function hpDropInWindow(history: HpSample[], now: number, seconds: number
  */
 export function skillMeetsWeaponRequirement(skill: Skill, weaponType: string | undefined): boolean {
   if (!skill.requiredWeaponType) return true;
+  if (skill.requiredWeaponType === MELEE_WEAPON_REQUIREMENT) return weaponType !== undefined && !isRangedWeapon(weaponType);
   return weaponType === skill.requiredWeaponType;
 }
 

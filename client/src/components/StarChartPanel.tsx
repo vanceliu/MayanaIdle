@@ -5,12 +5,16 @@
  */
 import { useMemo, useState } from 'react';
 import {
-  STAR_CHART_UNLOCK_LEVEL, starNodeById,
+  STAR_CHART_UNLOCK_LEVEL, STAR_CLASS_BOARDS, STAR_COMMON_BOARD, starNodeById,
   exceedsKeystoneCap, KEYSTONE_CAP, normalizeStarAllocation, starPathTo, starPoints, starRefundCostPerPoint, starRefundSet, starStartNodeId, unspentStarPoints,
 } from '../models/starChart';
-import { formatStarEffect, starSkillRowParts, summarizeStarChart, type StarSummaryRow as SummaryRow } from '../models/starDisplay';
-import type { Character, ClassName } from '../models/character';
+import { STAR_PENDING_SUFFIX, formatStarEffect, starSkillRowParts, summarizeStarChart, type StarSummaryRow as SummaryRow } from '../models/starDisplay';
+import { CLASS_NAMES_ZH, type Character, type ClassName } from '../models/character';
 import { StarChartBoard, type StarChartBoardProps } from './StarChartBoard';
+import { starLineConflicts } from '../models/starExtension';
+
+/** 點同一招的第二條線（`56-star-chart.md` § 56.5「技能延伸」） */
+export const STAR_LINE_CONFLICT_MESSAGE = '同一招只能走一條線';
 import { useGameStore } from '../stores/gameStore';
 import { getEffectiveGearArray } from '../systems/gear';
 import { calculateHealAmount, previewSkillPhysicalDamage } from '../systems/combat';
@@ -33,7 +37,7 @@ function SummaryList({ title, rows, skill = false }: { title: string; rows: Summ
         {rows.map(r => (
           <li key={r.key} className={r.effective ? '' : 'is-inert'}>
             {skill ? <SkillRowText r={r} /> : `${r.label} ${formatStarEffect(r)}`}
-            {r.effective ? '' : '（不生效）'}
+            {r.effective ? '' : '（不生效）'}{r.pending ? STAR_PENDING_SUFFIX : ''}
           </li>
         ))}
       </ul>
@@ -66,6 +70,31 @@ export function StarChartSummary({ classId, allocated }: { classId: ClassName; a
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * 共通盤／職業盤分頁（§ 56.7）：兩盤共用點數，分頁標籤顯示各盤已點的點數（起點算共通盤）。
+ */
+export function StarChartTabs(props: Omit<StarChartBoardProps, 'board'>) {
+  const { classId, allocated } = props;
+  const [tab, setTab] = useState<'common' | 'class'>('common');
+  const classBoard = STAR_CLASS_BOARDS[classId];
+  const classIds = useMemo(() => new Set(classBoard.nodes.map(n => n.id)), [classBoard]);
+  const start = starStartNodeId(classId);
+  const classCount = [...allocated].filter(id => id !== start && classIds.has(id)).length;
+  return (
+    <div className="star-tabs-wrap">
+      <div className="star-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'common'} className={tab === 'common' ? 'is-active' : ''} onClick={() => setTab('common')}>
+          共通盤（{allocated.size - classCount}）
+        </button>
+        <button role="tab" aria-selected={tab === 'class'} className={tab === 'class' ? 'is-active' : ''} onClick={() => setTab('class')}>
+          {CLASS_NAMES_ZH[classId]}職業盤（{classCount}）
+        </button>
+      </div>
+      <StarChartBoard key={tab} {...props} board={tab === 'common' ? STAR_COMMON_BOARD : classBoard} />
+    </div>
   );
 }
 
@@ -108,6 +137,7 @@ export function StarChartPanel({ character, onApply, renderNodeDetail }: StarCha
     }
     const required = starNodeById(nodeId)?.requiredLevel ?? 0;
     if (required > level) return setMessage(`需要等級 ${required}`);
+    if (starLineConflicts(nodeId, allocated)) return setMessage(STAR_LINE_CONFLICT_MESSAGE);
     const path = starPathTo(nodeId, allocated, level);
     if (!path) return setMessage('無法到達');
     if (path.length > remaining) return setMessage(`需要 ${path.length} 點，剩餘 ${Math.max(0, remaining)} 點`);
@@ -149,7 +179,7 @@ export function StarChartPanel({ character, onApply, renderNodeDetail }: StarCha
         {message && <span className="star-msg">{message}</span>}
       </div>
       <div className="star-panel-body">
-        <StarChartBoard
+        <StarChartTabs
           classId={classId}
           allocated={allocated}
           committed={committed}

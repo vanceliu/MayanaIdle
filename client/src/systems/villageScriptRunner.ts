@@ -12,7 +12,7 @@ import {
   collectMaterialsByTier,
   collectSellableMaterials,
   collectBatchSellEquipment,
-  getTemplateSellPrice,
+  getInstanceSellPrice,
   isSellableEquipment,
   getItemBasePrice,
 } from './shop';
@@ -279,7 +279,7 @@ export function collectDiscardEquipment(action: VillageAction, ctx: VillageScrip
     const template = templates.get(item.templateId);
     if (!template || template.acquireType === 'starter') return false;
     if (getEquipmentTierLevel(template) > action.maxTier!) return false;
-    const sellable = getTemplateSellPrice(template) > 0;
+    const sellable = getInstanceSellPrice(item, template) > 0;
     if (scope === 'unsellable' && sellable) return false;
     if (scope === 'sellable' && !sellable) return false;
     return !matchesEquipmentFilter(item, action.keep, ctx);

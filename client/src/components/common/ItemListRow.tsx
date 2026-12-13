@@ -10,6 +10,7 @@ import { mapItemCategoryToBagType } from '../../models/bagItem';
 import { POTION_CONFIG, SPEED_POTION_CONFIG, type PotionType, type SpeedPotionType } from '../../stores/gameStore';
 import { getBuffPotionType } from '../../models/buffPotion';
 import { isCureItem } from '../../models/cureItem';
+import { GearName } from './GearName';
 
 /** 清單一列：名稱（hover 顯示完整內容）＋價格＋數量選擇（倉庫／商店共用，`34-ui-guidelines.md` 使用場景表） */
 export function ItemListRow({ label, tooltip, price, priceClassName, children }: {
@@ -33,11 +34,10 @@ export function ItemListRow({ label, tooltip, price, priceClassName, children }:
 /** 裝備實例名稱：icon＋名稱＋強化，Tier 色 */
 export function EquipmentInstanceLabel({ item, templates }: { item: EquipmentInstance; templates: EquipmentTemplate[] }) {
   const color = getEquipmentInstanceTierColor(item, templates);
-  const enhancement = item.enhancement ?? 0;
   return (
     <>
       <GameIcon name={getEquipIcon(item.type === 'armor' ? item.slot : item.type)} size={16} color={color} />
-      <span className="item-list-name" style={{ color }}>{item.name}{enhancement > 0 ? ` +${enhancement}` : ''}</span>
+      <span className="item-list-name" style={{ color }}><GearName item={item} /></span>
     </>
   );
 }

@@ -27,7 +27,7 @@ export function SkillTagList({ tags, base, label }: {
   );
 }
 
-/** 技能 tooltip 的標籤（`skillTooltipTagRows()`，與管理介面角色查詢共用）；`shown` 是套用職業池隨機技能後的技能 */
+/** 技能 tooltip 的標籤（`skillTooltipTagRows()`，與管理介面角色查詢共用）；`shown` 是套用星盤等級與技能延伸後的技能 */
 export function SkillTooltipTags({ base, shown, basicAttackElement }: {
   base: SkillLike;
   shown: SkillLike;

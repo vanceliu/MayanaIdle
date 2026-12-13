@@ -6,7 +6,7 @@
  *  - 凍結打擊：命中觸發減速（攻擊速度 −30%、5 秒），同 category 覆蓋
  *  - 閃避回復：迴避成功（含絕對迴避）回 HP，多件取最大
  *  - 逆境：身上每種 debuff（依 tag）buff 減傷 +X%，多件取最大
- *  - 挑釁怒吼擴散、強化冷卻縮減強化
+ *  - 星盤技能延伸（`56-star-chart.md` § 56.5「技能延伸」）：挑釁怒吼擴散、魔法節約強化
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { processPlayerAttack, processMonsterAttack } from '../../systems/arpgEventHandler';
@@ -14,7 +14,7 @@ import { getBuffDamageReduction, getSkillCooldownReduction } from '../../systems
 import type { Ability } from '../../models/ability';
 import { instantiateSkill, type Skill } from '../../models/skill';
 import { instantiateFromTemplate } from '../../models/skillTemplate';
-import { applyAbilityToSkill } from '../../models/abilitySkill';
+import { resolveSkill } from '../../models/skillStar';
 import { useGameStore } from '../../stores/gameStore';
 import { defaultSession } from '../../stores/session';
 import type { Character } from '../../models/character';
@@ -73,9 +73,17 @@ const POSITIONS: Record<string, { x: number; y: number }> = { m1: { x: 5, y: 5 }
 const mapOf = (targets: Record<string, MonsterInstance>) =>
   Object.keys(targets).map(id => ({ id, position: POSITIONS[id], isBoss: false })) as unknown as MapMonster[];
 
+/** 職業盤第 i 招的一條線走到等級 III：原支（等級、等級、強化）或分支（分支效果、等級、等級） */
+function starLine(cls: string, i: number, kind: 'o' | 'o-boost' | 'branch'): string[] {
+  const m = `${cls}-m${i}`;
+  const nodes = kind === 'branch' ? [`${m}-branch`, `${m}-branch1`, `${m}-branch2`] : [`${m}-o1`, `${m}-o2`, ...(kind === 'o-boost' ? [`${m}-boost`] : [])];
+  return [`${cls}-start`, `${m}-learn`, ...nodes];
+}
+
+/** 同引擎：事件帶的技能已依角色星盤解析（`resolveSkill`） */
 function run(gear: EquipmentInstance[], targets: Record<string, MonsterInstance>, baseSkill?: Skill) {
   const gs = useGameStore.getState();
-  const skill = baseSkill && applyAbilityToSkill(baseSkill, gear, gs.character!.className);
+  const skill = baseSkill && resolveSkill(baseSkill, gear, gs.character!, gs.activeEffects);
   return processPlayerAttack(
     {
       type: 'player_attack',
@@ -273,12 +281,12 @@ describe('逆境', () => {
   });
 });
 
-describe('職業飾品池', () => {
+describe('星盤技能延伸（§ 56.5）', () => {
   it('挑釁怒吼擴散：主目標 3 格內同時掛挑釁，範圍外不掛', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const taunt = instantiateFromTemplate('taunt')!;
-    useGameStore.setState({ skills: [taunt] });
-    run([weapon(), ring({ type: 'taunt_spread', params: {} })], { m1: monster(), m2: monster(), m3: monster() }, taunt);
+    useGameStore.setState({ character: { ...character(), starChart: starLine('knight', 3, 'branch') }, skills: [taunt] });
+    run([weapon()], { m1: monster(), m2: monster(), m3: monster() }, taunt);
     expect(monsterEffects('atk-down', 'm1')).toHaveLength(1);
     expect(monsterEffects('atk-down', 'm2')).toHaveLength(1);
     expect(monsterEffects('atk-down', 'm3')).toHaveLength(0);
@@ -291,11 +299,12 @@ describe('職業飾品池', () => {
     expect(monsterEffects('atk-down', 'm2')).toHaveLength(0);
   });
 
-  it('強化冷卻縮減強化：持續 180 秒，其他不變；職業不符無效', () => {
+  it('魔法節約強化：持續 180 秒，其他不變', () => {
     const cdr = instantiateFromTemplate('greater-cd-reduce')!;
-    const gear = [ring({ type: 'greater_cd_reduce_boost', params: {} })];
-    const boosted = applyAbilityToSkill(cdr, gear, 'elementalist');
-    expect(boosted).toMatchObject({ buffDuration: 180_000, cooldown: cdr.cooldown, mpCost: cdr.mpCost, buffModifiers: cdr.buffModifiers });
-    expect(applyAbilityToSkill(cdr, gear, 'knight').buffDuration).toBe(cdr.buffDuration);
+    const owner = (kind: 'o' | 'o-boost') => ({ className: 'elementalist' as const, starChart: starLine('elementalist', 3, kind) });
+    const base = resolveSkill(cdr, [], owner('o'));
+    const boosted = resolveSkill(cdr, [], owner('o-boost'));
+    expect(base.buffDuration).toBe(cdr.buffDuration);
+    expect(boosted).toMatchObject({ buffDuration: 180_000, cooldown: base.cooldown, mpCost: base.mpCost, buffModifiers: base.buffModifiers });
   });
 });

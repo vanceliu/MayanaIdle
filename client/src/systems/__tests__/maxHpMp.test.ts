@@ -37,20 +37,20 @@ describe('最大 HP／MP', () => {
   });
 
   it('星盤屬性計入，最大 HP% 乘在最後', () => {
-    // 騎士起點 +2 力量 +2 體質；堅忍之星 HP +12%（需路徑，這裡只驗加總）
-    const c = char('knight', 50, { starChart: ['knight-start', 'center-240-k'] });
-    // 體質 18：floor(50×18×0.7)=630 + 19 = 649；×1.12 → 726
-    expect(getMaxHp(c, [])).toBe(726);
+    // 防禦路第 1 點體質 +1；堅忍之星 HP +12%（需路徑，這裡只驗加總）
+    const c = char('knight', 50, { starChart: ['knight-start', 'knight-defense-p1', 'center270'] });
+    // 體質 17：floor(50×17×0.7)=595 + 19 = 614；×1.12 → 687
+    expect(getMaxHp(c, [])).toBe(687);
   });
 
   it('起點以外的體質、精神也是屬性，照公式計入', () => {
-    // 巨岩座：體質 +2、最大 HP +2%、最大 MP +2%；起點體質 +2
-    const knight = char('knight', 50, { starChart: ['knight-start', 'knight-side1-s'] });
-    // 體質 20：floor(50×20×0.7)=700 + 19 = 719；×1.02 → 733
-    expect(getMaxHp(knight, [])).toBe(733);
-    // 星泉座：精神 +2、最大 HP +2%、最大 MP +2%；起點精神 +2
-    const ele = char('elementalist', 50, { starChart: ['elementalist-start', 'elementalist-side1-s'] });
-    // 精神 18：floor(50×18×0.7)=630 + 0 = 630；×1.02 → 642
-    expect(getMaxMp(ele, [])).toBe(642);
+    // 鐵壁（騎士防禦路星座）：防禦力 +6%、最大 HP +2%；防禦路第 1 點體質 +1
+    const knight = char('knight', 50, { starChart: ['knight-start', 'knight-defense-p1', 'knight-defense'] });
+    // 體質 17：floor(50×17×0.7)=595 + 19 = 614；×1.02 → 626
+    expect(getMaxHp(knight, [])).toBe(626);
+    // 防禦路第 1 點精神 +1
+    const ele = char('elementalist', 50, { starChart: ['elementalist-start', 'elementalist-defense-p1'] });
+    // 精神 15：floor(50×15×0.7)=525 + 0 = 525
+    expect(getMaxMp(ele, [])).toBe(525);
   });
 });

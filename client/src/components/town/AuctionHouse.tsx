@@ -19,9 +19,10 @@ import type { BagItem } from '../../models/bagItem';
 import { getCachedTemplates } from '../../systems/templateSync';
 import {
   AUCTION_LISTING_FEE, AUCTION_MAX_LISTINGS, AUCTION_PAGE_SIZE, DEFAULT_AUCTION_QUERY,
-  auctionListedAtText, auctionListingName, auctionPriceText,
+  auctionListedAtText, auctionPriceText,
   type AuctionAffixFilter, type AuctionCategory, type AuctionKind, type AuctionListing, type AuctionPrice, type AuctionQuery,
 } from '../../models/auction';
+import { GearName } from '../common/GearName';
 
 /**
  * 拍賣場（`57-auction.md`）：搜尋／我的上架／上架。只在開放世界出現。
@@ -42,7 +43,7 @@ function EquipmentLabel({ item }: { item: EquipmentInstance }) {
     <Tooltip position="right" content={<EquipmentDetail item={item} templates={templates} />}>
       <span className="auc-name" style={{ color }}>
         <GameIcon name={getEquipIcon(item.type === 'armor' ? item.slot : item.type)} size={16} color={color} />
-        {auctionListingName({ kind: 'equipment', equipment: item })}
+        <GearName item={item} />
       </span>
     </Tooltip>
   );

@@ -3,7 +3,6 @@ import { useGameStore, type CraftResult } from '../../stores/gameStore';
 import type { EquipmentInstance, EquipmentTemplate } from '../../models/equipment';
 import { EQUIPMENT_TIER_NAMES, getEquipmentInstanceTierColor } from '../../models/equipmentTier';
 import { getEquipIcon } from '../../models/iconMap';
-import { CLASS_NAMES_ZH, type ClassName } from '../../models/character';
 import { formatAbilityDisplay, getAbilityDefinition, isAbilitySlot, type AbilityType } from '../../models/ability';
 import {
   crystalToAbility, formatCrystalEffectParts, getCrystalApplyBlock, getCrystalApplyCost,
@@ -13,12 +12,7 @@ import { GameIcon } from '../GameIcon';
 import { Tooltip } from '../Tooltip';
 import { EquipmentDetail } from '../EquipmentInfo';
 import { SkillTagText } from '../SkillTagList';
-
-/** 技能結晶名稱後的職業標記；共通池不標 */
-function poolLabel(type: AbilityType): string | null {
-  const pool = getAbilityDefinition(type)?.pool;
-  return pool && pool !== 'common' ? CLASS_NAMES_ZH[pool as ClassName] : null;
-}
+import { GearName } from '../common/GearName';
 
 function CrystalEffect({ crystal }: { crystal: AbilityCrystal }) {
   return (
@@ -46,14 +40,13 @@ function CrystalColumn({ crystals, selected, onSelect }: {
           <div className="bs-crystal-group-title">{g.label}（{g.list.length}）</div>
           {g.list.map(c => {
             const def = getAbilityDefinition(c.type)!;
-            const label = poolLabel(c.type);
             return (
               <Tooltip
                 key={c.type}
                 position="right"
                 content={
                   <div className="bs-crystal-tooltip">
-                    <div className="bs-crystal-name">{def.name}{label ? `［${label}］` : ''}</div>
+                    <div className="bs-crystal-name">{def.name}</div>
                     <div><CrystalEffect crystal={c} /></div>
                   </div>
                 }
@@ -65,7 +58,6 @@ function CrystalColumn({ crystals, selected, onSelect }: {
                   onClick={() => onSelect(c.type)}
                 >
                   <span className="bs-crystal-name">{def.name}</span>
-                  {label && <span className="bs-crystal-pool">[{label}]</span>}
                 </button>
               </Tooltip>
             );
@@ -133,7 +125,7 @@ export function BlacksmithAbilitySwap({ templates, onResult }: {
                   <Tooltip position="right" content={<EquipmentDetail item={item} templates={templates} />}>
                     <span className="shop-item-name" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                       <GameIcon name={getEquipIcon(item.type === 'armor' ? item.slot : item.type)} size={16} color={color} />
-                      {item.name}{item.enhancement > 0 ? ` +${item.enhancement}` : ''}
+                      <GearName item={item} />
                     </span>
                   </Tooltip>
                   <span className="shop-item-desc">{EQUIPMENT_TIER_NAMES[tier as keyof typeof EQUIPMENT_TIER_NAMES]}</span>

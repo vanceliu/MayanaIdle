@@ -119,16 +119,16 @@ describe('衝鋒突進', () => {
   });
 });
 
-describe('神聖懲擊強化（`07-affix-ability.md` § 7S.5）', () => {
+describe('星盤神聖懲擊強化（`56-star-chart.md` § 56.5「技能延伸」）', () => {
   function setupSmite(): void {
     setup();
     const smite = { ...getSkillTemplate('holy-smite')!, lastUsedAt: 0 };
     const staff = {
       id: 9, templateId: 1019, name: '杖', type: 'staff', slot: 'rightHand', isTwoHanded: false,
       smallMonsterDamage: 10, largeMonsterDamage: 10, quality: 0, enhancement: 0, affixes: [], ownerId: 1, equipped: true,
-      ability: { type: 'holy_smite_boost', params: { stun: 1500 } },
     };
-    useGameStore.setState({ character: { ...character(), className: 'priest' }, skills: [smite], equippedGear: { rightHand: staff } as never });
+    const starChart = ['priest-start', 'priest-m5-learn', 'priest-m5-branch', 'priest-m5-branch1', 'priest-m5-branch2'];
+    useGameStore.setState({ character: { ...character(), className: 'priest', starChart }, skills: [smite], equippedGear: { rightHand: staff } as never });
   }
 
   function castSmite(): CombatVisual[] {
@@ -150,7 +150,7 @@ describe('神聖懲擊強化（`07-affix-ability.md` § 7S.5）', () => {
     expect(visuals.some(v => v.kind === 'dash')).toBe(true);
     expect(useMapControlStore.getState().playerPosition).toEqual({ x: 7, y: 5 });
     const stun = useGameStore.getState().activeEffects.find(e => e.stun && e.targetMonsterId === 'm1');
-    expect(stun?.duration).toBe(1500);
+    expect(stun?.duration).toBe(2000);
   });
 
   it('找不到落點時原地施放', () => {

@@ -5,7 +5,7 @@ import { GameIcon } from './GameIcon';
 import { Tooltip } from './Tooltip';
 import { getEffectIcon } from '../models/iconMap';
 import { getRestedExpRemaining } from '../systems/restedExp';
-import type { ActiveEffect } from '../models/effect';
+import { UNTIMED_EFFECT_MS, type ActiveEffect } from '../models/effect';
 import { gameNow } from '../core/clock';
 import { useIsMobile } from '../hooks/useViewport';
 import { splitBuffOverflow, useBuffRowsPerColumn } from '../hooks/useBuffColumns';
@@ -108,7 +108,8 @@ function EffectIcon({ effect, now, iconSize }: { effect: ActiveEffect; now: numb
   const remaining = effect.startTime + effect.duration - now;
   // 堅毅、平靜（`07-affix-ability.md` § 7S.7）：以當下數值取代倒數
   const meter = getAbilityMeterValue(effect, now);
-  const isExpiring = meter === undefined && remaining > 0 && remaining < 5000;
+  const untimed = effect.duration >= UNTIMED_EFFECT_MS;
+  const isExpiring = meter === undefined && !untimed && remaining > 0 && remaining < 5000;
   const isDebuff = effect.type === 'debuff';
 
   return (
@@ -118,7 +119,7 @@ function EffectIcon({ effect, now, iconSize }: { effect: ActiveEffect; now: numb
         <div className="buff-tooltip-content">
           <div className={`buff-tooltip-name${isDebuff ? ' debuff' : ''}`}>{effect.name}{meter !== undefined ? ` ${meter}` : ''}</div>
           <div className="buff-tooltip-desc">{effect.description}</div>
-          {meter === undefined && <div className="buff-tooltip-time">剩餘: {formatTime(remaining)}</div>}
+          {meter === undefined && !untimed && <div className="buff-tooltip-time">剩餘: {formatTime(remaining)}</div>}
           <div className="buff-tooltip-source">來源: {effect.sourceSkillName}</div>
         </div>
       }
@@ -128,7 +129,7 @@ function EffectIcon({ effect, now, iconSize }: { effect: ActiveEffect; now: numb
         data-testid={isDebuff ? 'player-debuff-icon' : 'player-buff-icon'}
       >
         <GameIcon name={getEffectIcon(effect.category)} size={iconSize} />
-        <span className="buff-timer">{meter ?? formatTime(remaining)}</span>
+        {!untimed && <span className="buff-timer">{meter ?? formatTime(remaining)}</span>}
       </div>
     </Tooltip>
   );

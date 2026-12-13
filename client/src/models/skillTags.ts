@@ -1,6 +1,6 @@
 /**
  * 技能標籤（`05-skill.md` § 5.5）：詞綴、隨機技能、buff 的適用對象一律看標籤。
- * 隨機技能職業池改寫後的技能（`models/abilitySkill.ts`）傳進來即依改寫後判定。
+ * 星盤技能延伸改寫後的技能（`models/abilitySkill.ts`）傳進來即依改寫後判定。
  */
 import type { Skill, SkillDebuffDef } from './skill';
 import { ELEMENT_LABELS, type ElementType } from './monster';

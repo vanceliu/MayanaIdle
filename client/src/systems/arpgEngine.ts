@@ -373,12 +373,16 @@ export function tickArpgEngine(
     } else if (action.type === 'skill' && action.skillId) {
       const skill = skills.find(s => s.id === action.skillId);
       if (skill && (skill.type === 'buff' || skill.type === 'heal')) {
+        // 星盤煙幕後撤：遠離最近的存活怪物後退；落點找不到就原地施放
+        const nearest = skill.retreat ? nearestAliveMonster(engine, playerPos) : undefined;
+        const retreatTo = skill.retreat && nearest ? planRetreat(map, playerPos, nearest, skill.retreat, input.occupied) : null;
         events.push({
           type: 'player_attack',
           action,
           targetMonsterIds: [],
           skill,
           attackType: attackConfig.attackType,
+          ...(retreatTo ? { dashTo: retreatTo } : {}),
         });
       } else if (skill?.dash) {
         const event = resolveDashAttack(engine, action, skills, skill, playerPos, map, input.occupied);
@@ -594,6 +598,19 @@ function resolveTargets(
     skills,
     maxRange,
   });
+}
+
+/** 離玩家最近的存活怪物位置（煙幕後撤的後退方向） */
+export function nearestAliveMonster(engine: ArpgEngineState, playerPos: Position): Position | undefined {
+  let best: Position | undefined;
+  let bestDist = Infinity;
+  for (const m of engine.monsters.values()) {
+    if (m.instance.currentHp <= 0) continue;
+    const p = m.mapMonster.position;
+    const d = Math.hypot(p.x - playerPos.x, p.y - playerPos.y);
+    if (d < bestDist) { bestDist = d; best = p; }
+  }
+  return best;
 }
 
 /**

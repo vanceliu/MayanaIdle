@@ -23,7 +23,6 @@ const knightCan = (t: EquipmentTemplate) => !t.requiredClass?.length || t.requir
 const T7_SWORD = EQUIPMENT_SEEDS.find(t => t.tier === 7 && t.slot === 'rightHand' && knightCan(t))!;
 const T4_SWORD = EQUIPMENT_SEEDS.find(t => t.acquireType === 'craft' && t.tier === 4 && t.slot === 'rightHand' && knightCan(t))!;
 const T5_RING = EQUIPMENT_SEEDS.find(t => t.tier === 5 && t.slot === 'ring1')!;
-const ELF_BOW = EQUIPMENT_SEEDS.find(t => t.tier === 5 && t.type === 'bow' && !!t.requiredClass?.length && !t.requiredClass.includes('knight'))!;
 const SHOP_SWORD = EQUIPMENT_SEEDS.find(t => t.acquireType === 'shop' && t.tier === 3 && t.slot === 'rightHand')!;
 
 const bestBonus = (t: AbilityTemplate): Ability['params'] => Object.fromEntries(
@@ -125,7 +124,6 @@ describe('applyAbilityCrystal', () => {
     ['金幣不足', instance(T4_SWORD, 7), COST_T4 - 1, BEST, '金幣不足'],
     ['製作品', instance(T4_SWORD, 7, { isCraftedGear: true }), COST_T4, BEST, '製作品不能套用'],
     ['技能組不符', instance(T5_RING, 7), 10_000_000, BEST, '武器技能只能套用到武器，飾品技能只能套用到項鍊或戒指'],
-    ['職業不能裝備', instance(ELF_BOW, 7), 10_000_000, { type: 'rend_boost', positions: { percent: 1 } }, '該職業無法裝備這件裝備'],
   ] as const)('%s：拒絕且不扣金幣', async (_label, item, gold, crystal, message) => {
     setup([item], { character: character(gold), abilityCrystals: [crystal] });
     const result = await useGameStore.getState().applyAbilityCrystal(7, crystal.type);

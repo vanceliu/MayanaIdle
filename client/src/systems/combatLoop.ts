@@ -19,7 +19,7 @@ import type { Skill } from '../models/skill';
 import type { CombatLog } from '../stores/gameStore';
 import { getWeightPercent, getWeightStatus } from './weight';
 import { isPlayerStunned } from './playerDebuffSystem';
-import { getWeaponRange } from '../models/equipment';
+import { getWeaponRange, isRangedWeapon } from '../models/equipment';
 import { getEffectiveMaxHp, getEffectiveMaxMp, processMonsterDeath, waitForPendingDrops, type GameState, type MonsterDeathOptions } from '../stores/gameStore';
 import { talentCombatRules } from '../stores/talentStore';
 import { useTrainingGroundStore } from '../stores/trainingGroundStore';
@@ -38,7 +38,7 @@ import {
   type MonsterAttackEvent, type PlayerAttackEvent,
 } from './arpgEngine';
 import {
-  processPlayerAttack, processMonsterAttack, applyUniqueAffixRestore, applyCorpseExplosion, applyKillCooldown, killInfoOf,
+  processPlayerAttack, processMonsterAttack, applyUniqueAffixRestore, applyCorpseExplosion, applyKillAbilities, killInfoOf,
   type DamageResult, type KillInfo, type PlayerAttackResult,
 } from './arpgEventHandler';
 import { sumUniqueAffix } from '../models/uniqueAffix';
@@ -53,9 +53,13 @@ import {
 import { getEffectiveGearArray } from './gear';
 import { gameNow } from '../core/clock';
 import { pick, random } from '../core/rng';
-import { applyStarLevel, resolveSkills } from '../models/skillStar';
+import { applyStarLevel, resolveSkill, resolveSkills } from '../models/skillStar';
+import { NEXT_CRIT_CATEGORY, NEXT_CRIT_STAT } from '../models/abilitySkill';
+import { UNTIMED_EFFECT_MS } from '../models/effect';
 import { syncCalmEffect } from './abilityCombat';
-import { findClassSkillAbility } from '../models/ability';
+import { maxAbilityParam } from '../models/ability';
+import { starExtensionAbility } from '../models/starExtension';
+import { starTotalsOf } from '../models/starChart';
 import { abortCast } from './monsterCombatFSM';
 import {
   createCombatState, ensureInstance, findMember, leaveInstance, memberIdOf, memberPosition, presentMembers,
@@ -317,7 +321,7 @@ export function applyMonsterAttacks(instance: MapInstance, events: MonsterAttack
       attackIntervalMs: attackerInstance?.attackInterval,
     });
 
-    if (result.isDodged) tryDodgeCounter(session, instance, event, visuals);
+    if (result.isDodged && !tryDodgeCounter(session, instance, event, visuals)) tryRiposte(session, instance, event, visuals);
 
     // § 7S.5 荊棘反彈的擊殺照常結算
     if (result.thorns?.killed) {
@@ -340,25 +344,34 @@ export function applyMonsterAttacks(instance: MapInstance, events: MonsterAttack
  * 該怪在武器射程內時，立刻對牠打一次普攻。不佔用也不重置自己的攻擊計時器。
  * 暈眩或超重時不能出手，也就不反擊（`24-buff-debuff.md` § 24.5.1、`20-attributes.md` § 20.7）。
  */
-function tryDodgeCounter(session: Session, instance: MapInstance, event: MonsterAttackEvent, visuals: CombatVisual[]): void {
+function tryDodgeCounter(session: Session, instance: MapInstance, event: MonsterAttackEvent, visuals: CombatVisual[]): boolean {
   const gs = session.game.getState();
   const character = gs.character;
-  if (!character || character.hp <= 0) return;
-  const counter = gs.skills.find(s => s.counterOnDodge);
-  if (!counter) return;
-  if ((event.attackType ?? 'melee') !== 'melee') return;
-  if (isPlayerStunned(gs.activeEffects)) return;
-
-  const monster = session.mapMonster.getState().monsters.find(m => m.id === event.monsterId);
-  const inst = instance.monsterInstances.get(event.monsterId);
-  if (!monster || !inst || inst.currentHp <= 0) return;
-
+  if (!character || character.hp <= 0) return false;
+  const learned = gs.skills.find(s => s.counterOnDodge);
+  if (!learned) return false;
   const allGear = getEffectiveGearArray(character, gs.activeEffects, gs.equippedGear);
-  const weapon = getEquippedWeapon(allGear);
-  const weaponType = weapon?.type !== 'armor' ? weapon?.type : undefined;
-  const playerPos = session.mapControl.getState().playerPosition;
-  if (!isWithinAttackRange(playerPos, monster.position, getWeaponRange(weaponType))) return;
-  if (getWeightStatus(character, allGear, gs.bagItems, gs.activeEffects).overweight) return;
+  const counter = resolveSkill(learned, allGear, character, gs.activeEffects);
+  // 星盤影返：迴避成功（不限攻擊類型與武器）時不反擊，改為取得「下一次攻擊必定爆擊」
+  if (counter.dodgeGrantsCrit) {
+    const now = gameNow();
+    session.game.setState({
+      activeEffects: [...gs.activeEffects.filter(e => !(e.target === 'player' && e.category === NEXT_CRIT_CATEGORY)), {
+        id: `buff-${NEXT_CRIT_CATEGORY}-${now}`, sourceSkillId: counter.id, sourceSkillName: '影返', category: NEXT_CRIT_CATEGORY,
+        type: 'buff', target: 'player', modifiers: [{ stat: NEXT_CRIT_STAT, value: 1, isPercent: false }],
+        startTime: now, duration: UNTIMED_EFFECT_MS, tags: [], name: '影返', description: '下一次攻擊必定爆擊（命中即消失）',
+      }],
+    });
+    appendLogs(session, [{ text: '影返：下一次攻擊必定爆擊', type: 'player' }]);
+    return false;
+  }
+  if (!counter.counterOnDodge) return false;
+  if ((event.attackType ?? 'melee') !== 'melee') return false;
+  const target = counterTarget(session, instance, event, character, allGear);
+  if (!target) return false;
+  const { inst, weaponType, playerPos } = target;
+  // 閃避反擊限手持近戰武器（`56-star-chart.md` § 56.5「技能延伸」）
+  if (isRangedWeapon(weaponType)) return false;
 
   const logs: CombatLog[] = [{ text: '閃避反擊！', type: 'player' }];
   // 反擊普攻傷害依星盤等級（`56-star-chart.md` § 56.5）
@@ -373,10 +386,10 @@ function tryDodgeCounter(session: Session, instance: MapInstance, event: Monster
     visuals, logs, now: gameNow(),
   });
 
-  // § 7S.5 閃避反擊強化：X% 機率再追加 1 次普攻
-  const extra = findClassSkillAbility(allGear, character.className, 'dodge-counter');
+  // 星盤閃避反擊強化：X% 機率再追加 1 次普攻
+  const extra = starExtensionAbility(starTotalsOf(character.starChart, character.className).totals, 'dodge-counter');
   const after = session.game.getState();
-  if (extra && inst.currentHp > 0 && after.character && after.character.hp > 0 && random() * 100 < extra.params.chance) {
+  if (extra?.params.chance && inst.currentHp > 0 && after.character && after.character.hp > 0 && random() * 100 < extra.params.chance) {
     logs.push({ text: '閃避反擊追加！', type: 'player' });
     resolvePlayerStrike({
       session, instance,
@@ -388,6 +401,50 @@ function tryDodgeCounter(session: Session, instance: MapInstance, event: Monster
       visuals, logs, now: gameNow(),
     });
   }
+  appendLogs(session, logs);
+  return true;
+}
+
+/** 反擊的對象：攻擊者活著、在武器射程內，且角色沒有暈眩、超重；不符時回 null */
+function counterTarget(
+  session: Session, instance: MapInstance, event: MonsterAttackEvent, character: Character, allGear: (EquipmentInstance | null)[],
+): { inst: MonsterInstance; weaponType: string | undefined; playerPos: Position } | null {
+  const gs = session.game.getState();
+  if (isPlayerStunned(gs.activeEffects)) return null;
+  const monster = session.mapMonster.getState().monsters.find(m => m.id === event.monsterId);
+  const inst = instance.monsterInstances.get(event.monsterId);
+  if (!monster || !inst || inst.currentHp <= 0) return null;
+  const weapon = getEquippedWeapon(allGear);
+  const weaponType = weapon?.type !== 'armor' ? weapon?.type : undefined;
+  const playerPos = session.mapControl.getState().playerPosition;
+  if (!isWithinAttackRange(playerPos, monster.position, getWeaponRange(weaponType))) return null;
+  if (getWeightStatus(character, allGear, gs.bagItems, gs.activeEffects).overweight) return null;
+  return { inst, weaponType, playerPos };
+}
+
+/**
+ * 隨機技能還擊（`07-affix-ability.md` § 7S.5）：迴避成功時 A% 機率對攻擊者打一次普攻；
+ * 不限攻擊類型與武器，條件同閃避反擊的射程、暈眩、超重；閃避反擊已反擊的那次不觸發
+ */
+function tryRiposte(session: Session, instance: MapInstance, event: MonsterAttackEvent, visuals: CombatVisual[]): void {
+  const gs = session.game.getState();
+  const character = gs.character;
+  if (!character || character.hp <= 0) return;
+  const allGear = getEffectiveGearArray(character, gs.activeEffects, gs.equippedGear);
+  const chance = maxAbilityParam(allGear, 'riposte', 'chance');
+  if (chance <= 0 || random() * 100 >= chance) return;
+  const target = counterTarget(session, instance, event, character, allGear);
+  if (!target) return;
+  const logs: CombatLog[] = [{ text: '還擊！', type: 'player' }];
+  resolvePlayerStrike({
+    session, instance,
+    event: {
+      type: 'player_attack', action: { type: 'normal_attack' }, targetMonsterIds: [event.monsterId],
+      attackType: isRangedWeapon(target.weaponType) ? 'ranged' : 'melee',
+    },
+    attackerPos: target.playerPos, character, allGear, activeEffects: gs.activeEffects, skills: gs.skills,
+    visuals, logs, now: gameNow(),
+  });
   appendLogs(session, logs);
 }
 
@@ -501,7 +558,7 @@ function applyThorns(session: Session, inst: MonsterInstance, dmg: DamageResult,
     const mana = reduceWithManaShield(shield.damage, character.mp, getEffectiveMaxMp(character, gs.equippedGear, shield.effects), shield.effects, now);
     session.game.setState({
       activeEffects: shield.effects,
-      character: { ...character, hp: Math.max(0, character.hp - mana.damage) },
+      character: { ...character, hp: Math.max(0, character.hp - mana.damage), mp: character.mp - mana.mpSpent },
     });
     total += mana.damage;
   }
@@ -546,7 +603,7 @@ export function tickMemberCombat(deltaMs: number, session: Session): CombatVisua
   const playerPos = mapStore.playerPosition;
   const currentMap = mapStore.currentMap;
   const allGear = getEffectiveGearArray(gameState.character!, gameState.activeEffects, gameState.equippedGear);
-  // 星盤與 § 7S.5 職業池隨機技能：引擎與天賦判定看改寫後的冷卻、MP、突進
+  // 星盤等級與技能延伸：引擎與天賦判定看改寫後的冷卻、MP、突進
   const skills = resolveSkills(gameState.skills, allGear, gameState.character, gameState.activeEffects);
   // § 7S.5 平靜的狀態列 buff：只在需要變動時寫入
   const calmEffects = syncCalmEffect(session.loop, allGear, gameState.activeEffects, gameState.character.areaEnteredAt, gameNow());
@@ -779,7 +836,7 @@ function processPlayerDotTick(session: Session, visuals: CombatVisual[]) {
 
   const logs: CombatLog[] = [];
   let hp = char.hp;
-  const mp = char.mp;
+  let mp = char.mp;
   let effects = gs.activeEffects;
   const memberId = memberIdOf(session);
   for (const effect of dotEffects) {
@@ -791,7 +848,9 @@ function processPlayerDotTick(session: Session, visuals: CombatVisual[]) {
       logs.push({ text: `聖光護盾吸收 ${shield.absorbed} 傷害${shield.broken ? '後破裂' : ''}`, type: 'system' });
     }
     // 魔力護盾同樣對 DoT 減傷（`23-class-magic.md` § 23.5）
-    const dmg = reduceWithManaShield(shield.damage, mp, getEffectiveMaxMp(char, gs.equippedGear, effects), effects, now).damage;
+    const mana = reduceWithManaShield(shield.damage, mp, getEffectiveMaxMp(char, gs.equippedGear, effects), effects, now);
+    mp -= mana.mpSpent;
+    const dmg = mana.damage;
     if (dmg <= 0) continue;
     hp = Math.max(0, hp - dmg);
     logs.push({ text: `${effect.name} 造成 ${dmg} 傷害`, type: 'debuff-self' });
@@ -866,7 +925,7 @@ function processDotTick(session: Session, visuals: CombatVisual[]) {
       const explosion = applyCorpseExplosion(gear, monsterInstances, session.mapMonster.getState().monsters, killInfos);
       logs.push(...explosion.logs);
       settleExplosionDamages(session, explosion.damages, visuals);
-      logs.push(...applyKillCooldown(session, gear, kills + explosion.damages.filter(d => d.killed).length, now));
+      logs.push(...applyKillAbilities(session, gear, kills + explosion.damages.filter(d => d.killed).length, now));
     }
   }
 

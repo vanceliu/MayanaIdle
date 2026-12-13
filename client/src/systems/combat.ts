@@ -7,14 +7,15 @@ import { isAccessorySlot, enhancementCountsAsDefense, isRangedWeapon, isOffhandD
 import { getAccessoryMagicResist } from './enhancement';
 import type { ActiveEffect } from '../models/effect';
 import { getTotalAttributes, getEffectiveSTR, getEffectiveAGI, getEffectiveINT, getMagicResist } from '../models/character';
-import { RAGE_MAX, usesRage } from '../models/rage';
+import { RAGE_GAIN_BONUS_STAT, RAGE_MAX, rageBuffTotal, usesRage } from '../models/rage';
 import { collectAffixBonuses, getEffectiveAffixValue, getBrandElement, elementDownCategory, isPartySharedAffixDebuff, ELEMENT_DOWN_STAT, HIT_DOWN_STAT, EVASION_POINTS_PER_PERCENT, roundAffixTenth, type AffixBonuses, type BrandElement } from '../models/affix';
 import { sumUniqueAffix, type UniqueAffixType } from '../models/uniqueAffix';
-import { FIRE_ENCHANT_ANY_WEAPON_STAT } from '../models/abilitySkill';
+import { BASIC_IGNORE_DEFENSE_STAT, FIRE_ENCHANT_ANY_WEAPON_STAT, HOLY_ARMS_STAT, MAGIC_ATTACK_PCT_STAT, MANA_BARRIER_STAT, MELEE_ATTACK_STAT, NEXT_CRIT_STAT } from '../models/abilitySkill';
 import { ABILITY_ADVERSITY_TAGS, maxAbilityParam } from '../models/ability';
 import { random } from '../core/rng';
 import { gameNow } from '../core/clock';
 import { starTotalsOf } from '../models/starChart';
+import { starPassiveModifiers } from '../models/skillStar';
 import { getMaxHp } from './maxHpMp';
 
 export type CombatLogType =
@@ -139,6 +140,18 @@ export function getRangedAttackBonus(
 ): number {
   if (weapon?.type !== 'bow') return 0;
   return getBuffFlatBonus(activeEffects, 'ranged_attack');
+}
+
+/** 近戰攻擊力加成：裝備非遠程武器時生效（星盤獵手直覺） */
+export function getMeleeAttackBonus(weapon: EquipmentInstance | null, activeEffects: ActiveEffect[]): number {
+  if (!weapon || isRangedWeapon(weapon.type)) return 0;
+  return getBuffFlatBonus(activeEffects, MELEE_ATTACK_STAT);
+}
+
+/** 神聖武裝：近戰普攻附加光屬性傷害（非遠程武器；同火矢附魔，`56-star-chart.md` § 56.6） */
+export function getHolyArmsBonus(weapon: EquipmentInstance | null, activeEffects: ActiveEffect[]): number {
+  if (!weapon || isRangedWeapon(weapon.type)) return 0;
+  return getBuffFlatBonus(activeEffects, HOLY_ARMS_STAT);
 }
 
 export function getRaceHitBonus(activeEffects: ActiveEffect[], monsterRace: string): number {
@@ -288,7 +301,7 @@ export function getEquippedWeapon(
     ?? null;
 }
 
-/** 職業小盤雙持節點的效果 key（`56a-star-chart-1.0.0-draft.md` § 4.3） */
+/** 職業小盤雙持節點的效果 key（`56-star-chart.md` § 56.6） */
 export const DUAL_WIELD_STAR_KEY = 'dualWield';
 
 /** 戰士點了雙持節點（`06-equipment.md` § 6.4） */
@@ -307,8 +320,39 @@ export function getOffhandWeapon(
 }
 
 /** 左手是否裝備盾牌（雙手武器佔用左手，必為 false） */
-export function isShieldEquipped(equippedGear: (EquipmentInstance | null)[]): boolean {
+export function isShieldEquipped(equippedGear: readonly (EquipmentInstance | null)[]): boolean {
   return equippedGear.some(g => g?.slot === 'leftHand' && g.type === 'shield');
+}
+
+/** 雙刃之星：每把武器的傷害 %（`56-star-chart.md` § 56.6） */
+export let DUAL_STRIKE_DAMAGE_PERCENT = 40;
+/** 模擬調參用（`simulateReaperFight.mts --dual-strike=N`） */
+export function setDualStrikeDamagePercent(n: number): void { DUAL_STRIKE_DAMAGE_PERCENT = n; }
+/** 盾鋒之星：盾牌防禦力（含強化）轉為額外攻擊力的 %、格擋率扣減（百分點） */
+export const SHIELD_EDGE_DEFENSE_PERCENT = 50;
+export const SHIELD_EDGE_BLOCK_PENALTY = 8;
+
+/** 雙刃之星：雙持時左右手同時攻擊 */
+export function hasDualStrike(char: Pick<Character, 'className' | 'starChart'>, equippedGear: (EquipmentInstance | null)[]): boolean {
+  return hasStarRule(char, 'dualStrike') && !!getOffhandWeapon(equippedGear, char);
+}
+
+const hasShieldEdge = (char: Pick<Character, 'className' | 'starChart'>, equippedGear: readonly (EquipmentInstance | null)[]) =>
+  hasStarRule(char, 'shieldEdge') && isShieldEquipped(equippedGear);
+
+/** 盾鋒之星的額外攻擊力：持盾時盾牌防禦力（含隨機額外與強化）× X%，無條件捨去 */
+export function getShieldEdgeAttack(char: Pick<Character, 'className' | 'starChart'>, equippedGear: readonly (EquipmentInstance | null)[]): number {
+  if (!hasShieldEdge(char, equippedGear)) return 0;
+  const shield = equippedGear.find(g => g?.slot === 'leftHand' && g.type === 'shield');
+  return shield ? Math.floor(itemDefense(shield) * SHIELD_EDGE_DEFENSE_PERCENT / 100) : 0;
+}
+
+/** 物理基礎攻擊力的固定值加成：遠程攻擊力（弓）、近戰攻擊力（非遠程武器）、星盤遠程攻擊力、盾鋒之星 */
+function weaponFlatBonus(
+  char: Character, weapon: EquipmentInstance | null, equippedGear: (EquipmentInstance | null)[], activeEffects: ActiveEffect[],
+): number {
+  return getRangedAttackBonus(weapon, activeEffects) + getMeleeAttackBonus(weapon, activeEffects)
+    + starStat(char, 'rangedAtk', equippedGear) + getShieldEdgeAttack(char, equippedGear);
 }
 
 /** 白字取哪一個：依怪物體型，或物理快照用的小怪大怪平均（§ 21.4a） */
@@ -393,19 +437,20 @@ export function getTotalMagicAttack(equippedGear: (EquipmentInstance | null)[]):
  * 素質需求未滿足時三段全部照算（凍結的只有詞綴）。
  */
 export function getTotalDefense(equippedGear: (EquipmentInstance | null)[]): number {
-  return equippedGear.reduce((sum, g) => {
-    if (!g) return sum;
-    const counts = enhancementCountsAsDefense(g);
-    const base = g.defense ?? 0;
-    return sum + base + (counts ? (g.defenseBonus ?? 0) + (g.enhancement ?? 0) : 0);
-  }, 0) + sumUniqueAffix(equippedGear, 'extra_defense');
+  return equippedGear.reduce((sum, g) => (g ? sum + itemDefense(g) : sum), 0) + sumUniqueAffix(equippedGear, 'extra_defense');
+}
+
+/** 單件裝備的防禦力：基礎 + 隨機額外 + 強化（後兩段看裝備分類） */
+function itemDefense(g: EquipmentInstance): number {
+  const counts = enhancementCountsAsDefense(g);
+  return (g.defense ?? 0) + (counts ? (g.defenseBonus ?? 0) + (g.enhancement ?? 0) : 0);
 }
 
 /**
  * 可由 buff 提供的詞綴類加成。
  * 這些 stat 原本只從裝備詞綴聚合，導致同名的技能 buff 完全失效。
  */
-const BUFFABLE_AFFIX_STATS = ['attack_power', 'crit_rate', 'crit_damage', 'skill_elemental', 'cooldown_reduction', 'attack_lifesteal'] as const;
+const BUFFABLE_AFFIX_STATS = ['attack_power', 'crit_rate', 'crit_damage', 'skill_elemental', 'cooldown_reduction', 'attack_lifesteal', 'skill_lifesteal'] as const;
 
 function getBuffPercentBonus(activeEffects: ActiveEffect[], stat: string): number {
   const now = gameNow();
@@ -426,6 +471,16 @@ export function getRageMax(equippedGear: readonly (EquipmentInstance | null)[]):
   return RAGE_MAX + getAffixBonusesFromGear([...equippedGear]).rage_max;
 }
 
+/** 怒氣獲得倍率：星盤怒氣獲得%（戰士的「最大 MP%／怒氣獲得%」）× buff 怒氣獲得加成（狂暴怒氣分支）；所有怒氣來源共用 */
+export function getRageGainScale(
+  char: Pick<Character, 'className' | 'starChart'>,
+  equippedGear: readonly (EquipmentInstance | null)[],
+  activeEffects: readonly ActiveEffect[] = [],
+): number {
+  const star = usesRage(char.className) ? starStat(char, 'mpPct', equippedGear) : 0;
+  return (1 + star / 100) * (1 + rageBuffTotal(activeEffects, RAGE_GAIN_BONUS_STAT) / 100);
+}
+
 /** 裝備詞綴 + 角色 buff 的合計加成 */
 export function getCombatBonuses(
   equippedGear: (EquipmentInstance | null)[],
@@ -441,6 +496,8 @@ export function getCombatBonuses(
     bonuses.attack_power += bonuses.rage_attack;
   }
   if (char) addStarBonuses(bonuses, char, equippedGear);
+  // 星盤被動化技能（元素精通）的常駐效果併入同名加成
+  if (char) for (const m of starPassiveModifiers(char)) if (m.stat in bonuses) bonuses[m.stat as keyof AffixBonuses] += m.value;
   return bonuses;
 }
 
@@ -450,7 +507,7 @@ export function getCombatBonuses(
  */
 function addStarBonuses(bonuses: AffixBonuses, char: Pick<Character, 'className' | 'starChart'>, equippedGear: (EquipmentInstance | null)[]): void {
   if (!char.starChart?.length) return;
-  const t = starTotalsOf(char.starChart, char.className).totals;
+  const t = starTotalsWithGear(char, equippedGear);
   const bow = getEquippedWeapon(equippedGear)?.type === 'bow';
   bonuses.attack_power += (t.get('atkPct') ?? 0) + (bow ? t.get('rangedAtkPct') ?? 0 : 0) + starLowHpPowerPct(char, equippedGear);
   bonuses.crit_rate += t.get('critPct') ?? 0;
@@ -489,8 +546,152 @@ export function hasStarFlag(char: Pick<Character, 'className' | 'starChart'>, fl
 }
 
 /** 星盤單一數值（命中、魔法攻擊%、受到傷害%、迴避率%） */
-export function starStat(char: Pick<Character, 'className' | 'starChart'>, key: string): number {
-  return char.starChart?.length ? starTotalsOf(char.starChart, char.className).totals.get(key) ?? 0 : 0;
+export function starStat(
+  char: Pick<Character, 'className' | 'starChart'>, key: string, equippedGear?: readonly (EquipmentInstance | null)[],
+): number {
+  if (!char.starChart?.length) return 0;
+  return (equippedGear ? starTotalsWithGear(char, equippedGear) : starTotalsOf(char.starChart, char.className).totals).get(key) ?? 0;
+}
+
+/** 星盤爆擊類規則（`56-star-chart.md` § 56.6 命星）：精準一擊、必然爆擊、元素超載 */
+const hasStarRule = (char: Pick<Character, 'className' | 'starChart'>, key: string) =>
+  !!char.starChart?.length && starTotalsOf(char.starChart, char.className).totals.has(key);
+/** 必定命中（精準一擊） */
+export const starAlwaysHits = (char: Pick<Character, 'className' | 'starChart'>) => hasStarRule(char, 'alwaysHit');
+
+/** 星盤爆擊規則：永不爆擊（精準一擊）優先於必定爆擊（必然爆擊） */
+export function starCritRule(char: Pick<Character, 'className' | 'starChart'>): 'never' | 'always' | null {
+  if (hasStarRule(char, 'neverCrit')) return 'never';
+  return hasStarRule(char, 'alwaysCrit') ? 'always' : null;
+}
+
+/** 爆擊判定：`canCrit` 為否（魔法技能，§ 21.8）不爆擊；永不爆擊優先於必定爆擊（星盤、技能的必定爆擊） */
+export function rollStarCrit(char: Pick<Character, 'className' | 'starChart'>, critRate: number, canCrit = true, guaranteed = false): boolean {
+  const rule = starCritRule(char);
+  if (!canCrit || rule === 'never') return false;
+  if (guaranteed || rule === 'always') return true;
+  return random() * 100 < critRate;
+}
+
+/** 星盤影返：迴避成功後的「下一次攻擊必定爆擊」buff 生效中 */
+export const hasNextAttackCrit = (activeEffects: readonly ActiveEffect[]) => getBuffFlatBonus(activeEffects as ActiveEffect[], NEXT_CRIT_STAT) > 0;
+
+/** 爆擊倍率：必然爆擊（爆擊傷害 −100%）、元素超載（爆擊傷害不再加成）時爆擊不加傷害，只觸發爆擊時效果 */
+export function starCritMultiplier(char: Pick<Character, 'className' | 'starChart'>, critDamageBonus: number): number {
+  if (hasStarRule(char, 'noCritDmg') || hasStarRule(char, 'elementalOverload:cost')) return 1;
+  return 2.0 + critDamageBonus / 100;
+}
+
+/** 元素超載：爆擊後的 buff（stat 為元素傷害%，見 `starHitPct`） */
+export const ELEMENTAL_OVERLOAD_CATEGORY = 'star-elemental-overload';
+export const ELEMENTAL_OVERLOAD_STAT = 'star_element_damage';
+export const ELEMENTAL_OVERLOAD_PERCENT = 40;
+export const ELEMENTAL_OVERLOAD_MS = 8000;
+export const hasElementalOverload = (char: Pick<Character, 'className' | 'starChart'>) => hasStarRule(char, 'elementalOverload');
+
+/** 星盤「手持某類武器時」的武器名（`56-star-chart.md` § 56.6 星座；副手盾、魔導書、雙持同此） */
+const STAR_WEAPON_NAMES: Partial<Record<string, string[]>> = {
+  sword: ['劍'], twoHandSword: ['劍'], axe: ['斧'], twoHandAxe: ['斧'], mace: ['鈍器'], dualBlade: ['雙刀'], claw: ['鋼爪'],
+  bow: ['弓'], staff: ['單手法杖'], twoHandStaff: ['雙手法杖'],
+};
+const STAR_OFFHAND_NAMES: Partial<Record<string, string>> = { shield: '盾', magicBook: '魔導書', armGuard: '臂甲' };
+const STAR_HELD_KEY = /^weapon:([^:]+):(.+)$/;
+
+function heldStarWeapons(char: Pick<Character, 'className' | 'starChart'>, equippedGear: readonly (EquipmentInstance | null)[]): Set<string> {
+  const gear = equippedGear as (EquipmentInstance | null)[];
+  const held = new Set<string>();
+  const main = gear.find(g => g?.slot === 'rightHand') ?? null;
+  for (const name of STAR_WEAPON_NAMES[main?.type ?? ''] ?? []) held.add(name);
+  if (main?.isTwoHanded) held.add('雙手武器');
+  const left = gear.find(g => g?.slot === 'leftHand');
+  const offhand = STAR_OFFHAND_NAMES[left?.type ?? ''];
+  if (offhand) held.add(offhand);
+  if (getOffhandWeapon(gear, char)) held.add('雙持');
+  return held;
+}
+
+/**
+ * 星盤效果加總，併入「手持某類武器時」的效果（key `weapon:{武器}:{效果 key}`，`power`＝攻擊力%＋魔法攻擊%）：
+ * 手持該類武器時加到對應的效果 key，否則不計。
+ */
+export function starTotalsWithGear(
+  char: Pick<Character, 'className' | 'starChart'>, equippedGear: readonly (EquipmentInstance | null)[],
+): ReadonlyMap<string, number> {
+  const totals = starTotalsOf(char.starChart, char.className).totals;
+  let held: Set<string> | null = null;
+  let out: Map<string, number> | null = null;
+  for (const [key, value] of totals) {
+    const m = STAR_HELD_KEY.exec(key);
+    if (!m) continue;
+    held ??= heldStarWeapons(char, equippedGear);
+    out ??= new Map(totals);
+    if (!held.has(m[1])) continue;
+    for (const k of m[2] === 'power' ? ['atkPct', 'matkPct'] : [m[2]]) out.set(k, (out.get(k) ?? 0) + value);
+  }
+  return out ?? totals;
+}
+
+/** 護盾吸收量（聖光護盾等）乘星盤護盾吸收量%（`56-star-chart.md` § 56.6 守護） */
+export function applyStarShieldPct(amount: number, char: Pick<Character, 'className' | 'starChart'>, equippedGear: readonly (EquipmentInstance | null)[]): number {
+  const pct = starStat(char, 'shieldPct', equippedGear);
+  return pct ? Math.floor(amount * (1 + pct / 100)) : amount;
+}
+
+/** 星盤條件傷害的目標狀態（`24-buff-debuff.md` § 24.4.1 tag） */
+const STAR_VS_TAGS: Record<string, string> = { 暈眩: 'stunned', 流血: 'bleeding', 中毒: 'poisoned', 凍傷: 'frostbite', 定身: 'rooted' };
+const STAR_ELEMENT_NAMES: Record<string, string> = { 火: 'fire', 冰: 'ice', 風: 'wind', 地: 'earth', 光: 'light', 闇: 'dark' };
+const STAR_TAG_KINDS: Record<string, StarHitContext['kind']> = { 普攻: 'normal', 技能: 'skill', 持續傷害: 'dot' };
+
+/** 一次傷害的條件（星盤條件傷害、標籤傷害，`56-star-chart.md` § 56.4） */
+export interface StarHitContext {
+  /** 普攻類（含走普攻公式的技能）、技能類、持續傷害（`07-affix-ability.md` § 7S.4） */
+  kind: 'normal' | 'skill' | 'dot';
+  /** 這次傷害的元素；無屬性為 undefined 或 'none' */
+  element?: string;
+  monster?: Pick<MonsterInstance, 'isBoss' | 'isUnique' | 'element'>;
+  /** 目標怪物 id：判定目標身上的 debuff tag */
+  targetId?: string;
+  activeEffects?: readonly ActiveEffect[];
+  /** 持續傷害的 debuff category（流血 `bleeding` 另吃流血傷害%） */
+  dotCategory?: string;
+}
+
+function monsterHasTag(activeEffects: readonly ActiveEffect[], targetId: string, tag: string): boolean {
+  const now = gameNow();
+  return activeEffects.some(e => e.target === 'monster' && e.targetMonsterId === targetId && now - e.startTime < e.duration && e.tags.includes(tag));
+}
+
+/**
+ * 星盤條件型「傷害提高%」（對帶某減益的目標、對 Boss／獨特魔物、對闇屬性怪、元素傷害、【普攻】／【技能】／【持續傷害】、
+ * 【普攻】帶元素、流血傷害），與攻擊力%／魔法攻擊% 同乘區相加（`56-star-chart.md` § 56.4）
+ */
+export function starHitPct(
+  char: Pick<Character, 'className' | 'starChart'>, equippedGear: readonly (EquipmentInstance | null)[], ctx: StarHitContext,
+): number {
+  if (!char.starChart?.length) return 0;
+  const totals = starTotalsWithGear(char, equippedGear);
+  const element = ctx.element && ctx.element !== 'none' ? ctx.element : undefined;
+  let pct = 0;
+  for (const [key, value] of totals) {
+    const [kind, arg] = key.split(':', 2) as [string, string | undefined];
+    if (kind === 'vs' && arg !== undefined) {
+      if (arg === 'Boss／獨特魔物' ? !!(ctx.monster?.isBoss || ctx.monster?.isUnique)
+        : !!ctx.targetId && !!ctx.activeEffects && !!STAR_VS_TAGS[arg] && monsterHasTag(ctx.activeEffects, ctx.targetId, STAR_VS_TAGS[arg])) pct += value;
+    } else if (kind === 'vsElement' && arg !== undefined) {
+      if (ctx.monster?.element === STAR_ELEMENT_NAMES[arg]) pct += value;
+    } else if (kind === 'element' && arg !== undefined) {
+      if (element && element === STAR_ELEMENT_NAMES[arg]) pct += value;
+    } else if (kind === 'tag' && arg !== undefined) {
+      if (STAR_TAG_KINDS[arg] === ctx.kind) pct += value;
+    } else if (key === 'attackElementPct') {
+      if (ctx.kind === 'normal' && element) pct += value;
+    } else if (key === 'bleedPct') {
+      if (ctx.kind === 'dot' && ctx.dotCategory === 'bleeding') pct += value;
+    }
+  }
+  // 元素超載：爆擊後 buff 期間，帶元素的直接傷害 +40%
+  if (element && ctx.kind !== 'dot' && ctx.activeEffects) pct += getBuffPercentBonus(ctx.activeEffects as ActiveEffect[], ELEMENTAL_OVERLOAD_STAT);
+  return pct;
 }
 
 /**
@@ -569,8 +770,10 @@ export const BLOCK_RATE_CAP = 50;
 export function getPlayerBlockRate(
   equippedGear: (EquipmentInstance | null)[],
   activeEffects: ActiveEffect[] = [],
+  /** 星盤格擋率（持盾時，`56-star-chart.md` § 56.6 盾衛） */
+  char?: Pick<Character, 'className' | 'starChart'>,
 ): number {
-  let blockRate = getBuffFlatBonus(activeEffects, 'block_rate');
+  let blockRate = getBuffFlatBonus(activeEffects, 'block_rate') + (char && isShieldEquipped(equippedGear) ? starStat(char, 'blockPct', equippedGear) : 0);
   for (const item of equippedGear) {
     if (!item) continue;
     if (item.blockRate) blockRate += item.blockRate;
@@ -582,7 +785,8 @@ export function getPlayerBlockRate(
       }
     }
   }
-  return Math.min(BLOCK_RATE_CAP, roundAffixTenth(blockRate));
+  if (char && hasShieldEdge(char, equippedGear)) blockRate -= SHIELD_EDGE_BLOCK_PENALTY;
+  return Math.max(0, Math.min(BLOCK_RATE_CAP, roundAffixTenth(blockRate)));
 }
 
 /** § 21.6 迴避率上限 */
@@ -676,8 +880,8 @@ export function getTotalAttackSpeedPercent(
   return getAffixBonusesFromGear(equippedGear).attack_speed
     + getBuffPercentBonus(activeEffects, 'attack_speed')
     + getPlayerDebuffModifier(activeEffects, 'attack_speed')
-    + (char ? starStat(char, 'attackSpeedPct') : 0)
-    + (char && getOffhandWeapon(equippedGear, char) ? DUAL_WIELD_ATTACK_SPEED_PERCENT : 0);
+    + (char ? starStat(char, 'attackSpeedPct', equippedGear) : 0)
+    + (char && getOffhandWeapon(equippedGear, char) && !hasStarRule(char, 'dualStrike') ? DUAL_WIELD_ATTACK_SPEED_PERCENT : 0);
 }
 
 export function getPlayerAttackInterval(
@@ -792,9 +996,9 @@ export function getWeaponElement(weapon: EquipmentInstance | null): BrandElement
   return getBrandElement(weapon?.affixes);
 }
 
-/** 【普攻】的攻擊元素（`42-element-system.md`「元素的判定來源」）：武器刻印 → 火矢附魔 → 無 */
+/** 【普攻】的攻擊元素（`42-element-system.md`「元素的判定來源」）：武器刻印 → 神聖武裝（近戰） → 火矢附魔 → 無 */
 export function getBasicAttackElement(weapon: EquipmentInstance | null, activeEffects: ActiveEffect[]): BrandElement | undefined {
-  return getWeaponElement(weapon) ?? (hasActiveFireEnchant(activeEffects) ? 'fire' : undefined);
+  return getWeaponElement(weapon) ?? (getHolyArmsBonus(weapon, activeEffects) > 0 ? 'light' : undefined) ?? (hasActiveFireEnchant(activeEffects) ? 'fire' : undefined);
 }
 
 /**
@@ -833,6 +1037,8 @@ export function calculateBasePhysicalDamage(
   activeEffects: ActiveEffect[] = [],
   /** 火矢附魔 +15 只作用於普攻（`23-class-magic.md` § 23.4）；A 組技能傳 false */
   includeFireEnchant = true,
+  /** 星盤條件傷害%（`starHitPct`），與攻擊力% 同乘區相加 */
+  starHitPercent = 0,
 ): number {
   const attrs = getTotalAttributes(char, activeEffects, equippedGear);
   const bonuses = getCombatBonuses(equippedGear, activeEffects, char);
@@ -842,8 +1048,8 @@ export function calculateBasePhysicalDamage(
   const rawFireEnchantDmg = getFireEnchantBonus(activeEffects);
   const fireEnchantDmg = includeFireEnchant && fireEnchantApplies(weapon, activeEffects) ? rawFireEnchantDmg : 0;
 
-  let damage = weaponDmg + strBonus + (weapon?.extraAttack ?? 0) + getRangedAttackBonus(weapon, activeEffects) + fireEnchantDmg;
-  damage = Math.floor(damage * (1 + bonuses.attack_power / 100));
+  let damage = weaponDmg + strBonus + (weapon?.extraAttack ?? 0) + weaponFlatBonus(char, weapon, equippedGear, activeEffects) + fireEnchantDmg;
+  damage = Math.floor(damage * (1 + (bonuses.attack_power + starHitPercent) / 100));
   // 虛弱作用於最終傷害（§ 21.3）——此函式不含防禦減傷，最末端即為最終值
   damage = applyWeaken(damage, activeEffects);
 
@@ -883,21 +1089,21 @@ export function calculatePlayerAttack(
   const raceHitBonus = getRaceHitBonus(activeEffects, monster.race);
   const buffHitBonus = getBuffFlatBonus(activeEffects, 'hit');
   const hitRateOf = (w: EquipmentInstance | null) =>
-    Math.min(95, Math.max(5, baseHit + agiBonus + getWeaponAttackSuccess(w) + levelDiff + raceHitBonus + buffHitBonus + starStat(char, 'hit') - monsterDodge));
+    Math.min(95, Math.max(5, baseHit + agiBonus + getWeaponAttackSuccess(w) + levelDiff + raceHitBonus + buffHitBonus + starStat(char, 'hit', equippedGear) - monsterDodge));
 
   // `21-combat-formula.md` § 21.4：每下獨立判定命中與爆擊
   const hitCount = getWeaponHitCount(weapon);
   const rawFireEnchantDmg = getFireEnchantBonus(activeEffects);
   const fireEnchantDmg = fireEnchantApplies(weapon, activeEffects) ? rawFireEnchantDmg : 0;
-  const hasFireEnchantActive = rawFireEnchantDmg > 0;
-  const brandElement = getWeaponElement(weapon);
-  const attackElement = brandElement ?? (hasFireEnchantActive ? 'fire' : undefined);
-  const hasElement = !!brandElement || hasFireEnchantActive;
+  const attackElement = getBasicAttackElement(weapon, activeEffects);
+  const hasElement = !!attackElement;
   const elementDown = getElementDownPercent(activeEffects, targetId, attackElement);
+  const starPct = starHitPct(char, equippedGear, { kind: 'normal', element: attackElement, monster, targetId, activeEffects });
   const critRate = Math.min(75, 5 + bonuses.crit_rate);
   const defDebuffPercent = monsterDebuff(activeEffects, targetIdx, targetId, 'defense');
   const effectiveMonsterDef = Math.max(0, Math.floor(monster.defense * (100 + defDebuffPercent) / 100));
-  const monsterReduction = Math.min(effectiveMonsterDef, 75);
+  // 普攻無視防禦 buff（星盤破甲射擊）
+  const monsterReduction = applyIgnoreDefense(Math.min(effectiveMonsterDef, 75), getBuffFlatBonus(activeEffects, BASIC_IGNORE_DEFENSE_STAT));
 
   let total = 0;
   let anyHit = false;
@@ -910,7 +1116,7 @@ export function calculatePlayerAttack(
 
   for (let i = 0; i < hitCount; i++) {
     const w = weapon;
-    if (!(random() * 100 < hitRateOf(w))) {
+    if (!starAlwaysHits(char) && !(random() * 100 < hitRateOf(w))) {
       hits.push({ damage: 0, isCrit: false, isMiss: true });
       continue;
     }
@@ -919,12 +1125,12 @@ export function calculatePlayerAttack(
 
     // Base damage (including race/element counter bonuses)
     let damage = rollWeaponDamage(w, monster.size) + getWeaponAttributeBonus(w, attrs) + (w?.extraAttack ?? 0)
-      + getBuffFlatBonus(activeEffects, 'extra_attack') + getRangedAttackBonus(w, activeEffects)
-      + fireEnchantDmg + getMaterialRaceBonus(w?.material, monster.race)
+      + getBuffFlatBonus(activeEffects, 'extra_attack') + weaponFlatBonus(char, w, equippedGear, activeEffects)
+      + fireEnchantDmg + getHolyArmsBonus(w, activeEffects) + getMaterialRaceBonus(w?.material, monster.race)
       + getElementCounterBonus(attackElement, monster.element);
 
-    // Apply attack% multiplier
-    damage = Math.floor(damage * (1 + bonuses.attack_power / 100));
+    // 攻擊力% 乘區（含星盤條件傷害%）
+    damage = Math.floor(damage * (1 + (bonuses.attack_power + starPct) / 100));
 
     // 普攻元素乘區：元素刻印% ＋ 目標身上同元素的元素下降%（§ 21.3）
     if (hasElement) {
@@ -932,10 +1138,10 @@ export function calculatePlayerAttack(
     }
 
     // Critical check
-    if (random() * 100 < critRate) {
+    if (rollStarCrit(char, critRate, true, hasNextAttackCrit(activeEffects))) {
       anyCrit = true;
       hitCrit = true;
-      damage = Math.floor(damage * (2.0 + bonuses.crit_damage / 100));
+      damage = Math.floor(damage * starCritMultiplier(char, bonuses.crit_damage));
     }
 
     // Monster defense reduction (last, with debuff)
@@ -974,6 +1180,8 @@ export function calculatePhysicalSkillHit(
   ignoreDefensePercent: number = 0,
   targetId?: string,
   physicalScale: number = 1,
+  /** 改用的攻擊元素（星盤審判之錘）；省略為武器元素或火矢附魔 */
+  elementOverride?: string,
 ): { damage: number; hit: boolean; isCritical: boolean; log: CombatLog } {
   const attrs = getTotalAttributes(char, activeEffects, equippedGear);
   const effAGI = getEffectiveAGI(attrs.AGI);
@@ -987,9 +1195,9 @@ export function calculatePhysicalSkillHit(
   const weaponHitBonus = getWeaponAttackSuccess(weapon);
   const raceHitBonus = getRaceHitBonus(activeEffects, monster.race);
   const buffHitBonus = getBuffFlatBonus(activeEffects, 'hit');
-  const hitRate = Math.min(95, Math.max(5, baseHit + agiBonus + weaponHitBonus + levelDiff + raceHitBonus + buffHitBonus + starStat(char, 'hit') - monsterDodge));
+  const hitRate = Math.min(95, Math.max(5, baseHit + agiBonus + weaponHitBonus + levelDiff + raceHitBonus + buffHitBonus + starStat(char, 'hit', equippedGear) - monsterDodge));
 
-  const hit = random() * 100 < hitRate;
+  const hit = starAlwaysHits(char) || random() * 100 < hitRate;
   if (!hit) {
     return {
       damage: 0,
@@ -1003,12 +1211,13 @@ export function calculatePhysicalSkillHit(
   const weaponDmg = rollWeaponDamage(weapon, monster.size);
   const strBonus = getWeaponAttributeBonus(weapon, attrs);
   const fireEnchantDmg = hasFireEnchant ? getFireEnchantBonus(activeEffects) : 0;
-  const brandElement = getWeaponElement(weapon);
+  const brandElement = elementOverride ?? getWeaponElement(weapon);
   const attackElement = brandElement ?? (hasFireEnchant ? 'fire' : undefined);
-  let damage = weaponDmg + strBonus + (weapon?.extraAttack ?? 0) + getBuffFlatBonus(activeEffects, 'extra_attack') + getRangedAttackBonus(weapon, activeEffects) + fireEnchantDmg + getMaterialRaceBonus(weapon?.material, monster.race) + getElementCounterBonus(attackElement, monster.element);
+  let damage = weaponDmg + strBonus + (weapon?.extraAttack ?? 0) + getBuffFlatBonus(activeEffects, 'extra_attack') + weaponFlatBonus(char, weapon, equippedGear, activeEffects) + fireEnchantDmg + getMaterialRaceBonus(weapon?.material, monster.race) + getElementCounterBonus(attackElement, monster.element);
 
-  // Apply attack% multiplier
-  damage = Math.floor(damage * (1 + bonuses.attack_power / 100));
+  // 攻擊力% 乘區（含星盤條件傷害%；走普攻公式的技能為普攻類，`07-affix-ability.md` § 7S.4）
+  const starPct = starHitPct(char, equippedGear, { kind: 'normal', element: attackElement, monster, targetId, activeEffects });
+  damage = Math.floor(damage * (1 + (bonuses.attack_power + starPct) / 100));
 
   // 普攻元素乘區：元素刻印% ＋ 目標身上同元素的元素下降%（§ 21.3）
   const hasElement = !!brandElement || hasFireEnchant;
@@ -1022,16 +1231,15 @@ export function calculatePhysicalSkillHit(
 
   // Critical check
   const critRate = Math.min(75, 5 + bonuses.crit_rate);
-  const isCritical = random() * 100 < critRate;
+  const isCritical = rollStarCrit(char, critRate, true, hasNextAttackCrit(activeEffects));
   if (isCritical) {
-    const critMultiplier = 2.0 + bonuses.crit_damage / 100;
-    damage = Math.floor(damage * critMultiplier);
+    damage = Math.floor(damage * starCritMultiplier(char, bonuses.crit_damage));
   }
 
   // Monster defense reduction (last, with debuff)
   const defDebuffPercent = monsterDebuff(activeEffects, targetIdx, targetId, 'defense');
   const effectiveMonsterDef2 = Math.max(0, Math.floor(monster.defense * (100 + defDebuffPercent) / 100));
-  const monsterReduction = applyIgnoreDefense(Math.min(effectiveMonsterDef2, 75), ignoreDefensePercent);
+  const monsterReduction = applyIgnoreDefense(Math.min(effectiveMonsterDef2, 75), ignoreDefensePercent + getBuffFlatBonus(activeEffects, BASIC_IGNORE_DEFENSE_STAT));
   damage = Math.max(1, Math.floor(damage * (100 - monsterReduction) / 100));
 
   // 虛弱 debuff（攻擊力 -20%）作用於最終傷害（§ 21.3）
@@ -1060,8 +1268,11 @@ export function getBaseMagicAttack(
   monster: MonsterInstance,
   equippedGear: (EquipmentInstance | null)[],
   activeEffects: ActiveEffect[],
+  /** 星盤條件傷害%（`starHitPct`），與魔法攻擊% 同格相加 */
+  starHitPercent = 0,
 ): number {
-  return getSkillSideValue(char, skillPower, equippedGear, activeEffects, starStat(char, 'matkPct') + starLowHpPowerPct(char, equippedGear))
+  return getSkillSideValue(char, skillPower, equippedGear, activeEffects,
+    starStat(char, 'matkPct', equippedGear) + starLowHpPowerPct(char, equippedGear) + starHitPercent + getBuffPercentBonus(activeEffects, MAGIC_ATTACK_PCT_STAT))
     + getElementCounterBonus(skillElement, monster.element);
 }
 
@@ -1104,15 +1315,16 @@ export function calculatePhysicalSnapshotSkill(
   guaranteedCrit: boolean = false,
 ): { damage: number; isCritical: boolean; log: CombatLog } {
   const bonuses = getCombatBonuses(equippedGear, activeEffects, char);
+  const starPct = starHitPct(char, equippedGear, { kind: 'skill', element: skillElement, monster, targetId, activeEffects });
 
   // 物理段乘星盤技能等級倍率，基礎魔攻段不乘（`56-star-chart.md` § 56.5）
-  let damage = getBaseMagicAttack(char, skillPower, skillElement, monster, equippedGear, activeEffects)
-    + Math.floor(calculateBasePhysicalDamage(char, weapon, equippedGear, activeEffects, false) * physicalScale);
+  let damage = getBaseMagicAttack(char, skillPower, skillElement, monster, equippedGear, activeEffects, starPct)
+    + Math.floor(calculateBasePhysicalDamage(char, weapon, equippedGear, activeEffects, false, starPct) * physicalScale);
 
   const critRate = Math.min(75, 5 + bonuses.crit_rate);
-  const isCritical = guaranteedCrit || random() * 100 < critRate;
+  const isCritical = rollStarCrit(char, critRate, true, guaranteedCrit || hasNextAttackCrit(activeEffects));
   if (isCritical) {
-    damage = Math.floor(damage * (2.0 + bonuses.crit_damage / 100));
+    damage = Math.floor(damage * starCritMultiplier(char, bonuses.crit_damage));
   }
 
   const defDebuffPercent = monsterDebuff(activeEffects, targetIdx, targetId, 'defense');
@@ -1144,13 +1356,14 @@ export function calculateSkillAttack(
   const bonuses = getCombatBonuses(equippedGear, activeEffects, char);
 
   // § 21.4：基礎魔攻 = 技能攻擊力 + INT加成 + 裝備魔攻 + 元素克制
-  let damage = getBaseMagicAttack(char, skillPower, skillElement, monster, equippedGear, activeEffects);
+  const starPct = starHitPct(char, equippedGear, { kind: 'skill', element: skillElement, monster, targetId, activeEffects });
+  let damage = getBaseMagicAttack(char, skillPower, skillElement, monster, equippedGear, activeEffects, starPct);
 
   damage = applySkillElementZone(damage, skillElement, bonuses.skill_elemental, activeEffects, targetId);
 
-  const isCritical = canCrit && random() * 100 < Math.min(75, 5 + bonuses.crit_rate);
+  const isCritical = rollStarCrit(char, Math.min(75, 5 + bonuses.crit_rate), canCrit, hasNextAttackCrit(activeEffects));
   if (isCritical) {
-    damage = Math.floor(damage * (2.0 + bonuses.crit_damage / 100));
+    damage = Math.floor(damage * starCritMultiplier(char, bonuses.crit_damage));
   }
 
   // Monster defense reduction (last, with debuff)
@@ -1188,6 +1401,8 @@ export interface ShieldAbsorbResult {
   absorbed: number;
   /** 更新後的效果清單（護盾耗盡的效果已移除） */
   effects: ActiveEffect[];
+  /** 本次被打破的護盾效果 */
+  brokenEffects?: ActiveEffect[];
   /** 是否有護盾在本次被打破 */
   broken: boolean;
 }
@@ -1207,6 +1422,7 @@ export function absorbWithShield(
   let absorbed = 0;
   let broken = false;
   const effects: ActiveEffect[] = [];
+  const brokenEffects: ActiveEffect[] = [];
 
   for (const effect of activeEffects) {
     const isActiveShield = effect.type === 'buff'
@@ -1228,12 +1444,13 @@ export function absorbWithShield(
     const left = pool - used;
     if (left <= 0) {
       broken = true; // 護盾破裂，效果移除
+      brokenEffects.push(effect);
     } else {
       effects.push({ ...effect, shieldRemaining: left });
     }
   }
 
-  return { damage: remaining, absorbed, effects, broken };
+  return { damage: remaining, absorbed, effects, broken, brokenEffects };
 }
 
 /** 魔力護盾的 buff 修正值 stat：最高減傷 %（`23-class-magic.md` § 23.5） */
@@ -1255,13 +1472,21 @@ export function reduceWithManaShield(
   maxMp: number,
   activeEffects: ActiveEffect[],
   now: number = gameNow(),
-): { damage: number; percent: number } {
-  const shield = activeEffects.find(e => e.type === 'buff' && e.target === 'player'
-    && now < e.startTime + e.duration
-    && e.modifiers?.some(m => m.stat === MANA_SHIELD_STAT));
-  if (!shield || damage <= 0) return { damage, percent: 0 };
+): { damage: number; percent: number; mpSpent: number } {
+  const active = (stat: string) => activeEffects.find(e => e.type === 'buff' && e.target === 'player'
+    && now < e.startTime + e.duration && e.modifiers?.some(m => m.stat === stat));
+  if (damage <= 0) return { damage, percent: 0, mpSpent: 0 };
+  // 星盤魔力屏障：受到傷害的 X% 由 MP 扣抵，MP 不足的部分照扣 HP
+  const barrier = active(MANA_BARRIER_STAT);
+  if (barrier) {
+    const percent = barrier.modifiers!.find(m => m.stat === MANA_BARRIER_STAT)!.value;
+    const mpSpent = Math.min(Math.max(0, mp), Math.floor(damage * percent / 100));
+    return { damage: damage - mpSpent, percent, mpSpent };
+  }
+  const shield = active(MANA_SHIELD_STAT);
+  if (!shield) return { damage, percent: 0, mpSpent: 0 };
   const percent = manaShieldPercent(shield.modifiers!.find(m => m.stat === MANA_SHIELD_STAT)!.value, mp, maxMp);
-  return { damage: damage - Math.floor(damage * percent / 100), percent };
+  return { damage: damage - Math.floor(damage * percent / 100), percent, mpSpent: 0 };
 }
 
 /**
@@ -1393,7 +1618,7 @@ export function calculateMonsterAttack(
   }
 
   // Block check (only with shield equipped, after defense reduction)
-  const totalBlockRate = getPlayerBlockRate(equippedGear, activeEffects);
+  const totalBlockRate = getPlayerBlockRate(equippedGear, activeEffects, char);
   const blocked = totalBlockRate > 0 && random() * 100 < totalBlockRate;
   if (blocked) {
     finalDamage = Math.max(1, Math.floor(finalDamage / 2));

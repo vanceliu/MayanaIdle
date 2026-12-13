@@ -10,7 +10,7 @@ import { DEFENSE_DOWN_CATEGORY, ELEMENT_DOWN_STAT, HIT_DOWN_CATEGORY, HIT_DOWN_S
 import type { ActiveEffect } from '../../models/effect';
 import { instantiateSkill, type Skill } from '../../models/skill';
 import { instantiateFromTemplate } from '../../models/skillTemplate';
-import { applyAbilityToSkill } from '../../models/abilitySkill';
+import { resolveSkill } from '../../models/skillStar';
 import { useGameStore } from '../../stores/gameStore';
 import { defaultSession } from '../../stores/session';
 import type { Affix } from '../../models/affix';
@@ -131,8 +131,10 @@ describe('普攻擴散', () => {
 
   it('範圍普攻（穿透箭雨強化）不帶【單體普攻】，不擴散', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
-    const gear = [{ ...weapon([splash(20)], 'bow'), ability: { type: 'arrow_rain_boost', params: {} } } as EquipmentInstance];
-    const rain = applyAbilityToSkill(instantiateFromTemplate('arrow-rain')!, gear, 'elf');
+    const gear = [weapon([splash(20)], 'bow')];
+    const elf = { className: 'elf' as const, starChart: ['elf-start', 'elf-m6-learn', 'elf-m6-branch', 'elf-m6-branch1', 'elf-m6-branch2'] };
+    const rain = resolveSkill(instantiateFromTemplate('arrow-rain')!, gear, elf);
+    expect(rain).toMatchObject({ hits: 1, power: 0 });
     const r = attack(gear, { m1: monster(), m2: monster() }, rain);
     expect(r.damages[0].hits.length).toBeGreaterThan(0);
     expect(r.damages.some(d => d.splash)).toBe(false);

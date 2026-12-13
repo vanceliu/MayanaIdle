@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { CLASS_MAIN_WEAPON_DROP_CHANCE } from '../../models/classMainWeapon';
 import { useMonsterList, useDropTableByArea, useBossDropTableByName, useRegions, getAreaDisplayName, getAreaDropRateText, getDropRate, getDropItemName, getWikiEquipmentPath } from '../hooks/useWikiData';
 import { BUFF_POTION_BOSS_DROP_VALUE, BUFF_POTION_ITEM_IDS } from '../../models/buffPotion';
 import { getItemById } from '../../models/items';
@@ -281,6 +282,9 @@ function MonsterDetail({ name }: { name: string }) {
           <AreaDropSection key={area} area={area} />
         ))
       )}
+      <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', margin: '0 0 16px' }}>
+        掉到武器時，有 {CLASS_MAIN_WEAPON_DROP_CHANCE * 100}% 機率改成你職業的主力武器類型（副手除外）。
+      </p>
 
       <TalentDropInfo rank={rank} areas={allAreas} />
     </div>

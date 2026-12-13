@@ -107,15 +107,15 @@ describe('魔力護盾減傷（依目前 MP 比例）', () => {
   });
 
   it('沒有魔力護盾時原樣通過', () => {
-    expect(reduceWithManaShield(100, 500, 1000, [], NOW + 100)).toEqual({ damage: 100, percent: 0 });
+    expect(reduceWithManaShield(100, 500, 1000, [], NOW + 100)).toEqual({ damage: 100, percent: 0, mpSpent: 0 });
   });
 
   it('MP 半滿減傷 10%，不扣 MP', () => {
-    expect(reduceWithManaShield(101, 500, 1000, [shield()], NOW + 100)).toEqual({ damage: 91, percent: 10 });
+    expect(reduceWithManaShield(101, 500, 1000, [shield()], NOW + 100)).toEqual({ damage: 91, percent: 10, mpSpent: 0 });
   });
 
   it('MP 為 0 時減傷 0，護盾仍在', () => {
-    expect(reduceWithManaShield(100, 0, 1000, [shield()], NOW + 100)).toEqual({ damage: 100, percent: 0 });
+    expect(reduceWithManaShield(100, 0, 1000, [shield()], NOW + 100)).toEqual({ damage: 100, percent: 0, mpSpent: 0 });
   });
 
   it('過期不作用', () => {
@@ -126,7 +126,7 @@ describe('魔力護盾減傷（依目前 MP 比例）', () => {
     const holy: ActiveEffect = { ...buffFrom('holy-shield'), shieldRemaining: 40 };
     const afterHoly = absorbWithShield(100, [holy, shield()], NOW + 100);
     expect(afterHoly.damage).toBe(60);
-    expect(reduceWithManaShield(afterHoly.damage, 1000, 1000, afterHoly.effects, NOW + 100)).toEqual({ damage: 48, percent: 20 });
+    expect(reduceWithManaShield(afterHoly.damage, 1000, 1000, afterHoly.effects, NOW + 100)).toEqual({ damage: 48, percent: 20, mpSpent: 0 });
   });
 });
 

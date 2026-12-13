@@ -26,6 +26,8 @@ import {
   MATERIAL_POOLS,
   SIGIL_DELIVER_ITEM_IDS,
   AFFIX_SIGIL_ITEM_IDS,
+  GUILD_RANK_ORDER,
+  REWARD_WEIGHTS,
   AFFIX_SIGIL_UNIT_VALUE,
   CRAFT_SIGIL_UNIT_VALUE,
   QUEST_POTION_REWARD_CAP,
@@ -812,8 +814,7 @@ describe('adventurerQuestSystem', () => {
           if (q.type !== 'collectboss' || q.reward.type !== 'affix-sigil') continue;
           const boss = BOSS_POOLS['S+'].find(b => b.name === q.targetMonster && b.area === q.targetArea)!;
           const base = boss.avgGold * (q.targetCount / BOSS_COLLECT_DROP_RATE) * 3;
-          expect(q.reward.amount).toBe(Math.max(1, Math.floor(base / AFFIX_SIGIL_UNIT_VALUE)));
-          expect(q.reward.amount).toBeLessThan(QUEST_SIGIL_REWARD_CAP);
+          expect(q.reward.amount).toBe(Math.min(QUEST_SIGIL_REWARD_CAP, Math.max(1, Math.floor(base / AFFIX_SIGIL_UNIT_VALUE))));
           checked++;
         }
       }
@@ -887,7 +888,7 @@ describe('adventurerQuestSystem', () => {
       expect(AFFIX_SIGIL_UNIT_VALUE).toBe(10000);
     });
 
-    it('一般殲滅：數量 = min(50, max(1, floor(區域平均金幣 × 數量 ÷ 單價)))', () => {
+    it('一般殲滅：數量 = min(5, max(1, floor(區域平均金幣 × 數量 ÷ 單價)))', () => {
       const seen = new Set<string>();
       for (let i = 0; i < 400; i++) {
         for (const q of generateQuestList('S', 'S')) {
@@ -901,7 +902,7 @@ describe('adventurerQuestSystem', () => {
       expect([...seen].sort()).toEqual(['affix-sigil', 'enhancement-stone', 'quality-stone']);
     });
 
-    it('BOSS 殲滅：數量 = min(50, max(1, floor(BOSS 金幣 × 數量 × 3 ÷ 單價)))，無 BOSS ×2', () => {
+    it('BOSS 殲滅：數量 = min(5, max(1, floor(BOSS 金幣 × 數量 × 3 ÷ 單價)))，無 BOSS ×2', () => {
       const seen = new Set<string>();
       for (let i = 0; i < 400; i++) {
         for (const q of generateQuestList('S+', 'S')) {
@@ -936,12 +937,12 @@ describe('adventurerQuestSystem', () => {
       return max;
     }
 
-    it('上限值：金幣 100,000、藥水 100／BOSS 150、製作素材 50、印記 50', () => {
+    it('上限值：金幣 100,000、藥水 100／BOSS 150、製作素材 50、印記 5', () => {
       expect(QUEST_GOLD_REWARD_CAP).toBe(100000);
       expect(QUEST_POTION_REWARD_CAP).toBe(100);
       expect(BOSS_QUEST_POTION_REWARD_CAP).toBe(150);
       expect(QUEST_CRAFTING_MATERIAL_REWARD_CAP).toBe(50);
-      expect(QUEST_SIGIL_REWARD_CAP).toBe(50);
+      expect(QUEST_SIGIL_REWARD_CAP).toBe(5);
     });
 
     it('各類獎勵的最大值剛好等於上限（換算值超過上限的任務必定存在）', () => {
@@ -1072,8 +1073,8 @@ describe('adventurerQuestSystem', () => {
       }
     });
 
-    it('D／C 給金幣 = 印記賣價 × 數量 × 5，數量 8~12', () => {
-      const quests = [...sigilQuests('D'), ...sigilQuests('C')];
+    it('D～A 給金幣 = 印記賣價 × 數量 × 5，數量 8~12', () => {
+      const quests = (['D', 'C', 'B', 'A'] as const).flatMap(d => sigilQuests(d));
       expect(quests.length).toBeGreaterThan(0);
       for (const q of quests) {
         expect(q.reward.type).toBe('gold');
@@ -1083,27 +1084,34 @@ describe('adventurerQuestSystem', () => {
       }
     });
 
-    it('詞綴印記池是混沌／刺針／重刻／新增／封印，五種都抽得到', () => {
-      expect([...AFFIX_SIGIL_ITEM_IDS].sort((a, b) => a - b)).toEqual([147, 148, 149, 161, 162]);
-      const seen = new Set<number>();
-      for (let i = 0; i < 20 && seen.size < 5; i++) {
-        for (const q of [...sigilQuests('B'), ...sigilQuests('A')]) seen.add(q.reward.itemId!);
-      }
-      expect([...seen].sort((a, b) => a - b)).toEqual([147, 148, 149, 161, 162]);
+    it('詞綴印記池是混沌／重刻／新增／封印／腐化／刪除（停用的刺針除外）', () => {
+      expect([...AFFIX_SIGIL_ITEM_IDS].sort((a, b) => a - b)).toEqual([147, 149, 161, 162, 228, 229]);
     });
 
-    it('B／A 是 8~12 換 1 個詞綴印記，一張最多 4 個', () => {
-      const quests = [...sigilQuests('B'), ...sigilQuests('A')];
-      expect(quests.length).toBeGreaterThan(0);
-      for (const q of quests) {
-        expect(q.reward.type).toBe('affix-sigil');
-        expect(AFFIX_SIGIL_ITEM_IDS).toContain(q.reward.itemId!);
-        expect(q.reward.amount).toBeGreaterThanOrEqual(1);
-        expect(q.reward.amount).toBeLessThanOrEqual(4);
-        const rate = q.targetCount / q.reward.amount;
-        expect(Number.isInteger(rate)).toBe(true);
-        expect(rate).toBeGreaterThanOrEqual(8);
-        expect(rate).toBeLessThanOrEqual(12);
+    it('獎勵池的工藝／精鍊印記從等階 A 起才出現（§ 36.4.4）', () => {
+      const fromA = new Set(['A', 'S', 'SS', 'US']);
+      for (const rank of GUILD_RANK_ORDER) {
+        const types = REWARD_WEIGHTS[rank].map(w => w.type);
+        expect(types.includes('quality-stone'), rank).toBe(fromA.has(rank));
+        expect(types.includes('enhancement-stone'), rank).toBe(fromA.has(rank));
+      }
+      for (let i = 0; i < 200; i++) {
+        for (const q of [...generateQuestList('B', 'B'), ...generateQuestList('B+', 'B')]) {
+          expect(q.reward.type, q.type).not.toBe('quality-stone');
+          expect(q.reward.type, q.type).not.toBe('enhancement-stone');
+        }
+      }
+    });
+
+    it('獎勵池的詞綴印記從等階 S 起才出現（§ 36.5.2）', () => {
+      for (const rank of GUILD_RANK_ORDER) {
+        const has = REWARD_WEIGHTS[rank].some(w => w.type === 'affix-sigil');
+        expect(has, rank).toBe(rank === 'S' || rank === 'SS' || rank === 'US');
+      }
+      for (let i = 0; i < 200; i++) {
+        for (const q of [...generateQuestList('A', 'A'), ...generateQuestList('A+', 'A')]) {
+          expect(q.reward.type, q.type).not.toBe('affix-sigil');
+        }
       }
     });
 

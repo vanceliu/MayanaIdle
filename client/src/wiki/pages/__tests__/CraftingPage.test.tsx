@@ -13,6 +13,7 @@ import { MapsPage } from '../MapsPage';
 import { EQUIPMENT_SEEDS } from '../../../db/seed';
 import { getItemById } from '../../../models/items';
 import { UNIQUE_CRAFTED_GEAR_SUFFIX } from '../../../models/equipment';
+import { EQUIP_ATTACH_GOLD_COST } from '../../../models/equipAttach';
 
 const uniqueRecipe = EQUIPMENT_SEEDS.find(e => e.uniqueCraftMaterials?.length)!;
 
@@ -49,6 +50,17 @@ function rowOf(name: string): HTMLTableRowElement {
 function tierOptions(): string[] {
   return within(screen.getByRole('combobox')).getAllByRole('option').map(o => o.textContent ?? '');
 }
+
+describe('Wiki 鐵匠鋪 — 裝備附著（`06-equipment-acquire.md` § 6A.3.2）', () => {
+  it('說明同階同部位、原樣補進空洞、材料銷毀與費用（引用實作常數）', () => {
+    const { container } = renderWiki('/wiki/crafting');
+    const text = container.textContent ?? '';
+    expect(text).toContain('裝備附著');
+    expect(text).toContain('同階級、同部位');
+    expect(text).toContain(`每次 ${EQUIP_ATTACH_GOLD_COST.toLocaleString()}G`);
+    expect(text).toContain('T7 的空洞只能用新增印記補');
+  });
+});
 
 describe('Wiki 鐵匠鋪 — 一般／獨特製作切換', () => {
   it('預設一般製作：材料欄為 craftMaterials', () => {

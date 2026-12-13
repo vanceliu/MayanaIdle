@@ -5,15 +5,14 @@ import { describe, it, expect } from 'vitest';
 import { applyStarCooldown, applyStarLevel, resolveSkill, skillStarLevel, starLevelSuffix, skillCategoryLabel } from '../skillStar';
 import type { Skill } from '../skill';
 import { instantiateFromTemplate } from '../skillTemplate';
-import type { Ability } from '../ability';
 import type { ClassName } from '../character';
 
 const skill = (id: string): Skill => instantiateFromTemplate(id)!;
 const owner = (className: ClassName, starChart: string[] = []) => ({ className, starChart });
-/** 某職業第 i 招的等級節點 id（level0/1） */
-const nodes = (cls: ClassName, i: number, kind: 'level', count: number) =>
-  Array.from({ length: count }, (_, k) => `${cls}-magic${i}-${kind}${k}`);
-const atLevel = (cls: ClassName, i: number, level: 1 | 2 | 3) => owner(cls, nodes(cls, i, 'level', level - 1));
+/** 某職業第 i 招原支的等級節點 id（o1／o2） */
+const nodes = (cls: ClassName, i: number, count: number) =>
+  Array.from({ length: count }, (_, k) => `${cls}-m${i}-o${k + 1}`);
+const atLevel = (cls: ClassName, i: number, level: 1 | 2 | 3) => owner(cls, nodes(cls, i, level - 1));
 
 describe('職業技能 I／II／III（×0.3／0.6／1）', () => {
   it('精準射擊命中、鷹眼遠程攻擊力四捨五入；鷹眼命中照常捨去', () => {
@@ -45,7 +44,7 @@ describe('職業技能 I／II／III（×0.3／0.6／1）', () => {
   });
 
   it('他職業的等級節點不生效', () => {
-    expect(applyStarLevel(skill('blood-curse'), owner('elf', nodes('knight', 5, 'level', 2))).randomHits).toBe(1);
+    expect(applyStarLevel(skill('blood-curse'), owner('elf', nodes('knight', 5, 2))).randomHits).toBe(1);
   });
 });
 
@@ -111,10 +110,9 @@ describe('騎士職業技能（§ 56.5）', () => {
     ]);
   });
 
-  it('血濺咒殺強化（+X 下）與血濺斬擊照樣依等級', () => {
-    const boost = [{ ability: { type: 'blood_curse_boost', params: { hits: 2 } } as Ability }];
-    expect(resolveSkill(skill('blood-curse'), boost, atLevel('knight', 5, 1)).randomHits).toBe(3);
-    const slash = resolveSkill(skill('blood-curse'), [{ ability: { type: 'blood_slash', params: {} } as Ability }], atLevel('knight', 5, 2));
+  it('血濺咒殺強化（+X 下）加在等級的次數上；血濺斬擊照樣依等級', () => {
+    expect(resolveSkill(skill('blood-curse'), [], owner('knight', [...nodes('knight', 5, 2), 'knight-m5-boost'])).randomHits).toBe(6);
+    const slash = resolveSkill(skill('blood-curse'), [], owner('knight', ['knight-m5-branch', 'knight-m5-branch1']));
     expect([slash.hits, slash.randomHits, slash.selfHpCostPercent, slash.physicalScale ?? 1]).toEqual([1, 2, 20, 1]);
   });
 
@@ -159,21 +157,14 @@ describe('冷卻：I＝表列 ÷ 0.8，每升一級 −10%，III＝表列', () =
   });
 });
 
-describe('與隨機技能的順序', () => {
-  it('冷卻：先乘倍率再扣隨機技能秒數', () => {
-    const bow = [{ ability: { type: 'binding_arrow_boost', params: { cooldown: 1500, root: 1000 } } as Ability }];
-    expect(resolveSkill(skill('binding-arrow'), bow, owner('elf')).cooldown).toBe(11000);
+describe('與技能延伸的順序（§ 56.5「技能延伸」）', () => {
+  it('冷卻：先乘倍率再扣延伸的秒數（怒擊怒氣分支 −1 秒，等級 I 6.3s → 5.3s）', () => {
+    expect(resolveSkill(skill('rage-strike'), [], owner('warrior', ['warrior-m1-rage'])).cooldown).toBe(5300);
   });
 
-  it('數值：隨機技能先改寫，再乘等級倍率', () => {
-    const ring = [{ ability: { type: 'iron_shield_boost', params: { reduction: 50 } } as Ability }];
-    expect(resolveSkill(skill('iron-shield'), ring, owner('knight')).buffModifiers![0].value).toBe(12);
-  });
-
-  it('鋼鐵護盾強化 46（提高 15%）：I／II／III 減傷 11／28／46%', () => {
-    const ring = [{ ability: { type: 'iron_shield_boost', params: { reduction: 46 } } as Ability }];
-    expect([1, 2, 3].map(l => resolveSkill(skill('iron-shield'), ring, atLevel('knight', 2, l as 1 | 2 | 3)).buffModifiers![0].value))
-      .toEqual([11, 28, 46]);
+  it('數值：延伸先改寫，再乘等級倍率（反擊之壁減傷 ×0.75：I／II／III 7／18／30%）', () => {
+    const lines = [['knight-m2-branch'], ['knight-m2-branch', 'knight-m2-branch1'], ['knight-m2-branch', 'knight-m2-branch1', 'knight-m2-branch2']];
+    expect(lines.map(chart => resolveSkill(skill('iron-shield'), [], owner('knight', chart)).buffModifiers![0].value)).toEqual([7, 18, 30]);
   });
 });
 

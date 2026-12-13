@@ -13,6 +13,7 @@ import { resolveArea } from '../models/mapData';
 import { getItemById } from '../models/items';
 import { rates } from '../core/rates';
 import { settleGoldDrop } from './globalRates';
+import { CLASS_MAIN_WEAPON_DROP_CHANCE, isClassMainWeapon } from '../models/classMainWeapon';
 
 export interface DropResult {
   gold: number;
@@ -175,6 +176,17 @@ export function pickEquipmentCategory<T extends { slot: string }>(candidates: T[
 }
 
 /**
+ * 從候選均勻抽一件；抽到右手武器且知道取得者職業時，有 50% 改從候選內的主力類型右手武器重抽
+ * （`27-drop-table.md` § 27.1、`06-equipment.md` § 6.7）。副手與防具不受影響；沒有主力類型可抽時維持原結果。
+ */
+export function pickDropTemplate<T extends { slot: string; type: string }>(candidates: T[], ownerClass?: ClassName): T {
+  const first = candidates[Math.floor(random() * candidates.length)];
+  if (!ownerClass || first.slot !== 'rightHand' || random() >= CLASS_MAIN_WEAPON_DROP_CHANCE) return first;
+  const main = candidates.filter(t => t.slot === 'rightHand' && isClassMainWeapon(ownerClass, t.type));
+  return main.length > 0 ? main[Math.floor(random() * main.length)] : first;
+}
+
+/**
  * 區域內依怪物等級線性遞增的掉落值（`dropValueMax` 存在時生效）。
  * 用於文件以「50~100」這類範圍標示的掉落物，目前為百柱塔卷軸類與橙色藥水。
  */
@@ -202,7 +214,7 @@ export async function rollBossDrops(
   bonuses?: DropBonuses,
   repo: GameRepository = defaultSession.repo,
   takeBetter?: TakeBetterOptions,
-  /** 取得者職業，決定隨機技能的職業池（`07-affix-ability.md` § 7S.2） */
+  /** 取得者職業，戰士不抽低魔回復（`07-affix-ability.md` § 7S.2） */
   ownerClass?: ClassName,
 ): Promise<DropResult> {
   const entries = await repo.listBossDropTable(bossName);
@@ -230,7 +242,7 @@ export async function rollBossDrops(
       const candidates = await repo.findEquipmentTemplates(t => t.tier === tier && t.acquireType !== 'starter'
           && (pickWeapon ? isWeaponSlot(t.slot) : !isWeaponSlot(t.slot)));
       if (candidates.length === 0) continue;
-      const template = candidates[Math.floor(random() * candidates.length)];
+      const template = pickDropTemplate(candidates, ownerClass);
       items.push(rollDroppedEquipmentTakeBetter(template, ownerId, areaLevel, true, takeBetter, ownerClass));
       continue;
     }
@@ -275,7 +287,7 @@ export async function rollDrops(
   monsterLevel?: number,
   repo: GameRepository = defaultSession.repo,
   takeBetter?: TakeBetterOptions,
-  /** 取得者職業，決定隨機技能的職業池（`07-affix-ability.md` § 7S.2） */
+  /** 取得者職業，戰士不抽低魔回復（`07-affix-ability.md` § 7S.2） */
   ownerClass?: ClassName,
 ): Promise<DropResult> {
   const entries = await repo.listDropTable(areaId);
@@ -326,7 +338,7 @@ export async function rollDrops(
           });
         const finalists = pool === 'all' ? pickEquipmentCategory(candidates) : candidates;
         if (finalists.length > 0) {
-          template = finalists[Math.floor(random() * finalists.length)];
+          template = pickDropTemplate(finalists, ownerClass);
         }
       } else if (entry.equipmentTemplateId) {
         template = await repo.getEquipmentTemplate(entry.equipmentTemplateId);

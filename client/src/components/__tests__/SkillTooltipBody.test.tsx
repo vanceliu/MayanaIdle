@@ -2,14 +2,13 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { SkillTooltipBody } from '../SkillTooltipBody';
-import { applyAbilityToSkill } from '../../models/abilitySkill';
+import { applyStarExtension } from '../../models/abilitySkill';
 import { instantiateFromTemplate } from '../../models/skillTemplate';
-import type { AbilityType } from '../../models/ability';
 import { resolveSkillWithoutStars } from '../../models/skillStar';
 
-function body(id: string, type: AbilityType, params: Record<string, number>) {
+function body(id: string, type: string, params: Record<string, number>) {
   const base = instantiateFromTemplate(id)!;
-  const shown = applyAbilityToSkill(base, [{ ability: { type, params } }], 'knight');
+  const shown = applyStarExtension(base, { type, params });
   const { container } = render(<SkillTooltipBody base={base} shown={shown} healOf={p => p} />);
   return {
     text: container.textContent ?? '',
@@ -17,7 +16,7 @@ function body(id: string, type: AbilityType, params: Record<string, number>) {
   };
 }
 
-describe('技能 tooltip 的強化數字（`07-affix-ability.md` § 7S.7）', () => {
+describe('技能 tooltip 的星盤技能延伸數字（`07-affix-ability.md` § 7S.7、`56-star-chart.md` § 56.5）', () => {
   it('裂傷斬：流血比例跟著改並標色', () => {
     const r = body('rend', 'rend_boost', { percent: 30 });
     expect(r.text).toContain('每秒 91% 物理傷害（雙手武器 110.5%）');

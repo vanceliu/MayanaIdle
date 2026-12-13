@@ -48,11 +48,11 @@ function SkillTip({ id, char }: { id: string; char: DemoChar }) {
 function App() {
   const [char, setChar] = useState<DemoChar>({
     className: 'knight', level: 75, gold: 2_000_000,
-    starChart: [starStartNodeId('knight'), 'knight-r480', 'knight-hub', 'knight-magic0-boost0', 'knight-magic0-level0', 'knight-magic2-boost0', 'knight-magic2-level0', 'knight-magic2-boost1', 'knight-magic2-level1'],
+    starChart: [starStartNodeId('knight'), 'knight-m0-learn', 'knight-m0-o1', 'knight-m2-learn', 'knight-m2-o1', 'knight-m2-o2', 'knight-attack-p1', 'knight-attack-p2'],
   });
   const [open, setOpen] = useState(true);
   const switchClass = (className: ClassName) =>
-    setChar(c => ({ ...c, className, starChart: [starStartNodeId(className), `${className}-r480`, `${className}-hub`] }));
+    setChar(c => ({ ...c, className, starChart: [starStartNodeId(className)] }));
 
   // 與 store 的 `applyStarChart` 相同判定
   const apply = (nodeIds: string[]) => {

@@ -225,6 +225,19 @@ export function syncCalmEffect(
 }
 
 /** 冷卻中技能的剩餘冷卻縮短 X%：把 `lastUsedAt` 往前推（`effectiveCooldown` 已含冷卻縮減與隨機技能） */
+/**
+ * 星盤時間扭曲：施放瞬間，除施放的技能外，冷卻中技能剩餘冷卻 −X%。`cooldownOf(i)` 為第 i 招的有效冷卻（已套冷卻縮減%）
+ */
+export function cutCoolingSkills<T extends { id: string; lastUsedAt: number }>(
+  skills: T[], cooldownOf: (i: number) => number, percent: number, now: number, exceptId: string,
+): T[] {
+  return skills.map((s, i) => {
+    if (s.id === exceptId) return s;
+    const lastUsedAt = shortenCooldown(s.lastUsedAt, cooldownOf(i), percent, now);
+    return lastUsedAt === s.lastUsedAt ? s : { ...s, lastUsedAt };
+  });
+}
+
 export function shortenCooldown(lastUsedAt: number, effectiveCooldown: number, percent: number, now: number): number {
   const remaining = lastUsedAt + effectiveCooldown - now;
   if (remaining <= 0 || percent <= 0) return lastUsedAt;

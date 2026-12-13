@@ -91,15 +91,11 @@ export function QuestsPage() {
               <tr><th>分頁</th><th>兌換率</th><th>一張最多換</th><th>交付數量</th><th>報酬</th></tr>
             </thead>
             <tbody>
-              <tr><td>D / C</td><td>—</td><td>—</td><td className="cell-number">8~12</td><td>金幣（印記賣價 × 數量 × 5）</td></tr>
-              <tr><td>B / A</td><td className="cell-number">8~12 : 1</td><td className="cell-number">4</td><td className="cell-number">8~48</td><td>混沌／刺針／重刻／新增／封印印記（隨機一種）</td></tr>
+              <tr><td>D ~ A</td><td>—</td><td>—</td><td className="cell-number">8~12</td><td>金幣（印記賣價 × 數量 × 5）</td></tr>
               <tr><td>S</td><td className="cell-number">45~60 : 1</td><td className="cell-number">2</td><td className="cell-number">45~120</td><td>突破印記</td></tr>
             </tbody>
           </table>
         </div>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', marginTop: 8 }}>
-          兌換率依掉率比訂定：精鍊／工藝印記 2~2.8%、混沌／刺針／重刻／新增／封印 0.5%、突破 0.5%。
-        </p>
       </section>
 
       <section style={{ marginBottom: 32 }}>
@@ -205,7 +201,7 @@ export function QuestsPage() {
               <tr><td>武器強化卷軸</td><td>1 張</td></tr>
               <tr><td>防具強化卷軸</td><td>1 張</td></tr>
               <tr><td>製作素材</td><td>基準值 ÷ (素材售價 × 3)（1～{QUEST_CRAFTING_MATERIAL_REWARD_CAP} 個）</td></tr>
-              <tr><td>詞綴印記（混沌/刺針/重刻/新增/封印隨機）</td><td>基準值 ÷ {AFFIX_SIGIL_UNIT_VALUE.toLocaleString()}（1～{QUEST_SIGIL_REWARD_CAP} 個）</td></tr>
+              <tr><td>詞綴印記（混沌/重刻/新增/封印/腐化/刪除隨機）</td><td>基準值 ÷ {AFFIX_SIGIL_UNIT_VALUE.toLocaleString()}（1～{QUEST_SIGIL_REWARD_CAP} 個）</td></tr>
               <tr><td>突破印記</td><td>1 個</td></tr>
             </tbody>
           </table>
@@ -222,11 +218,10 @@ export function QuestsPage() {
               <tr><th>等階</th><th>可出現的獎勵</th></tr>
             </thead>
             <tbody>
-              <tr><td>F ~ D</td><td>金幣、藥水、工藝印記、精鍊印記</td></tr>
-              <tr><td>C</td><td>同上（工藝印記/精鍊印記權重提升）</td></tr>
-              <tr><td>B</td><td>+ 防具強化卷軸、製作素材、詞綴印記</td></tr>
-              <tr><td>A</td><td>+ 武器強化卷軸</td></tr>
-              <tr><td>S ~ SS</td><td>卷軸權重提高、+ 突破印記</td></tr>
+              <tr><td>F ~ C</td><td>金幣、藥水</td></tr>
+              <tr><td>B</td><td>+ 防具強化卷軸、製作素材</td></tr>
+              <tr><td>A</td><td>+ 武器強化卷軸、工藝印記、精鍊印記</td></tr>
+              <tr><td>S ~ SS</td><td>卷軸權重提高、+ 詞綴印記、突破印記</td></tr>
               <tr><td>US</td><td>與 S ~ SS 相同（等階只影響獎勵種類權重，不給數量倍率）</td></tr>
             </tbody>
           </table>
@@ -247,10 +242,10 @@ export function QuestsPage() {
               <tr><th>等階</th><th>金幣</th><th>藥水</th><th>工藝印記</th><th>精鍊印記</th><th>防具卷軸</th><th>武器卷軸</th><th>製作素材</th><th>詞綴印記</th><th>突破印記</th></tr>
             </thead>
             <tbody>
-              <tr><td>F ~ D</td><td className="cell-number">40</td><td className="cell-number">30</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
-              <tr><td>C</td><td className="cell-number">35</td><td className="cell-number">25</td><td className="cell-number">20</td><td className="cell-number">20</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
-              <tr><td>B</td><td className="cell-number">25</td><td className="cell-number">20</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">—</td><td className="cell-number">10</td><td className="cell-number">10</td><td className="cell-number">—</td></tr>
-              <tr><td>A</td><td className="cell-number">20</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">13</td><td className="cell-number">10</td><td className="cell-number">12</td><td className="cell-number">10</td><td className="cell-number">—</td></tr>
+              <tr><td>F ~ D</td><td className="cell-number">40</td><td className="cell-number">30</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
+              <tr><td>C</td><td className="cell-number">35</td><td className="cell-number">25</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
+              <tr><td>B</td><td className="cell-number">25</td><td className="cell-number">20</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">15</td><td className="cell-number">—</td><td className="cell-number">10</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
+              <tr><td>A</td><td className="cell-number">20</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">13</td><td className="cell-number">10</td><td className="cell-number">12</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
               <tr><td>S ~ US</td><td className="cell-number">17</td><td className="cell-number">13</td><td className="cell-number">13</td><td className="cell-number">13</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">14</td><td className="cell-number">10</td><td className="cell-number">5</td></tr>
             </tbody>
           </table>

@@ -243,7 +243,8 @@ describe('管理介面 API', () => {
     for (const cell of [...items.equipped, ...items.bag]) expect(items.icons[cell.icon]).toMatch(/^<svg/);
     expect(detail.body.view.statistics).toContainEqual({ label: '殺敵數', value: 42 });
     expect(detail.body.view.star).toMatchObject({ unlocked: false, used: 0, total: 0 });
-    expect(detail.body.view.star.svg).toMatch(/^<svg /);
+    expect(detail.body.view.star.boards.map((b: any) => b.title)).toEqual(['共通盤', '騎士職業盤']);
+    expect(detail.body.view.star.boards[0].svg).toMatch(/^<svg /);
     const { combat, talent } = detail.body.view;
     expect(combat.stats.map((g: { title: string }) => g.title)).toEqual(['基礎屬性', '攻擊', '防禦', '爆擊', '回復', '掉落', '負重']);
     expect(combat.maxHp).toBeGreaterThan(0);

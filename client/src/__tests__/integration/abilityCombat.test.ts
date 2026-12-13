@@ -5,6 +5,7 @@
  *  - 追打：普攻類每一下計 1、技能類每施放一次計 1；換武器或重新進圖歸零
  *  - 專注打擊：同一隻怪逐下加層，結算後才加；上限 +100%；換地圖清除、怪死清除
  *  - 單體技能擴散：3 格內其他怪受主目標最終傷害 X%，計入回魔，範圍技能不擴散
+ *  - 星盤技能延伸（`56-star-chart.md` § 56.5「技能延伸」）：職業盤強化／分支節點對技能的改寫
  */
 import { getMaxHp, getMaxMp } from '../../systems/maxHpMp';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -15,7 +16,7 @@ import { getSkillCooldownReduction } from '../../systems/combat';
 import type { Ability } from '../../models/ability';
 import { instantiateSkill, type Skill } from '../../models/skill';
 import { instantiateFromTemplate } from '../../models/skillTemplate';
-import { applyAbilityToSkill } from '../../models/abilitySkill';
+import { resolveSkill } from '../../models/skillStar';
 import { useGameStore } from '../../stores/gameStore';
 import { defaultSession } from '../../stores/session';
 import type { Character } from '../../models/character';
@@ -64,12 +65,19 @@ function weapon(ability?: Ability, id = 1, type = 'sword'): EquipmentInstance {
   } as EquipmentInstance;
 }
 
+/** 職業盤第 i 招的一條線走到等級 III：原支（等級、等級、強化）或分支（分支效果、等級、等級） */
+function starLine(cls: string, i: number, kind: 'o' | 'o-boost' | 'branch'): string[] {
+  const m = `${cls}-m${i}`;
+  const nodes = kind === 'branch' ? [`${m}-branch`, `${m}-branch1`, `${m}-branch2`] : [`${m}-o1`, `${m}-o2`, ...(kind === 'o-boost' ? [`${m}-boost`] : [])];
+  return [`${cls}-start`, `${m}-learn`, ...nodes];
+}
+
 const POSITIONS: Record<string, { x: number; y: number }> = { m1: { x: 5, y: 5 }, m2: { x: 7, y: 5 }, m3: { x: 9, y: 5 } };
 
-/** 同引擎：事件帶的技能已套用職業池（§ 7S.5） */
+/** 同引擎：事件帶的技能已依角色星盤解析（`resolveSkill`） */
 function run(gear: EquipmentInstance[], targets: Record<string, MonsterInstance>, baseSkill?: Skill, targetIds = ['m1']) {
   const gs = useGameStore.getState();
-  const skill = baseSkill && applyAbilityToSkill(baseSkill, gear, gs.character!.className);
+  const skill = baseSkill && resolveSkill(baseSkill, gear, gs.character!, gs.activeEffects);
   const mapMonsters = Object.keys(targets).map(id => ({ id, position: POSITIONS[id], isBoss: false })) as unknown as MapMonster[];
   return processPlayerAttack(
     {
@@ -236,13 +244,13 @@ describe('單體技能擴散', () => {
   });
 });
 
-describe('職業池（§ 7S.5）', () => {
+describe('星盤技能延伸（§ 56.5）', () => {
   const classSkill = (id: string): Skill => instantiateFromTemplate(id)!;
 
   it('復仇之刃：快照物理、自身增益在傷害之後才施加', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const vengeance = classSkill('vengeance');
-    useGameStore.setState({ character: { ...knight(), hp: 100 }, skills: [vengeance] });
+    useGameStore.setState({ character: { ...knight(), hp: 100, starChart: starLine('knight', 6, 'o') }, skills: [vengeance] });
     const noBuff = run([weapon()], { m1: monster() }, { ...vengeance, selfBuff: undefined }).damages[0].damage;
     const first = run([weapon()], { m1: monster() }, vengeance).damages[0].damage;
     expect(first).toBe(noBuff);
@@ -254,47 +262,47 @@ describe('職業池（§ 7S.5）', () => {
   it('復仇之刃強化：滿血也給固定攻擊力', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const vengeance = classSkill('vengeance');
-    useGameStore.setState({ character: { ...knight(), hp: 1000 }, skills: [vengeance] });
-    run([weapon({ type: 'vengeance_boost', params: { percent: 15 } })], { m1: monster() }, vengeance);
+    useGameStore.setState({ character: { ...knight(), hp: 1000, starChart: starLine('knight', 6, 'branch') }, skills: [vengeance] });
+    run([weapon()], { m1: monster() }, vengeance);
     expect(effectsOf('vengeance')[0].modifiers).toEqual([{ stat: 'attack_power', value: 15, isPercent: true }]);
   });
 
   it('魔力奪取強化：傷害 ×(1 + X%)，回魔照加成後的傷害', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const drain = classSkill('mana-drain');
-    useGameStore.setState({ character: { ...knight(), className: 'elementalist', mp: 0 }, skills: [drain] });
+    useGameStore.setState({ character: { ...knight(), className: 'elementalist', mp: 0, starChart: starLine('elementalist', 1, 'o') }, skills: [drain] });
     const base = run([weapon()], { m1: monster() }, drain).damages[0].damage;
-    useGameStore.setState({ character: { ...knight(), className: 'elementalist', mp: 0 } });
-    const r = run([weapon({ type: 'mana_drain_boost', params: { percent: 20 } })], { m1: monster() }, drain);
+    useGameStore.setState({ character: { ...knight(), className: 'elementalist', mp: 0, starChart: starLine('elementalist', 1, 'o-boost') } });
+    const r = run([weapon()], { m1: monster() }, drain);
     expect(r.damages[0].damage).toBe(Math.floor(base * 1.2));
     expect(r.mpRestored).toBe(r.damages[0].damage);
   });
 
   it('精神匯聚強化：下一次攻擊技能加成後消耗', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    const priest = { ...knight(), className: 'priest' as const };
+    const priest = { ...knight(), className: 'priest' as const, starChart: starLine('priest', 1, 'branch') };
     const spirit = classSkill('high-heal');
     const bolt = instantiateSkill('holy-bolt')!;
-    const gear = [weapon({ type: 'spirit_gathering_boost', params: { percent: 20 } })];
+    const gear = [weapon()];
     useGameStore.setState({ character: priest, skills: [spirit, bolt] });
     const base = run(gear, { m1: monster() }, bolt).damages[0].damage;
     run(gear, {}, spirit);
     expect(effectsOf('ability-next-attack')).toHaveLength(1);
     const boosted = run(gear, { m1: monster() }, bolt).damages[0].damage;
-    expect(boosted).toBe(Math.floor(base * 1.2));
+    expect(boosted).toBe(Math.floor(base * 1.1));
     expect(effectsOf('ability-next-attack')).toHaveLength(0);
   });
 
   it('冰霧強化：立即打出 10 跳、不上凍傷', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const mist = classSkill('poison-mist');
-    useGameStore.setState({ character: { ...knight(), className: 'thief' }, skills: [mist] });
-    const r = run([weapon({ type: 'poison_mist_boost', params: {} })], { m1: monster() }, mist);
+    useGameStore.setState({ character: { ...knight(), className: 'thief', starChart: starLine('thief', 5, 'branch') }, skills: [mist] });
+    const r = run([weapon()], { m1: monster() }, mist);
     expect(r.damages[0].damage).toBeGreaterThan(0);
     expect(r.damages[0].damage % 10).toBe(0);
     expect(effectsOf('frostbite')).toHaveLength(0);
 
-    useGameStore.setState({ activeEffects: [] });
+    useGameStore.setState({ character: { ...knight(), className: 'thief', starChart: starLine('thief', 5, 'o') }, activeEffects: [] });
     const plain = run([weapon()], { m1: monster() }, mist);
     expect(plain.damages[0].damage).toBe(0);
     expect(effectsOf('frostbite')).toHaveLength(1);
@@ -303,12 +311,12 @@ describe('職業池（§ 7S.5）', () => {
   it('冰霧強化帶【技能元素】【技能】：吃技能元素傷害與技能回血', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const mist = classSkill('poison-mist');
-    const boost: Ability = { type: 'poison_mist_boost', params: {} };
-    useGameStore.setState({ character: { ...knight(), className: 'thief' }, skills: [mist] });
-    const base = run([weapon(boost)], { m1: monster() }, mist).damages[0].damage;
+    const starChart = starLine('thief', 5, 'branch');
+    useGameStore.setState({ character: { ...knight(), className: 'thief', starChart }, skills: [mist] });
+    const base = run([weapon()], { m1: monster() }, mist).damages[0].damage;
 
-    useGameStore.setState({ character: { ...knight(), className: 'thief', hp: 1 }, activeEffects: [] });
-    const gear = [{ ...weapon(boost), affixes: [{ type: 'skill_elemental', tier: 5, value: 20 }, { type: 'skill_lifesteal', tier: 5, value: 10 }] } as EquipmentInstance];
+    useGameStore.setState({ character: { ...knight(), className: 'thief', hp: 1, starChart }, activeEffects: [] });
+    const gear = [{ ...weapon(), affixes: [{ type: 'skill_elemental', tier: 5, value: 20 }, { type: 'skill_lifesteal', tier: 5, value: 10 }] } as EquipmentInstance];
     const boosted = run(gear, { m1: monster() }, mist).damages[0].damage;
     expect(boosted).toBe(Math.floor(base * 1.2));
     expect(useGameStore.getState().character!.hp).toBe(1 + Math.floor(boosted * 0.1));
@@ -318,15 +326,14 @@ describe('職業池（§ 7S.5）', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const thief = { ...knight(), className: 'thief' as const };
     const envenom = classSkill('envenom');
-    useGameStore.setState({ character: thief, skills: [envenom] });
+    useGameStore.setState({ character: { ...thief, starChart: starLine('thief', 0, 'o') }, skills: [envenom] });
     run([weapon()], {}, envenom);
     run([weapon()], { m1: monster() });
     const plainDot = effectsOf('poisoned')[0].dot!.damage;
 
-    useGameStore.setState({ character: thief, skills: [envenom], activeEffects: [] });
-    const boosted = [weapon({ type: 'envenom_boost', params: { percent: 60 } })];
-    run(boosted, {}, envenom);
-    run(boosted, { m1: monster() });
+    useGameStore.setState({ character: { ...thief, starChart: starLine('thief', 0, 'o-boost') }, skills: [envenom], activeEffects: [] });
+    run([weapon()], {}, envenom);
+    run([weapon()], { m1: monster() });
     expect(effectsOf('poisoned')[0].dot!.damage).toBeGreaterThan(plainDot);
   });
 
@@ -334,22 +341,21 @@ describe('職業池（§ 7S.5）', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const elf = { ...knight(), className: 'elf' as const };
     const fire = classSkill('fire-arrow');
-    useGameStore.setState({ character: elf, skills: [fire] });
+    useGameStore.setState({ character: { ...elf, starChart: starLine('elf', 1, 'o') }, skills: [fire] });
     run([weapon()], {}, fire);
     const plain = run([weapon()], { m1: monster({ element: 'none' as never }) }).damages[0].damage;
-    useGameStore.setState({ character: elf, skills: [fire], activeEffects: [] });
-    const boosted = [weapon({ type: 'fire_arrow_boost', params: {} })];
-    run(boosted, {}, fire);
-    const withBonus = run(boosted, { m1: monster({ element: 'none' as never }) }).damages[0].damage;
+    useGameStore.setState({ character: { ...elf, starChart: starLine('elf', 1, 'branch') }, skills: [fire], activeEffects: [] });
+    run([weapon()], {}, fire);
+    const withBonus = run([weapon()], { m1: monster({ element: 'none' as never }) }).damages[0].damage;
     expect(withBonus).toBeGreaterThan(plain);
   });
 
-  it('血濺咒殺強化 +3：打 7 下，事件已改寫的技能不再疊加', () => {
+  it('血濺咒殺強化 +2：等級 III 打 6 下，事件已改寫的技能不再疊加', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const curse = classSkill('blood-curse');
-    useGameStore.setState({ character: { ...knight(), hp: 1000 }, skills: [curse] });
-    const r = run([weapon({ type: 'blood_curse_boost', params: { hits: 3 } })], { m1: monster() }, curse);
-    expect(r.damages).toHaveLength(7);
+    useGameStore.setState({ character: { ...knight(), hp: 1000, starChart: starLine('knight', 5, 'o-boost') }, skills: [curse] });
+    const r = run([weapon()], { m1: monster() }, curse);
+    expect(r.damages).toHaveLength(6);
   });
 });
 

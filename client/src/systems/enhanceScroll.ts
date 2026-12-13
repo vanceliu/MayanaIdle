@@ -70,9 +70,9 @@ export function getEnhanceStability(item: EquipmentInstance): number {
   return item.stability ?? ARMOR_DEFAULT_STABILITY;
 }
 
-/** 腰帶安定值 -1＝不可強化（§ 6.10） */
+/** 腰帶安定值 -1＝不可強化（§ 6.10）；損毀裝備不可強化（`46-sigil.md` § 46.15） */
 export function isEnhanceable(item: EquipmentInstance): boolean {
-  return getEnhanceStability(item) >= 0;
+  return !item.isDestroyed && getEnhanceStability(item) >= 0;
 }
 
 export function scrollCategoryOf(item: EquipmentInstance): ScrollCategory {

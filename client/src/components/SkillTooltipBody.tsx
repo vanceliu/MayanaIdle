@@ -1,5 +1,5 @@
 /**
- * 技能 tooltip 的數值列。`shown` 是套用星盤等級與職業池隨機技能後的技能（`models/skillStar.ts`），
+ * 技能 tooltip 的數值列。`shown` 是套用星盤等級與技能延伸後的技能（`models/skillStar.ts`），
  * 與 `base` 不同的數字以黃色標出（`07-affix-ability.md` § 7S.7、`56-star-chart.md` § 56.5）。
  */
 import type { ReactNode } from 'react';

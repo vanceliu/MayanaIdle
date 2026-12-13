@@ -8,6 +8,7 @@ import { DISMANTLE_RETURN_RATE, UNIQUE_CRAFTED_DISMANTLE_RETURN_RATE } from '../
 import { UNIQUE_CRAFT_TIERS, formatUniqueCraftAffixTiers, isUniqueCraftTier } from '../../models/uniqueCraft';
 import { ABILITY_CRYSTAL_COST_PER_TIER } from '../../models/abilityCrystal';
 import { ABILITY_MIN_TIER } from '../../models/ability';
+import { EQUIP_ATTACH_GOLD_COST, EQUIP_ATTACH_MATERIAL_AFFIXES } from '../../models/equipAttach';
 import '../components/WikiTable.css';
 
 // `06-equipment-acquire.md` § 6A.1：中階 T4~T5 / 高階 T6~T7
@@ -85,7 +86,7 @@ export function CraftingPage() {
         製作費依階級（見下表），必定成功。
       </p>
       <p style={noteStyle}>
-        <strong>隨機技能</strong>：製作武器、項鍊、戒指時必須指定一種，可選該組的共通池與製作角色的職業池（該職業能裝備這件時），數值取最弱值，不另收費。
+        <strong>隨機技能</strong>：製作武器、項鍊、戒指時必須指定一種，可選該組的技能（戰士不含低魔回復），數值取最弱值，不另收費。
       </p>
       <p style={noteStyle}>
         <strong>取用倉庫</strong>：素材與前置武器可直接使用個人倉庫與帳號倉庫的存量，不必先取出；公會倉庫不算，製作費只算身上的金幣。
@@ -97,18 +98,24 @@ export function CraftingPage() {
         （配方見下表切到「獨特製作」），製作費同一般製作，製作前會確認要消耗的那件。
         產物名稱後標 <strong>{UNIQUE_CRAFTED_GEAR_SUFFIX}</strong>：固定 4 條詞綴、不重複、不出特殊詞綴，
         Tier 依裝備階級（{UNIQUE_CRAFT_TIERS.map(t => `T${t} 製作品 ${formatUniqueCraftAffixTiers(t)}`).join('、')}），數值在該 Tier 範圍內隨機；
-        武器、項鍊、戒指必帶隨機技能，種類與數值同掉落品（職業池取製作角色）。品質 0%，<strong>不可使用任何印記</strong>、不可技能更換，強化卷軸照常可用。
+        武器、項鍊、戒指必帶隨機技能，種類與數值同掉落品。品質 0%，<strong>不可使用任何印記</strong>、不可技能更換，強化卷軸照常可用。
       </p>
       <p style={noteStyle}>
         <strong>拆解</strong>：有配方的裝備（製作品或同款掉落品）可在鐵匠鋪拆回材料，
         每種材料退還 {DISMANTLE_RETURN_RATE * 100}%（無條件進位），前置武器與製作費不退還；
         {UNIQUE_CRAFTED_GEAR_SUFFIX} 製作品退還一般配方的 {UNIQUE_CRAFTED_DISMANTLE_RETURN_RATE * 100}%，獨特材料不退。
-        帶隨機技能的掉落品即使沒有配方也能拆，留下<strong>技能結晶</strong>（製作品與商店裝不會留下）；{MIMIC_GEAR_SUFFIX} 擬態品不可拆解。
+        帶隨機技能的掉落品即使沒有配方也能拆，留下<strong>技能結晶</strong>（製作品與商店裝不會留下）；{MIMIC_GEAR_SUFFIX} 擬態品與損毀裝備不可拆解。
       </p>
       <p style={noteStyle}>
         <strong>技能結晶與技能更換</strong>：結晶依技能種類存在角色身上，不佔背包、套用不消耗；同種技能再拆到時，每個參數各取較好的一方。
         在鐵匠鋪把結晶套到背包中未裝備、T{ABILITY_MIN_TIER} 以上的武器、項鍊或戒指（{CRAFTED_GEAR_SUFFIX}／{UNIQUE_CRAFTED_GEAR_SUFFIX} 製作品與 {MIMIC_GEAR_SUFFIX} 擬態品除外），
         原本的隨機技能會被取代；武器技能只套武器、飾品技能只套項鍊與戒指。費用 {ABILITY_CRYSTAL_COST_PER_TIER.toLocaleString()} × 裝備階級。
+      </p>
+      <p style={noteStyle}>
+        <strong>裝備附著</strong>：用一件<strong>同階級、同部位</strong>（武器同種類、副手同種類）的材料裝備，從它的 {EQUIP_ATTACH_MATERIAL_AFFIXES} 條詞綴中，
+        抽出目標沒有的種類，<strong>目標有幾個空洞就抽幾條</strong>（可抽的不夠時抽完為止），<strong>Tier 與數值原樣</strong>補進空洞；材料裝備銷毀，每次 {EQUIP_ATTACH_GOLD_COST.toLocaleString()}G，執行前會跳確認訊息。
+        目標可在身上或背包；材料可取自背包、個人倉庫、帳號倉庫，詞綴要剛好 {EQUIP_ATTACH_MATERIAL_AFFIXES} 條，不能帶隨機技能或封印詞綴。
+        腐化裝備、{CRAFTED_GEAR_SUFFIX}／{UNIQUE_CRAFTED_GEAR_SUFFIX} 製作品、{MIMIC_GEAR_SUFFIX} 擬態品、商店裝、新手裝與 T7 裝備不能附著（目標與材料都是）；T7 的空洞只能用新增印記補。
       </p>
       <div className="wiki-chips" role="tablist" aria-label="製作類型" style={{ marginTop: 20 }}>
         <button type="button" role="tab" aria-selected={mode === 'normal'} className={`wiki-chip${mode === 'normal' ? ' active' : ''}`} onClick={() => setMode('normal')}>

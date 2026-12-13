@@ -52,7 +52,7 @@ import {
   MONSTER_AFFIX_ORDER, applyMonsterAffixes, pickVenomDebuff, rollMonsterAffixes, type MonsterAffixId, type MonsterAffixRoll,
 } from '../src/models/monsterAffix';
 import {
-  getAbilityClassPool, getAbilityCommonPool, getAbilityDefinition, resolveParamRange, formatAbilityDisplay,
+  getAbilityCommonPool, getCraftAbilityOptions, getAbilityDefinition, resolveParamRange, formatAbilityDisplay,
   type Ability, type AbilityParamDef,
 } from '../src/models/ability';
 import { UNIQUE_AFFIX_DEFINITIONS, type UniqueAffixType } from '../src/models/uniqueAffix';
@@ -340,7 +340,7 @@ function rollParam(p: AbilityParamDef, weapon: Template, roll: 'worst' | 'mid'):
 }
 
 function abilityCandidates(className: ClassName, weapon: Template, roll: 'worst' | 'mid'): Ability[] {
-  const types = [...getAbilityCommonPool(weapon), ...getAbilityClassPool(weapon, className)];
+  const types = getCraftAbilityOptions(weapon, className);
   return types.map(type => ({
     type,
     params: Object.fromEntries(getAbilityDefinition(type)!.params.map(p => [p.key, rollParam(p, weapon, roll)])),
@@ -447,9 +447,23 @@ function withUnique(lo: ArenaLoadout, unique: UniqueAffixType): ArenaLoadout {
 }
 
 /** 實測排名有武器詞綴時，武器改用排名前 4 條（T7 另加第 5 條封印）；T7 獨有詞綴改用排名最高者 */
+/** `--lifesteal`：未入選的回血詞綴依序換掉排名最低的一般詞綴（已是回血詞綴的不換），封印詞綴不動 */
+function withLifestealAffixes(ranked: AffixType[]): AffixType[] {
+  const out = [...ranked];
+  let slot = WEAPON_GENERAL_AFFIXES - 1;
+  for (const ls of LIFESTEAL_TYPES) {
+    if (out.slice(0, WEAPON_GENERAL_AFFIXES).includes(ls)) continue;
+    while (slot >= 0 && LIFESTEAL_TYPES.includes(out[slot])) slot--;
+    if (slot < 0) break;
+    out[slot--] = ls;
+  }
+  return out;
+}
+
 function withRankedWeapon(cn: ClassName, lo: ArenaLoadout, tier: ArenaTier): ArenaLoadout {
   const rule = ruleOf(tier);
-  const types = rankedWeaponAffixes(cn, rule.sealed ? WEAPON_GENERAL_AFFIXES + 1 : WEAPON_GENERAL_AFFIXES);
+  const ranked = rankedWeaponAffixes(cn, rule.sealed ? WEAPON_GENERAL_AFFIXES + 1 : WEAPON_GENERAL_AFFIXES);
+  const types = ranked && LIFESTEAL_TYPES.length ? withLifestealAffixes(ranked) : ranked;
   let out = lo;
   if (types) {
     const affixes = buildAffixes(lo.weapon, types, rule.affixTier, {

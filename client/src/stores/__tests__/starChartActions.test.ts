@@ -45,53 +45,53 @@ describe('星盤動作', () => {
 
   it('只新增：直接套用，不扣錢', () => {
     setup();
-    expect(apply(['knight-start', 'knight-r360', 'knight-r300'])).toBe(true);
-    expect(chart()).toEqual(['knight-start', 'knight-r360', 'knight-r300']);
+    expect(apply(['knight-start', 'knight-attack-p1', 'knight-attack-p2'])).toBe(true);
+    expect(chart()).toEqual(['knight-start', 'knight-attack-p1', 'knight-attack-p2']);
     expect(gold()).toBe(1_000_000);
   });
 
   it('不合法的整份配點不套：斷開、缺起點、超出點數、型別錯誤', () => {
     setup({ level: 11 });
     for (const bad of [
-      ['knight-start', 'knight-r300'],
-      ['knight-r360'],
-      ['knight-start', 'knight-r360', 'knight-r300'],
+      ['knight-start', 'knight-attack-p2'],
+      ['knight-attack-p1'],
+      ['knight-start', 'knight-attack-p1', 'knight-attack-p2'],
       'knight-start', [1, 2], null, ['__proto__'],
     ]) expect(apply(bad), JSON.stringify(bad)).toBe(false);
     expect(chart()).toEqual(['knight-start']);
   });
 
   it('退回已點節點：扣 退回點數 × 等級 × 1000；同時新增的不算', () => {
-    setup({ starChart: ['knight-start', 'knight-r360', 'knight-r300'] });
-    expect(apply(['knight-start', 'knight-side0-1'])).toBe(true);
-    expect(chart()).toEqual(['knight-start', 'knight-side0-1']);
+    setup({ starChart: ['knight-start', 'knight-attack-p1', 'knight-attack-p2'] });
+    expect(apply(['knight-start', 'knight-defense-p1'])).toBe(true);
+    expect(chart()).toEqual(['knight-start', 'knight-defense-p1']);
     expect(gold()).toBe(1_000_000 - 2 * starRefundCostPerPoint(40));
   });
 
   it('金幣不足不套', () => {
-    setup({ starChart: ['knight-start', 'knight-r360'], gold: starRefundCostPerPoint(40) - 1 });
+    setup({ starChart: ['knight-start', 'knight-attack-p1'], gold: starRefundCostPerPoint(40) - 1 });
     expect(apply(['knight-start'])).toBe(false);
-    expect(chart()).toEqual(['knight-start', 'knight-r360']);
+    expect(chart()).toEqual(['knight-start', 'knight-attack-p1']);
   });
 
   it('退掉加 HP 的節點後，HP 夾在新的上限內', () => {
-    setup({ starChart: ['knight-start', 'knight-r360', 'knight-r300'] });
+    setup({ starChart: ['knight-start', 'knight-defense-p1'] });
     const s = useGameStore.getState();
     useGameStore.setState({ character: { ...s.character!, hp: getEffectiveMaxHp(s.character!, {}, []) } });
-    apply(['knight-start', 'knight-r360']);
+    apply(['knight-start']);
     const after = useGameStore.getState().character!;
     expect(after.hp).toBe(getEffectiveMaxHp(after, {}, []));
   });
 
-  it('升到 Lv30 時起點自動點上（§ 56.1）', () => {
-    setup({ level: 29, exp: 0, expToNext: 1, starChart: [] });
+  it('升到開放等級時起點自動點上（§ 56.1）', () => {
+    setup({ level: 9, exp: 0, expToNext: 1, starChart: [] });
     const monster = {
-      templateId: 1, name: '史萊姆', level: 29, currentHp: 0, maxHp: 10, attackMin: 1, attackMax: 1, defense: 0, exp: 10,
+      templateId: 1, name: '史萊姆', level: 9, currentHp: 0, maxHp: 10, attackMin: 1, attackMax: 1, defense: 0, exp: 10,
       race: 'normal', size: 'small', element: 'none', isBoss: false, attackType: 'melee', attackRange: 1.5, attackInterval: 1000,
     } as MonsterInstance;
     const char = useGameStore.getState().character!;
     const result = processMonsterDeath(() => useGameStore.getState(), s => useGameStore.setState(s), [monster], 0, char, [], [], undefined, { withDrops: false });
-    expect(result.char.level).toBe(30);
+    expect(result.char.level).toBe(10);
     expect(result.char.starChart).toEqual(['knight-start']);
   });
 });
@@ -99,7 +99,7 @@ describe('星盤動作', () => {
 describe('星盤學會職業技能（`56-star-chart.md` § 56.4）', () => {
   const apply = (ids: string[]) => useGameStore.getState().applyStarChart(ids);
   const skillIds = () => useGameStore.getState().skills.map(s => s.id);
-  const toLearn = ['knight-start', 'knight-r480', 'knight-hub', 'knight-magic0-learn'];
+  const toLearn = ['knight-start', 'knight-m0-learn'];
 
   it('點生效節點即學會（技能列與角色存檔同步），退回即移除；基礎魔法不受影響', () => {
     setup({ level: 40 });
@@ -107,13 +107,13 @@ describe('星盤學會職業技能（`56-star-chart.md` § 56.4）', () => {
     expect(apply(toLearn)).toBe(true);
     expect(skillIds()).toEqual(['fireball', 'shield-bash']);
     expect(useGameStore.getState().character!.skills.map(s => s.id)).toEqual(['fireball', 'shield-bash']);
-    expect(apply(toLearn.slice(0, 3))).toBe(true);
+    expect(apply(toLearn.slice(0, 1))).toBe(true);
     expect(skillIds()).toEqual(['fireball']);
   });
 
   it('等級未達生效節點門檻：整份配點不套', () => {
     setup({ level: 40 });
-    expect(apply(['knight-start', 'knight-r480', 'knight-hub', 'knight-magic4-learn'])).toBe(false);
+    expect(apply(['knight-start', 'knight-m4-learn'])).toBe(false);
     expect(skillIds()).toEqual([]);
   });
 });

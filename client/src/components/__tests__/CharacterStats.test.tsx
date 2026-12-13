@@ -155,12 +155,12 @@ describe('CharacterStats', () => {
       expect(rowValue('金幣獲得率')).toBe('+0.0%');
     });
 
-    it('交界命星的加成顯示在面板（孤注爆傷、疾風攻速、貪婪掉寶）', () => {
+    it('外緣星座與命星的加成顯示在面板（孤注爆傷、疾風之心攻速、貪婪掉寶）', () => {
       const c = useGameStore.getState().character!;
-      useGameStore.setState({ character: { ...c, starChart: ['risk1-keystone0', 'risk2-keystone0', 'risk4-keystone1'] } });
+      useGameStore.setState({ character: { ...c, starChart: ['end75', 'end140', 'end15'] } });
       render(<CharacterStats />);
-      expect(rowValue('爆擊傷害')).toBe('240.0%');
-      expect(rowValue('攻速加成')).toBe('+15.0%');
+      expect(rowValue('爆擊傷害')).toBe('220.0%');
+      expect(rowValue('攻速加成')).toBe('+8.0%');
       expect(rowValue('掉寶率')).toBe('+20.0%');
       expect(rowValue('金幣獲得率')).toBe('+20.0%');
     });

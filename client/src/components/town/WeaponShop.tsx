@@ -11,6 +11,7 @@ import {
 import { QtyStepper } from '../common/QtyStepper';
 import { ItemListRow, EquipmentInstanceLabel, EquipmentTemplateLabel } from '../common/ItemListRow';
 import { useShopCart, cartLines, cartSummary, ShopCartFooter } from '../common/ShopCart';
+import { GearName } from '../common/GearName';
 
 type ShopTab = 'buy' | 'sell';
 
@@ -193,7 +194,7 @@ export function WeaponShop() {
                         const sellPrice = getSellPrice(item);
                         return (
                           <div key={item.id} className="batch-sell-item">
-                            <span style={{ color }}>{item.name}{item.enhancement > 0 ? ` +${item.enhancement}` : ''}</span>
+                            <span style={{ color }}><GearName item={item} /></span>
                             <span className="shop-item-price sell-price">+{sellPrice.toLocaleString()}G</span>
                           </div>
                         );

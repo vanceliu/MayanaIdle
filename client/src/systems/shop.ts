@@ -1,5 +1,5 @@
 import type { BagItem } from '../models/bagItem';
-import type { EquipmentInstance, EquipmentTemplate } from '../models/equipment';
+import { DESTROYED_GEAR_SELL_PRICE, type EquipmentInstance, type EquipmentTemplate } from '../models/equipment';
 import type { EquipmentTierLevel } from '../models/equipmentTier';
 import { getItemById } from '../models/items';
 import { TOWN_SCROLL_CONFIG } from '../models/townScroll';
@@ -135,7 +135,12 @@ export function getEquipmentSellPrice(
   item: EquipmentInstance,
   templates: EquipmentTemplate[],
 ): number {
-  return getTemplateSellPrice(templates.find(t => t.id === item.templateId));
+  return getInstanceSellPrice(item, templates.find(t => t.id === item.templateId));
+}
+
+/** 實例的回收價：損毀裝備一律 `DESTROYED_GEAR_SELL_PRICE`（`46-sigil.md` § 46.15），其餘依模板 */
+export function getInstanceSellPrice(item: Pick<EquipmentInstance, 'isDestroyed'>, template: EquipmentTemplate | undefined): number {
+  return item.isDestroyed ? DESTROYED_GEAR_SELL_PRICE : getTemplateSellPrice(template);
 }
 
 /** 依模板的回收價；呼叫端自行以 O(1) 取模板（server 用 `getTemplateById`） */

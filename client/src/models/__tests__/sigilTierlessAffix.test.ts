@@ -44,8 +44,7 @@ describe('額外屬性詞綴與印記', () => {
     expect(applyTemperSigil([attrAffix], 0, { category: 'helmChest' }).success).toBe(false);
   });
 
-  it('刺針換得掉', () => {
-    expect(canUseSigil('sting', [attrAffix], 0, check).ok).toBe(true);
+  it('刺針（停用前的規格）換得掉', () => {
     const out = applyStingSigil([attrAffix], 0, ctx());
     expect(out.success).toBe(true);
     expect(out.affixes[0].type).not.toBe('bonus_attribute');

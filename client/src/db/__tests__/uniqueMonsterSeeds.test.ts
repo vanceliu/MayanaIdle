@@ -235,16 +235,16 @@ describe('獨特魔物掉落表（`27-drop-table.md` § 27.10）', () => {
 
   it('金幣固定值與裝備列依欄位', () => {
     const expected: Record<string, { gold: number; equipment: string[] }> = {
-      'random-33-40': { gold: 300, equipment: ['4:5'] },
-      'random-42-45': { gold: 500, equipment: ['4:5'] },
-      'random-46-49': { gold: 500, equipment: ['5:5'] },
-      'random-55': { gold: 660, equipment: ['5:5'] },
-      'random-60': { gold: 660, equipment: ['5:5', '6:1'] },
-      'timed-40': { gold: 300, equipment: ['4:10'] },
-      'timed-42': { gold: 500, equipment: ['4:10'] },
-      'timed-46': { gold: 500, equipment: ['5:10'] },
-      'timed-50': { gold: 660, equipment: ['5:10'] },
-      'timed-55': { gold: 660, equipment: ['5:10'] },
+      'random-33-40': { gold: 300, equipment: ['4:10'] },
+      'random-42-45': { gold: 500, equipment: ['4:10'] },
+      'random-46-49': { gold: 500, equipment: ['5:10'] },
+      'random-55': { gold: 660, equipment: ['5:10'] },
+      'random-60': { gold: 660, equipment: ['5:10', '6:2'] },
+      'timed-40': { gold: 300, equipment: ['4:20'] },
+      'timed-42': { gold: 500, equipment: ['4:20'] },
+      'timed-46': { gold: 500, equipment: ['5:20'] },
+      'timed-50': { gold: 660, equipment: ['5:20'] },
+      'timed-55': { gold: 660, equipment: ['5:20'] },
     };
     for (const { monster, column } of UNIQUE_MONSTER_DROPS) {
       const rows = tableOf(monster);
@@ -262,16 +262,17 @@ describe('獨特魔物掉落表（`27-drop-table.md` § 27.10）', () => {
     for (const { monster, column } of UNIQUE_MONSTER_DROPS) {
       const timed = column.startsWith('timed');
       const k = timed ? 2 : 1;
-      for (const sigil of ['混沌印記', '刺針印記', '重刻印記', '新增印記', '封印印記', '工藝印記', '精鍊印記']) {
-        expect(valueOf(monster, sigil), `${monster} ${sigil}`).toEqual([20 * k]);
+      for (const sigil of ['混沌印記', '重刻印記', '新增印記', '封印印記', '腐化印記', '刪除印記', '工藝印記', '精鍊印記']) {
+        expect(valueOf(monster, sigil), `${monster} ${sigil}`).toEqual([5 * k]);
       }
-      expect(valueOf(monster, '突破印記'), monster).toEqual([10 * k]);
+      expect(valueOf(monster, '突破印記'), monster).toEqual([2.5 * k]);
+      expect(valueOf(monster, '刺針印記'), monster).toEqual([]);
       for (const scroll of ['武器強化卷軸', '防具強化卷軸']) expect(valueOf(monster, scroll), `${monster} ${scroll}`).toEqual([10 * k]);
       for (const scroll of ['武器強化卷軸＋', '武器強化卷軸－', '防具強化卷軸＋', '防具強化卷軸－']) {
         expect(valueOf(monster, scroll), `${monster} ${scroll}`).toEqual([2 * k]);
       }
-      // 金幣 1、材料 1、裝備 2 或 4、印記 8、卷軸 6
-      expect(tableOf(monster), monster).toHaveLength(column === 'random-60' ? 20 : 18);
+      // 金幣 1、材料 1、裝備 2 或 4、印記 9、卷軸 6
+      expect(tableOf(monster), monster).toHaveLength(column === 'random-60' ? 21 : 19);
     }
   });
 

@@ -338,6 +338,10 @@ export interface EquipmentInstance {
    * 不受理任何印記與技能更換、不可拆解，可照模板售價賣出。
    */
   isMimicGear?: boolean;
+  /** 腐化印記作用後為 true（`46-sigil.md` § 46.15）：名稱加 `CORRUPTED_GEAR_SUFFIX`、不受理任何印記、不可附著 */
+  isCorrupted?: boolean;
+  /** 腐化結果為損毀時為 true（`46-sigil.md` § 46.15）：不可裝備，只能賣商店 `DESTROYED_GEAR_SELL_PRICE` */
+  isDestroyed?: boolean;
 }
 
 /** 製作品的顯示名稱後綴（`06-equipment-acquire.md` § 6A.6） */
@@ -345,6 +349,10 @@ export const CRAFTED_GEAR_SUFFIX = '(鍛)';
 export const MIMIC_GEAR_SUFFIX = '(擬)';
 /** 獨特製作品的顯示名稱後綴（`06-equipment-acquire.md` § 6A.6） */
 export const UNIQUE_CRAFTED_GEAR_SUFFIX = '(獨)';
+/** 腐化裝備的顯示名稱後綴（`46-sigil.md` § 46.15），接在其他後綴之後，以紅色顯示 */
+export const CORRUPTED_GEAR_SUFFIX = '[腐]';
+/** 損毀裝備的商店回收價（`46-sigil.md` § 46.15） */
+export const DESTROYED_GEAR_SELL_PRICE = 100;
 
 /** 防具隨機額外防禦：實例生成時依 `DEFENSE_BONUS_WEIGHTS` 抽 0／1／2（§ 6A.8.8） */
 export function rollDefenseBonus(): number {

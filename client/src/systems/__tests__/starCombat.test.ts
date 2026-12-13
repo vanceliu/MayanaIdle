@@ -29,35 +29,35 @@ const monster = { templateId: 1, name: '木樁', level: 60, currentHp: 9999, max
 
 describe('數值節點併入同名加成', () => {
   it('攻擊力%、防禦%、迴避值相加；未帶角色時不含星盤', () => {
-    // 毒牙座：攻擊力 +2%、命中 +2%；幻步座：迴避值 +100、命中 +2%；堅盾座：防禦力 +2%、攻擊力 +2%
-    const c = char('thief', ['thief-wheel1-s', 'thief-wheel0-s', 'knight-wheel0-s']);
+    // 攻擊力 +1%（盜賊攻擊路第 2 點）；鐵壁：防禦力 +6%、最大 HP +2%；迴避值 +50（騎士防禦路第 2 點）；鷹目：命中 +2
+    const c = char('thief', ['thief-attack-p2', 'knight-defense', 'knight-defense-p2', 'elf-attack']);
     const b = getCombatBonuses([], [], c);
-    expect(b.attack_power).toBe(4);
-    expect(b.evasion).toBe(100);
-    expect(b.defense).toBe(2);
+    expect(b.attack_power).toBe(1);
+    expect(b.evasion).toBe(50);
+    expect(b.defense).toBe(6);
     expect(getCombatBonuses([], []).attack_power).toBe(0);
-    expect(starStat(c, 'hit')).toBe(4);
+    expect(starStat(c, 'hit')).toBe(2);
   });
 
-  it('鷹隼之星的遠程攻擊力% 只在裝備弓時計入攻擊力%', () => {
-    const c = char('elf', ['elf-keystone']);
-    expect(getCombatBonuses([bow], [], c).attack_power).toBe(8);
+  it('鷹隼（職業星座）的遠程攻擊力% 只在裝備弓時計入攻擊力%', () => {
+    const c = char('elf', ['elf-star']);
+    expect(getCombatBonuses([bow], [], c).attack_power).toBe(4);
     expect(getCombatBonuses([], [], c).attack_power).toBe(0);
   });
 
-  it('影刃之星爆擊率 +5%；聖誓之星治癒量 +12%', () => {
-    expect(getCombatBonuses([], [], char('thief', ['thief-keystone'])).crit_rate).toBe(5);
+  it('影刃（職業星座）爆擊率 +3%；聖誓（職業星座）治癒量 +6%', () => {
+    expect(getCombatBonuses([], [], char('thief', ['thief-star'])).crit_rate).toBe(3);
     const plain = calculateHealAmount(char('priest'), 53, [], []);
-    expect(calculateHealAmount(char('priest', ['priest-keystone']), 53, [], [])).toBe(Math.floor(plain * 1.12));
+    expect(calculateHealAmount(char('priest', ['priest-star']), 53, [], [])).toBe(Math.floor(plain * 1.06));
   });
 });
 
 describe('魔法攻擊%：與裝備魔攻同格相加，只給傷害', () => {
   it('技能攻擊力 × (1 + 星盤%)；治癒不吃', () => {
     const plain = getBaseMagicAttack(char('elementalist'), 100, 'none', monster, [], []);
-    const boosted = getBaseMagicAttack(char('elementalist', ['elementalist-keystone']), 100, 'none', monster, [], []);
-    expect(boosted - plain).toBe(10); // 奧能之星 +10%：floor(100 × 1.1) − 100
-    expect(calculateHealAmount(char('elementalist', ['elementalist-keystone']), 100, [], []))
+    const boosted = getBaseMagicAttack(char('elementalist', ['elementalist-star']), 100, 'none', monster, [], []);
+    expect(boosted - plain).toBe(3); // 奧能 +3%：floor(100 × 1.03) − 100
+    expect(calculateHealAmount(char('elementalist', ['elementalist-star']), 100, [], []))
       .toBe(calculateHealAmount(char('elementalist'), 100, [], []));
   });
 });
@@ -65,17 +65,17 @@ describe('魔法攻擊%：與裝備魔攻同格相加，只給傷害', () => {
 describe('命星的規則類效果', () => {
   it('堅忍之星：迴避率合計 ×0.75、防禦 -10%', () => {
     const plain = getUncappedPlayerDodgeRate(char('knight'), [], []);
-    expect(getUncappedPlayerDodgeRate(char('knight', ['center-240-k']), [], [])).toBeCloseTo(plain * 0.75, 6);
-    expect(getCombatBonuses([], [], char('knight', ['center-240-k'])).defense).toBe(-10);
+    expect(getUncappedPlayerDodgeRate(char('knight', ['center270']), [], [])).toBeCloseTo(plain * 0.75, 6);
+    expect(getCombatBonuses([], [], char('knight', ['center270'])).defense).toBe(-10);
   });
 
-  it('不屈之星：受到傷害 −5% 併入 buff 減傷', () => {
+  it('不屈（職業星座）：受到傷害 −3% 併入 buff 減傷', () => {
     const plain = calculateThornsDamage(1000, [], [], char('knight'));
-    expect(calculateThornsDamage(1000, [], [], char('knight', ['knight-keystone']))).toBe(Math.floor(plain * 0.95));
+    expect(calculateThornsDamage(1000, [], [], char('knight', ['knight-star']))).toBe(Math.floor(plain * 0.97));
   });
 
   it('血契之星：耗魔改扣等量 HP；HP 不高於消耗不可施放', () => {
-    const c = char('elementalist', ['center-0-k']);
+    const c = char('elementalist', ['center30']);
     const s = resolveSkill(instantiateFromTemplate('fireball')!, [], c);
     expect(s.mpCost).toBe(0);
     expect(s.hpCost).toBe(15);

@@ -10,7 +10,9 @@ import type { ActiveEffect, StatModifier } from './effect';
 import { gameNow } from '../core/clock';
 import { isClassMagic } from './classSkills';
 import { STAR_COOLDOWN_BY_LEVEL, starSkillLevel, starTotalsOf } from './starChart';
-import { applyAbilityToSkill } from './abilitySkill';
+import { MP_REFUND_STAT, applyStarExtension } from './abilitySkill';
+import { STAR_EXTENSION_ABILITIES, starExtensionAbility } from './starExtension';
+import { instantiateFromTemplate } from './skillTemplate';
 import { applyRageCostReduction } from './rage';
 import { collectAffixBonuses, type Affix } from './affix';
 import type { Ability } from './ability';
@@ -55,7 +57,7 @@ const CD_BASE_DIVISOR = 0.8;
 /** 四捨五入的效果數值（其餘無條件捨去） */
 const ROUNDED_STATS: Record<string, ReadonlySet<string>> = {
   'precise-shot': new Set(['hit']),
-  'hawk-eye': new Set(['ranged_attack']),
+  'hawk-eye': new Set(['ranged_attack', 'melee_attack']),
 };
 /** 打折持續時間而非數值的技能 */
 const DURATION_SCALED = new Set(['smoke-bomb']);
@@ -153,6 +155,8 @@ function scaleClassSkill(skill: Skill, f: number, level: number): Skill {
       }),
     ...(skill.shieldPower !== undefined ? { shieldPower: scaleDown(skill.shieldPower, f) } : {}),
     ...(skill.mpRestorePercent !== undefined ? { mpRestorePercent: scaleDown(skill.mpRestorePercent, f) } : {}),
+    ...(skill.hpRestorePercent !== undefined ? { hpRestorePercent: scaleDown(skill.hpRestorePercent, f) } : {}),
+    ...(skill.shieldBreakBurst ? { shieldBreakBurst: { ...skill.shieldBreakBurst, power: scaleDown(skill.shieldBreakBurst.power, f) } } : {}),
     ...(DURATION_SCALED.has(skill.id) && skill.buffDuration !== undefined
       ? { buffDuration: Math.floor(skill.buffDuration * f) }
       : { buffModifiers: scaleModifiers(skill.buffModifiers, at(o.buff), rounded) }),
@@ -175,6 +179,8 @@ function scaleClassSkill(skill: Skill, f: number, level: number): Skill {
     buffEffect: rewriteNumbers(skill.buffEffect, buffPairs),
     description: skill.mpRestorePercent !== undefined && skill.selfHpCostPercent !== undefined
       ? `扣最大 HP ${skill.selfHpCostPercent}%，回復最大 MP ${next.mpRestorePercent}%`
+      : skill.hpRestorePercent !== undefined && skill.selfMpCostPercent !== undefined
+      ? `扣最大 MP ${skill.selfMpCostPercent}%，回復最大 HP ${next.hpRestorePercent}%`
       : rewriteNumbers(skill.description, o.randomHitsDelta
         ? [[skill.selfHpCostPercent ?? 0, next.selfHpCostPercent ?? 0], [skill.aoeRadius ?? 0, skill.aoeRadius ?? 0], [skill.randomHits ?? 0, next.randomHits ?? 0]]
         : [[skill.ignoreDefensePercent ?? 0, next.ignoreDefensePercent ?? 0]]),
@@ -256,6 +262,17 @@ export function mpCostReductionPercent(activeEffects: readonly ActiveEffect[] | 
   return Math.min(100, pct);
 }
 
+/** 法力循環 buff 期間：`mpRefund`＝實際 MP 消耗 × X%（扣完消耗後加回） */
+function applyMpRefund(skill: Skill, activeEffects: readonly ActiveEffect[] | undefined, now: number = gameNow()): Skill {
+  if (!activeEffects || skill.mpCost <= 0) return skill;
+  let pct = 0;
+  for (const e of activeEffects) {
+    if (e.type !== 'buff' || e.target !== 'player' || now >= e.startTime + e.duration) continue;
+    for (const m of e.modifiers ?? []) if (m.stat === MP_REFUND_STAT) pct += m.value;
+  }
+  return pct > 0 ? { ...skill, mpRefund: Math.floor(skill.mpCost * Math.min(100, pct) / 100) } : skill;
+}
+
 function applyMpCostReduction(skill: Skill, activeEffects: readonly ActiveEffect[] | undefined): Skill {
   const pct = mpCostReductionPercent(activeEffects);
   if (pct <= 0 || skill.mpCost <= 0) return skill;
@@ -264,9 +281,33 @@ function applyMpCostReduction(skill: Skill, activeEffects: readonly ActiveEffect
 
 /** 施放當下的技能：星盤冷卻 → 隨機技能 → 星盤等級 → 燃魔 → 耗魔減免 → 血契 */
 export function resolveSkill(skill: Skill, gear: GearLike, owner: StarOwner, activeEffects?: readonly ActiveEffect[]): Skill {
-  const leveled = applyManaBurn(applyStarLevel(applyAbilityToSkill(applyStarCooldown(skill, owner), gear, owner.className), owner), owner);
+  const starAbility = starExtensionAbility(starTotalsOf(owner.starChart, owner.className).totals, skill.id);
+  const leveled = applyManaBurn(applyStarLevel(applyStarExtension(applyStarCooldown(skill, owner), starAbility), owner), owner);
   const affixRageCut = collectAffixBonuses(gear.filter(g => g != null)).rage_cost_reduction;
-  return applyBloodPact(applyRageCostReduction(applyMpCostReduction(leveled, activeEffects), activeEffects, affixRageCut), owner);
+  return applyMpRefund(applyBloodPact(applyRageCostReduction(applyMpCostReduction(leveled, activeEffects), activeEffects, affixRageCut), owner), activeEffects);
+}
+
+/** 星盤把技能改為被動的改寫（元素精通）：學會且走這條線時，被動的效果數值常駐 */
+const PASSIVE_EXTENSION_TYPES: ReadonlySet<string> = new Set(['element_mastery']);
+const PASSIVE_EXTENSIONS = Object.entries(STAR_EXTENSION_ABILITIES)
+  .flatMap(([skillId, nodes]) => Object.entries(nodes).filter(([, e]) => PASSIVE_EXTENSION_TYPES.has(e!.type)).map(([node]) => ({ skillId, node })));
+const PASSIVE_CACHE = new WeakMap<readonly string[], { cls: string; mods: StatModifier[] }>();
+
+/** 星盤被動化技能的常駐效果（依技能等級打折）；`systems/combat.ts` 的 `getCombatBonuses` 併入同名加成 */
+export function starPassiveModifiers(owner: StarOwner): StatModifier[] {
+  if (!owner.starChart?.length) return [];
+  const hit = PASSIVE_CACHE.get(owner.starChart);
+  if (hit && hit.cls === owner.className) return hit.mods;
+  const totals = starTotalsOf(owner.starChart, owner.className).totals;
+  const mods: StatModifier[] = [];
+  for (const { skillId, node } of PASSIVE_EXTENSIONS) {
+    if (!totals.has(`skill:${skillId}:learn`) || !totals.has(`skill:${skillId}:${node}`)) continue;
+    const template = instantiateFromTemplate(skillId);
+    if (!template) continue;
+    mods.push(...(resolveSkill({ ...template, lastUsedAt: 0 }, [], owner).buffModifiers ?? []));
+  }
+  PASSIVE_CACHE.set(owner.starChart, { cls: owner.className, mods });
+  return mods;
 }
 
 /** 未點任何星盤節點時的技能：技能 tooltip 用它找出隨星盤變動的數值（§ 56.5 一律標黃） */

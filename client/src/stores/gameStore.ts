@@ -35,10 +35,11 @@ import { getMaxHp, getMaxMp } from '../systems/maxHpMp';
 import { normalizeStarAllocation, planStarChart, starLearnedClassSkillIds, starRefundCostPerPoint } from '../models/starChart';
 import { calculatePressure, getPressureDropMultiplier } from '../systems/pressure';
 import { accrueRestedExp, getRestedExpMultiplier } from '../systems/restedExp';
-import { SKILL_WIND_BLADE, buffCategoryOf, canUseSkill, isSkillHpBlocked, resolveMpAfterSelfCast, resolveSelfHpCost } from '../models/skill';
-import { hasSkillRage, resolveRageOnSelfCast, tickRageDecay, usesRage } from '../models/rage';
+import { SKILL_WIND_BLADE, buffCategoryOf, canUseSkill, effectiveCooldown, healOverTimeEffect, isSkillHpBlocked, resolveHpRestoreOnSelfCast, resolveMpAfterSelfCast, resolveSelfHpCost } from '../models/skill';
+import { cutCoolingSkills } from '../systems/abilityCombat';
+import { clampRage, hasSkillRage, rageBuffTotal, RAGE_PER_SECOND_STAT, resolveRageOnSelfCast, tickRageDecay, usesRage } from '../models/rage';
 import { instantiateFromTemplate } from '../models/skillTemplate';
-import { canDualWield, getRageMax, getSkillCooldownReduction, getCombatBonuses, getEquippedWeapon, calculateHealAmount, getSkillSideValue, MANA_SHIELD_STAT, manaShieldPercent } from '../systems/combat';
+import { canDualWield, getRageMax, getRageGainScale, getSkillCooldownReduction, getCombatBonuses, getEquippedWeapon, calculateHealAmount, getSkillSideValue, applyStarShieldPct, MANA_SHIELD_STAT, manaShieldPercent } from '../systems/combat';
 import { getEffectiveGearArray } from '../systems/gear';
 import { getWeightStatus, getWeightPercent } from '../systems/weight';
 
@@ -101,7 +102,7 @@ import { getBagMaxSlots, getBagUsedSlots } from '../systems/bagCapacity';
 import { leaveArenaRun } from '../systems/arenaRun';
 import { EMPTY_ARENA_SLOTS, normalizeArenaRun, normalizeArenaSlots, type ArenaCharacterRun, type ArenaSlotUsage } from '../models/arena';
 import { createShopEquipment } from '../systems/shopEquipment';
-import { withNextAttackBonus } from '../models/abilitySkill';
+import { withMomentum, withNextAttackBonus } from '../models/abilitySkill';
 import { resolveSkill, resolveSkills } from '../models/skillStar';
 import { craftRequiresAbility, formatAbilityDisplay, getAbilityDefinition, getCraftAbilityOptions, isAbilityType, type AbilityType } from '../models/ability';
 import {
@@ -114,9 +115,11 @@ import {
   type CraftPrerequisiteCandidate, type CraftRecipeKind,
 } from '../systems/craftQuestSystem';
 import { drawCraftMaterials, generateCraftAffixes, getDismantleOutcome, pickCraftPrerequisites, rollUniqueCraftProduct } from '../systems/crafting';
-import { type Affix, getAffixCategoryForSlot, getWeaponBaseDamage } from '../models/affix';
+import { type Affix, formatAffixName, getAffixCategoryForSlot, getWeaponBaseDamage, isTierlessAffixType } from '../models/affix';
+import { EQUIP_ATTACH_GOLD_COST, applyEquipAttach, checkEquipAttach } from '../models/equipAttach';
+import { applyCorruption, type CorruptionKind } from '../models/corruption';
 import {
-  POLISH_SIGIL_GOLD_COST, applyAddSigil, applySealSigil, applyChaosSigil, applyEnhanceSigil, applyPolishSigil, applyRecarveSigil, applyStingSigil, applyTemperSigil,
+  POLISH_SIGIL_GOLD_COST, applyAddSigil, applyDeleteSigil, applySealSigil, applyChaosSigil, applyEnhanceSigil, applyPolishSigil, applyRecarveSigil, applyStingSigil, applyTemperSigil,
   canUseSigil, checkSigilExchange, getSigilDefinition, isSigilType, SIGIL_DEFINITIONS, type SigilContext, type SigilCounts, type SigilResult, type SigilType,
 } from '../models/sigil';
 import {
@@ -126,7 +129,7 @@ import { applyEnhanceScroll, getEnhanceScroll, type EnhanceOutcome } from '../sy
 import type { EquipSlot } from '../models/equipment';
 import { findScrollInBag, consumeTownScroll, getTownScrollByItemId, TOWN_SCROLL_CONFIG } from '../models/townScroll';
 import type { CharacterBagEntry, WarehouseEntry } from '../db/rowTypes';
-import { getItemSellPrice, getGeneralStorePrice, getTemplateSellPrice } from '../systems/shop';
+import { getItemSellPrice, getGeneralStorePrice, getInstanceSellPrice } from '../systems/shop';
 import { getCachedEquipmentTemplates } from '../db/equipmentTemplateCache';
 import type { HuntLocation } from '../models/villageScript';
 import {
@@ -187,6 +190,8 @@ export interface SigilApplyResult {
   quality?: number;
   /** 封印印記失敗時的新洞數（§ 46.12） */
   affixSlots?: number;
+  /** 腐化印記抽到的效果類別（§ 46.15） */
+  corruptionKind?: CorruptionKind;
 }
 export type SearchMode = 'auto' | 'manual';
 
@@ -551,11 +556,13 @@ export interface GameState {
   openArenaBox: (boxItemId: number) => CraftResult | Promise<CraftResult>;
   /** 鐵匠鋪技能更換（`07-affix-ability.md` § 7S.8）。線上模式回 Promise */
   applyAbilityCrystal: (instanceId: number, crystalType: AbilityType) => CraftResult | Promise<CraftResult>;
+  /** 裝備附著（`06-equipment-acquire.md` § 6A.3.2）：目標可在身上或背包，材料取自背包、個人倉庫、帳號倉庫 */
+  attachEquipment: (targetId: number, materialId: number) => CraftResult | Promise<CraftResult>;
   /** 印記師（`46-sigil.md`） */
   /** 單機同步結算；線上模式回 Promise（server 判定） */
   applySigil: (itemId: number, sigilType: SigilType, affixIndex: number | null) => SigilApplyResult | Promise<SigilApplyResult>;
   /** 印記兌換（`46-sigil.md` § 46.13）。線上模式回 Promise */
-  exchangeSigils: (target: SigilType, inputs: SigilCounts, fee: SigilCounts) => CraftResult | Promise<CraftResult>;
+  exchangeSigils: (target: SigilType, inputs: SigilCounts, fee: SigilCounts, quantity?: number) => CraftResult | Promise<CraftResult>;
   /** 新手 NPC：領取新手裝（`13-town.md` § 13.11）；回傳領到的名稱 */
   /**
    * 旅館休息（`13-town.md` § 13.7）。判定在這裡，元件不可自己改 store ——
@@ -1198,9 +1205,14 @@ export function createGameStore(session: Session) {
   tickRegen: (elapsedMs) => {
     const loop = session.loop;
     const rageChar = get().character;
-    if (rageChar && usesRage(rageChar.className) && (rageChar.rage ?? 0) > 0) {
-      const rageMax = getRageMax(getEffectiveGearArray(rageChar, get().activeEffects, get().equippedGear));
-      const decayed = tickRageDecay(rageChar.rage ?? 0, loop.rageOutOfCombatMs ?? 0, elapsedMs, get().phase === 'combat' || isInArpgCombat(session), rageMax);
+    // 星盤戰吼怒氣分支：buff 期間每秒怒氣（× 怒氣獲得倍率），之後才算脫離戰鬥的減少
+    const ragePerSecond = rageChar && usesRage(rageChar.className) ? rageBuffTotal(get().activeEffects, RAGE_PER_SECOND_STAT) : 0;
+    const rageGear = rageChar ? getEffectiveGearArray(rageChar, get().activeEffects, get().equippedGear) : [];
+    const rageNow = rageChar && ragePerSecond > 0
+      ? clampRage((rageChar.rage ?? 0) + ragePerSecond * elapsedMs / 1000 * getRageGainScale(rageChar, rageGear, get().activeEffects), getRageMax(rageGear))
+      : rageChar?.rage ?? 0;
+    if (rageChar && usesRage(rageChar.className) && rageNow > 0) {
+      const decayed = tickRageDecay(rageNow, loop.rageOutOfCombatMs ?? 0, elapsedMs, get().phase === 'combat' || isInArpgCombat(session), getRageMax(rageGear));
       loop.rageOutOfCombatMs = decayed.outOfCombatMs;
       if (decayed.rage !== rageChar.rage) set({ character: { ...rageChar, rage: decayed.rage } });
     } else {
@@ -1249,7 +1261,8 @@ export function createGameStore(session: Session) {
     const state = get();
     // 只認自己背包裡的實例（`97-selfhosted-server.md` § 97.2）：傳入的物件只取 id
     const item = state.inventory.find(i => i.id != null && i.id === requested?.id);
-    if (!item) return;
+    // 損毀裝備不可裝備（`46-sigil.md` § 46.15）
+    if (!item || item.isDestroyed) return;
 
     if (item.requiredClass && item.requiredClass.length > 0 && state.character) {
       if (!item.requiredClass.includes(state.character.className)) {
@@ -1596,7 +1609,7 @@ export function createGameStore(session: Session) {
     if (!baseSkill || baseSkill.type === 'passive') return false;
 
     const allGear = getEffectiveGearArray(state.character!, state.activeEffects, state.equippedGear);
-    // 星盤等級與冷卻、§ 7S.5 職業池隨機技能：以施放當下為準
+    // 星盤等級、冷卻與技能延伸：以施放當下為準
     const skill = resolveSkill(baseSkill, allGear, char, state.activeEffects);
     const weapon = getEquippedWeapon(allGear);
     const weaponType = weapon?.type !== 'armor' ? weapon?.type : undefined;
@@ -1662,7 +1675,7 @@ export function createGameStore(session: Session) {
 
     const now = gameNow();
     const allGear = getEffectiveGearArray(state.character!, state.activeEffects, state.equippedGear);
-    // 星盤等級與冷卻、§ 7S.5 職業池隨機技能：以施放當下為準，存回的仍是原技能
+    // 星盤等級、冷卻與技能延伸：以施放當下為準，存回的仍是原技能
     const skill = resolveSkill(baseSkill, allGear, char, state.activeEffects);
     const cooldownReduction = getSkillCooldownReduction(char, allGear, state.activeEffects);
     if (isPlayerSilenced(state.activeEffects, now)) return false;
@@ -1671,8 +1684,12 @@ export function createGameStore(session: Session) {
     if (!canUseSkill(skill, char.mp, now, cooldownReduction, char.hp, char.rage ?? 0)) return false;
     const mpCost = skill.mpCost;
 
-    const newSkills = [...state.skills];
+    let newSkills = [...state.skills];
     newSkills[skillIdx] = { ...baseSkill, lastUsedAt: now };
+    if (skill.cooldownCutPercent) {
+      const effective = newSkills.map(s => resolveSkill(s, allGear, char, state.activeEffects));
+      newSkills = cutCoolingSkills(newSkills, i => effectiveCooldown(effective[i].cooldown, cooldownReduction), skill.cooldownCutPercent, now, skill.id);
+    }
 
     if (skill.type === 'heal') {
       if (!skill.power) return false;
@@ -1681,9 +1698,23 @@ export function createGameStore(session: Session) {
       const effectiveHeal = calculateHealAmount(char, skill.power, allGear, state.activeEffects);
       // 血契之星的 HP 消耗先扣，再補血（`56-star-chart.md` § 56.6）
       const healHpCost = resolveSelfHpCost(skill, char.hp, effMaxHp);
+      if (skill.healOverTime) {
+        // 星盤持續治癒：改為持續回復（buff 的 hot），全隊照常分享
+        const hot = healOverTimeEffect(skill, effectiveHeal, now);
+        set({
+          character: { ...char, hp: char.hp - healHpCost, mp: char.mp - mpCost + (skill.mpRefund ?? 0) },
+          skills: newSkills,
+          activeEffects: applyPlayerBuff(state.activeEffects, hot).effects,
+          combatLogs: addLog(state.combatLogs, { text: `施放 ${skill.name}：${hot.description}`, type: 'player' }),
+        });
+        shareBuffWithParty(session, skill, hot);
+        pushSelfCastFx({ skillId: skill.id, healed: 0 }, session.loop.selfCastFx);
+        get().saveState();
+        return true;
+      }
       const healed = Math.min(effMaxHp - (char.hp - healHpCost), effectiveHeal);
       set({
-        character: { ...char, hp: char.hp - healHpCost + healed, mp: char.mp - mpCost },
+        character: { ...char, hp: char.hp - healHpCost + healed, mp: char.mp - mpCost + (skill.mpRefund ?? 0) },
         skills: newSkills,
         combatLogs: addLog(state.combatLogs, { text: `施放 ${skill.name} 回復 ${healed} HP`, type: 'player' }),
       });
@@ -1697,13 +1728,16 @@ export function createGameStore(session: Session) {
     const hpCost = resolveSelfHpCost(skill, char.hp, getEffectiveMaxHp(char, state.equippedGear, state.activeEffects));
     const mpAfter = resolveMpAfterSelfCast(skill, char.mp, effMaxMp);
     const mpRestored = mpAfter - (char.mp - mpCost);
-    const rageCast = resolveRageOnSelfCast(skill, char.rage ?? 0, getRageMax(allGear));
-    const newChar = { ...char, mp: mpAfter, hp: char.hp - hpCost, ...(char.rage !== undefined || skill.rageGain ? { rage: rageCast.rage } : {}) };
+    const rageCast = resolveRageOnSelfCast(skill, char.rage ?? 0, getRageMax(allGear), getRageGainScale(char, allGear, state.activeEffects));
+    const hpAfter = resolveHpRestoreOnSelfCast(skill, char.hp - hpCost, getEffectiveMaxHp(char, state.equippedGear, state.activeEffects));
+    const newChar = { ...char, mp: mpAfter, hp: hpAfter, ...(char.rage !== undefined || skill.rageGain ? { rage: rageCast.rage } : {}) };
     // 魔力護盾施放時顯示當下減傷 %（`23-class-magic.md` § 23.5）
     const manaShieldMax = skill.buffModifiers?.find(m => m.stat === MANA_SHIELD_STAT)?.value;
     const parts = [
       hpCost > 0 ? `消耗 ${hpCost} HP` : '',
       mpRestored > 0 ? `回復 ${mpRestored} MP` : '',
+      skill.selfMpCostPercent ? `消耗 ${char.mp - mpAfter} MP` : '',
+      hpAfter > char.hp - hpCost ? `回復 ${hpAfter - (char.hp - hpCost)} HP` : '',
       manaShieldMax !== undefined ? `目前減傷 ${manaShieldPercent(manaShieldMax, newChar.mp, effMaxMp)}%` : '',
     ].filter(Boolean);
     const logs = addLog(state.combatLogs, {
@@ -1731,18 +1765,19 @@ export function createGameStore(session: Session) {
       if (skill.invincible) buffEffect.invincible = true;
       if (skill.immuneDebuff) buffEffect.immuneDebuff = true;
       if (skill.evadeCharges) buffEffect.evadeCharges = skill.evadeCharges;
+      if (skill.shieldBreakBurst) buffEffect.shieldBreakBurst = skill.shieldBreakBurst;
       const shieldMod = buffEffect.modifiers?.find(m => m.stat === 'shield_absorb');
       if (shieldMod) {
-        buffEffect.shieldRemaining = shieldMod.value + (skill.shieldPower ? getSkillSideValue(char, skill.shieldPower, allGear, state.activeEffects) : 0);
+        buffEffect.shieldRemaining = applyStarShieldPct(shieldMod.value + (skill.shieldPower ? getSkillSideValue(char, skill.shieldPower, allGear, state.activeEffects) : 0), char, allGear);
       }
       const applied = applyPlayerBuff(get().activeEffects, buffEffect);
       const buffLogs = applied.cancelledSlow
         ? addLog(logs, { text: `${skill.name} 解除了減速`, type: 'debuff-self' })
         : logs;
-      set({ character: newChar, skills: newSkills, combatLogs: buffLogs, activeEffects: withNextAttackBonus(applied.effects, skill, now) });
+      set({ character: newChar, skills: newSkills, combatLogs: buffLogs, activeEffects: withMomentum(withNextAttackBonus(applied.effects, skill, now), allGear, skill, now) });
       shareBuffWithParty(session, skill, buffEffect);
     } else {
-      set({ character: newChar, skills: newSkills, combatLogs: logs });
+      set({ character: newChar, skills: newSkills, combatLogs: logs, activeEffects: withMomentum(get().activeEffects, allGear, skill, now) });
     }
 
     /*
@@ -2017,7 +2052,7 @@ export function createGameStore(session: Session) {
 
     const ctx: PersistentScriptContext = {
       character: char,
-      // 星盤與 § 7S.5 職業池隨機技能：就緒判定看改寫後的冷卻與 MP，與戰鬥天賦一致
+      // 星盤等級與技能延伸：就緒判定看改寫後的冷卻與 MP，與戰鬥天賦一致
       skills: resolveSkills(state.skills, allGear, char, state.activeEffects),
       bagItems: state.bagItems,
       lastPotionUsedAt: state.lastPotionUsedAt,
@@ -2522,7 +2557,7 @@ export function createGameStore(session: Session) {
     const selling: EquipmentInstance[] = [];
     for (const item of inventory) {
       if (item.id == null || !idSet.has(item.id) || item.isStarterGear) continue;
-      const price = getTemplateSellPrice(getTemplateById(item.templateId));
+      const price = getInstanceSellPrice(item, getTemplateById(item.templateId));
       if (price <= 0) continue;
       gained += price;
       selling.push(item);
@@ -3023,6 +3058,49 @@ export function createGameStore(session: Session) {
     return { ok: true, message: `${item.name} 的隨機技能換成「${formatAbilityDisplay(ability)}」`, name: item.name };
   },
 
+  attachEquipment: (targetId, materialId) => {
+    const state = get();
+    const char = state.character;
+    if (!char) return { ok: false, message: '沒有角色' };
+    let slot: EquipSlot | null = null;
+    let target: EquipmentInstance | null = state.inventory.find(i => i.id != null && i.id === targetId) ?? null;
+    if (!target) {
+      for (const s of SLOT_ORDER) {
+        const it = state.equippedGear[s];
+        if (it?.id != null && it.id === targetId) { target = it; slot = s; break; }
+      }
+    }
+    if (!target) return { ok: false, message: '沒有目標裝備' };
+    // 材料來源同製作（§ 6A.3「取用來源」）：身上裝備與公會倉庫不算
+    const material = [...state.inventory, ...state.personalStoredEquipment, ...state.storedEquipment]
+      .find(i => i.id != null && i.id === materialId);
+    if (!material) return { ok: false, message: '沒有材料裝備' };
+    const targetTemplate = getTemplateById(target.templateId);
+    const materialTemplate = getTemplateById(material.templateId);
+    if (!targetTemplate || !materialTemplate) return { ok: false, message: '沒有這件裝備' };
+    const check = checkEquipAttach(target, targetTemplate, material, materialTemplate);
+    if (!check.ok) return { ok: false, message: check.reason };
+    if (char.gold < EQUIP_ATTACH_GOLD_COST) return { ok: false, message: '金幣不足' };
+
+    const { affixes, attached } = applyEquipAttach(target.affixes, check.candidates, check.drawCount);
+    const updatedTarget = { ...target, affixes };
+    if (target.id) void session.repo.updateEquipment(target.id, { affixes });
+    if (char.id) void session.repo.deleteEquipment(material.id!);
+    const inventory = state.inventory
+      .filter(i => i.id !== material.id)
+      .map(i => (i.id === updatedTarget.id ? updatedTarget : i));
+    set({
+      character: { ...char, gold: char.gold - EQUIP_ATTACH_GOLD_COST },
+      inventory,
+      personalStoredEquipment: state.personalStoredEquipment.filter(i => i.id !== material.id),
+      storedEquipment: state.storedEquipment.filter(i => i.id !== material.id),
+      ...(slot ? { equippedGear: { ...state.equippedGear, [slot]: updatedTarget } } : {}),
+    });
+    get().saveState();
+    const labels = attached.map(a => `${formatAffixName(a)}${isTierlessAffixType(a.type) ? '' : ` T${a.tier}`}`).join('、');
+    return { ok: true, message: `${target.name}｜附著 ${labels}，${material.name} 已銷毀`, name: target.name };
+  },
+
   applySigil: (itemId, sigilType, affixIndex) => {
     const state = get();
     const char = state.character;
@@ -3055,6 +3133,7 @@ export function createGameStore(session: Session) {
       isCraftedGear: item.isCraftedGear,
       isUniqueCraftedGear: item.isUniqueCraftedGear,
       isMimicGear: item.isMimicGear,
+      isCorrupted: item.isCorrupted,
       affixSlots: item.affixSlots,
     };
 
@@ -3062,7 +3141,18 @@ export function createGameStore(session: Session) {
     let message: string;
     let goldCost = 0;
     let success = true;
-    if (sigilType === 'polish') {
+    let corruptionKind: CorruptionKind | undefined;
+    if (sigilType === 'corrupt') {
+      // § 46.15 腐化印記：整件裝備抽一類效果
+      const check = canUseSigil('corrupt', item.affixes, undefined, ctx);
+      if (!check.ok) return { ok: false, message: check.reason ?? '無法使用' };
+      const corrupted = applyCorruption(item, ctx, getTemplateById(item.templateId));
+      patch = corrupted.patch;
+      message = corrupted.message;
+      corruptionKind = corrupted.kind;
+      // 損毀裝備不可裝備：穿在身上的卸回背包
+      if (patch.isDestroyed && slot) patch.equipped = false;
+    } else if (sigilType === 'polish') {
       // § 46.8 工藝印記：對象是整件裝備，且是唯一要收金幣的印記
       const check = canUseSigil('polish', item.affixes, undefined, ctx);
       if (!check.ok) return { ok: false, message: check.reason ?? '無法使用' };
@@ -3079,6 +3169,7 @@ export function createGameStore(session: Session) {
       const affixes = item.affixes ?? [];
       if (sigilType === 'chaos') result = applyChaosSigil(affixes, ctx);
       else if (sigilType === 'add') result = applyAddSigil(affixes, ctx);
+      else if (sigilType === 'delete') result = applyDeleteSigil(affixes);
       else if (affixIndex == null) return { ok: false, message: '請先選一條詞綴' };
       else if (sigilType === 'seal') result = applySealSigil(affixes, affixIndex, ctx);
       else if (sigilType === 'sting') result = applyStingSigil(item.affixes!, affixIndex, ctx);
@@ -3092,12 +3183,15 @@ export function createGameStore(session: Session) {
       success = result.success;
     }
 
-    const updatedItem = { ...item, ...patch };
+    const updatedItem = resolveEquipment({ ...item, ...patch });
     if (item.id) void session.repo.updateEquipment(item.id, patch);
     const newBag = consumeBagItem(state.bagItems, def.itemId);
     if (char.id) void session.repo.setBagItemAmount(char.id, def.itemId, count - 1);
     const updatedChar = goldCost > 0 ? { ...char, gold: char.gold - goldCost } : char;
-    if (slot) {
+    if (slot && updatedItem.isDestroyed) {
+      const { [slot]: _unequipped, ...equippedGear } = state.equippedGear;
+      set({ character: updatedChar, equippedGear, inventory: [...state.inventory, updatedItem], bagItems: newBag });
+    } else if (slot) {
       set({ character: updatedChar, equippedGear: { ...state.equippedGear, [slot]: updatedItem }, bagItems: newBag });
     } else {
       set({ character: updatedChar, inventory: state.inventory.map(i => (i.id === item!.id ? updatedItem : i)), bagItems: newBag });
@@ -3106,24 +3200,25 @@ export function createGameStore(session: Session) {
     return {
       ok: true, message: `${item.name}｜${message}`, success,
       affixes: updatedItem.affixes, quality: updatedItem.quality, affixSlots: updatedItem.affixSlots,
+      ...(corruptionKind ? { corruptionKind } : {}),
     };
   },
 
-  exchangeSigils: (target, inputs, fee) => {
+  exchangeSigils: (target, inputs, fee, quantity = 1) => {
     const state = get();
     if (!state.character) return { ok: false, message: '沒有角色' };
     const held = Object.fromEntries(
       SIGIL_DEFINITIONS.map(d => [d.type, getBagItemAmount(state.bagItems, d.itemId)]),
     ) as Record<SigilType, number>;
-    const check = checkSigilExchange(target, inputs, fee, held);
+    const check = checkSigilExchange(target, inputs, fee, held, quantity);
     if (!check.ok) return { ok: false, message: check.reason };
 
     const gained = getSigilDefinition(check.target);
     const spent = (Object.entries(check.cost) as [SigilType, number][])
       .reduce((bag, [type, n]) => consumeBagItem(bag, getSigilDefinition(type).itemId, n), state.bagItems);
-    set({ bagItems: addBagItem(spent, gained.itemId, 1) });
+    set({ bagItems: addBagItem(spent, gained.itemId, check.quantity) });
     get().saveState();
-    return { ok: true, message: `兌換成功，獲得 ${gained.name} ×1`, name: gained.name };
+    return { ok: true, message: `兌換成功，獲得 ${gained.name} ×${check.quantity}`, name: gained.name };
   },
 
   restAtInn: (mode) => {

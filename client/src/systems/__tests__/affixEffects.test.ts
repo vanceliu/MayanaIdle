@@ -141,11 +141,12 @@ describe('affix effects integration', () => {
       const weapon = createTestWeapon({
         affixes: [{ type: 'cooldown_reduction', tier: 3, value: 12 }],
       });
-      const withStar = { ...charWithInt(21), starChart: ['knight-start', 'outer4'] };
-      // 12 + 星盤 1 + 智力 10
-      expect(getSkillCooldownReduction(withStar, [weapon])).toBe(23);
+      // 法術專注：冷卻縮減 +3%
+      const withStar = { ...charWithInt(21), starChart: ['knight-start', 'B233-s'] };
+      // 12 + 星盤 3 + 智力 10
+      expect(getSkillCooldownReduction(withStar, [weapon])).toBe(25);
       const capped = createTestWeapon({ affixes: [{ type: 'cooldown_reduction', tier: 7, value: 49.5 }] });
-      expect(getSkillCooldownReduction({ ...charWithInt(0), starChart: ['knight-start', 'outer4'] }, [capped])).toBe(50);
+      expect(getSkillCooldownReduction({ ...charWithInt(0), starChart: ['knight-start', 'B233-s'] }, [capped])).toBe(50);
     });
 
     it('should reduce effective skill cooldown in isSkillReady', () => {

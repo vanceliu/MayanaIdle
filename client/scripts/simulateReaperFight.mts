@@ -21,7 +21,7 @@
 import { tickWorld } from '../src/systems/worldTick';
 import { RAGE_PER_HP_PERCENT, setRagePerHpPercent } from '../src/models/rage';
 import { setOffhandWeaponAffixPercent } from '../src/models/affix';
-import { getRageMax, setDualWieldAttackSpeedPercent } from '../src/systems/combat';
+import { getRageMax, setDualStrikeDamagePercent, setDualWieldAttackSpeedPercent } from '../src/systems/combat';
 import { createMapInstance, attachInstance } from '../src/systems/mapInstance';
 import { createMonsterFromTemplate } from '../src/systems/monsterSpawn';
 import { createMonsterCombatContext } from '../src/systems/monsterCombatFSM';
@@ -46,7 +46,8 @@ import {
   type AffixType, type Loadout, type SupportPlan,
 } from './reaperShared.mts';
 import { EQUIPMENT_SEEDS } from '../src/db/seed/equipmentSeeds';
-import type { AbilityType } from '../src/models/ability';
+import { MONSTER_SEEDS } from '../src/db/seed/monsterSeeds';
+import { formatAbilityDisplay as formatAbility, type AbilityType } from '../src/models/ability';
 import type { StarPolicy } from './starAllocation.mts';
 import { tweakWeapon } from './starTweaks.mts';
 import { probeAffixGear, rankedWeaponAffixes, rankedWeaponUnique, removeAffixGear, setAffixContext } from './affixLoadout.mts';
@@ -111,12 +112,17 @@ const HEAL_POWER = new Map((process.argv.find(a => a.startsWith('--heal-power=')
 const healPower = (s: { id: string; power: number }) => HEAL_POWER.get(s.id) ?? Math.round(s.power * HEAL_SCALE);
 /** 武器不帶隨機技能（對照用） */
 const NO_ABILITY = process.argv.includes('--no-ability');
+/** `--ability=<type>`：武器隨機技能改為指定種類（參數取最佳端，對照用） */
+const FORCE_ABILITY = process.argv.find(a => a.startsWith('--ability='))?.split('=')[1] as AbilityType | undefined;
 /** `--rage-per-hp=N`：戰士被命中時每 1% 最大 HP 得到的怒氣（`23-class-magic.md` § 23.9） */
 const RAGE_PER_HP_ARG = Number(process.argv.find(a => a.startsWith('--rage-per-hp='))?.split('=')[1]);
 if (Number.isFinite(RAGE_PER_HP_ARG) && RAGE_PER_HP_ARG > 0) setRagePerHpPercent(RAGE_PER_HP_ARG);
 /** `--dual-speed=N`：戰士雙持的攻速加成 %（`21-combat-formula.md` § 21.3） */
 const DUAL_SPEED_ARG = Number(process.argv.find(a => a.startsWith('--dual-speed='))?.split('=')[1]);
 if (Number.isFinite(DUAL_SPEED_ARG)) setDualWieldAttackSpeedPercent(DUAL_SPEED_ARG);
+/** `--dual-strike=N`：雙刃之星每把傷害 %（試算） */
+const DUAL_STRIKE_ARG = Number(process.argv.find(a => a.startsWith('--dual-strike='))?.split('=')[1]);
+if (Number.isFinite(DUAL_STRIKE_ARG)) setDualStrikeDamagePercent(DUAL_STRIKE_ARG);
 /** `--offhand-affix=N`：雙持左手武器的詞綴計入比例 %（試算） */
 const OFFHAND_AFFIX_ARG = Number(process.argv.find(a => a.startsWith('--offhand-affix='))?.split('=')[1]);
 if (Number.isFinite(OFFHAND_AFFIX_ARG)) setOffhandWeaponAffixPercent(OFFHAND_AFFIX_ARG);
@@ -126,6 +132,14 @@ setProxySamples(Number.isFinite(PROXY_SAMPLES_ARG) && PROXY_SAMPLES_ARG > 0 ? PR
 const ORANGE_POTIONS = 20;
 /** 單場上限：超過算未擊殺 */
 const FIGHT_TIMEOUT_MS = 180_000;
+/** `--mobs=N`：多怪場景（§ 44.4「多怪場景」），死神換成 N 隻 `--mob=<怪物名>`（預設精靈王衛兵），全滅才算擊殺 */
+const MOBS = Number(process.argv.find(a => a.startsWith('--mobs='))?.split('=')[1]) || 0;
+const MOB_NAME = process.argv.find(a => a.startsWith('--mob='))?.split('=')[1] ?? '精靈王衛兵';
+const MOB_SEED = MOBS > 0 ? MONSTER_SEEDS.find(m => m.name === MOB_NAME) : undefined;
+if (MOBS > 0 && !MOB_SEED) throw new Error(`找不到怪物 ${MOB_NAME}`);
+/** 多怪的開場位置：以角色為圓心、半徑 5 格平均排開 */
+const MOB_RADIUS = 5;
+const TARGET_SEED = MOB_SEED ?? REAPER_SEED;
 
 // ---------------------------------------------------------------- 單場
 
@@ -148,10 +162,15 @@ interface FightResult {
   lowMpRatio: number;
   /** 直接傷害依來源（普攻／技能名） */
   damageBy: Record<string, number>;
-  /** 戰士：平均怒氣、怒氣超過上限一半的時間比例 */
+  /** 戰士：平均怒氣、怒氣超過上限一半／低於 25／滿的時間比例 */
   rageAvg: number;
   rageHalfRatio: number;
+  rageLowRatio: number;
+  rageFullRatio: number;
 }
+
+/** 怒氣見底的門檻（低於多數攻擊技能的消耗） */
+const RAGE_LOW = 25;
 
 const MANA_SHIELD_LOG = /魔力護盾承擔 (\d+) 傷害/;
 const LIFESTEAL_LOG = /吸血回復 (\d+) HP/;
@@ -162,13 +181,21 @@ function fightOnce(setup: FightSetup, seed: number): FightResult {
     const instance = createMapInstance('reaper', useMapMonsterStore);
     attachInstance(defaultSession, instance);
 
-    const mm: MapMonster = {
-      id: 'reaper', position: { ...REAPER_START }, targetPosition: { ...PLAYER_START },
-      speed: 1, path: [], pathIndex: 0, pathRecalcTimer: 0, moveTimer: 0,
-      lastPathPlayerPos: { ...PLAYER_START }, isBoss: true, attackRange: 1.5,
-    };
-    const reaper = createMonsterFromTemplate(mm, [REAPER_SEED as unknown as MonsterTemplate])!;
-    useMapMonsterStore.setState({ monsters: [mm], combatMonsterIds: [], maxMonsters: 1 });
+    const count = MOBS > 0 ? MOBS : 1;
+    const targets = Array.from({ length: count }, (_, i) => {
+      const angle = (2 * Math.PI * i) / count;
+      const position = MOBS > 0
+        ? { x: Math.round(PLAYER_START.x + MOB_RADIUS * Math.cos(angle)), y: Math.round(PLAYER_START.y + MOB_RADIUS * Math.sin(angle)) }
+        : { ...REAPER_START };
+      const mm: MapMonster = {
+        id: MOBS > 0 ? `m${i}` : 'reaper', position, targetPosition: { ...PLAYER_START },
+        speed: 1, path: [], pathIndex: 0, pathRecalcTimer: 0, moveTimer: 0,
+        lastPathPlayerPos: { ...PLAYER_START }, isBoss: MOBS === 0, attackRange: 1.5,
+      };
+      return { mm, inst: createMonsterFromTemplate(mm, [TARGET_SEED as unknown as MonsterTemplate])! };
+    });
+    const targetIds = new Set(targets.map(t => t.mm.id));
+    useMapMonsterStore.setState({ monsters: targets.map(t => t.mm), combatMonsterIds: [], maxMonsters: count });
     useMapControlStore.setState({
       currentMap: MAP, playerPosition: { ...PLAYER_START }, prevPlayerPosition: { ...PLAYER_START },
       currentPath: [], pathIndex: 0, isMoving: false, autoMove: false, paused: false,
@@ -187,26 +214,31 @@ function fightOnce(setup: FightSetup, seed: number): FightResult {
       statistics: { ...useGameStore.getState().statistics, deathCount: 0 },
     });
     useTalentStore.setState({ slots: setup.slots });
-    instance.monsterInstances.set('reaper', reaper);
-    defaultSession.combat.engine.monsters.set('reaper', {
-      instance: reaper, mapMonster: mm, combatCtx: createMonsterCombatContext(),
-      attackConfig: { attackType: reaper.attackType, attackRange: reaper.attackRange, attackInterval: reaper.attackInterval },
-    });
+    for (const { mm, inst } of targets) {
+      instance.monsterInstances.set(mm.id, inst);
+      defaultSession.combat.engine.monsters.set(mm.id, {
+        instance: inst, mapMonster: mm, combatCtx: createMonsterCombatContext(),
+        attackConfig: { attackType: inst.attackType, attackRange: inst.attackRange, attackInterval: inst.attackInterval },
+      });
+    }
 
     const r: FightResult = {
       won: false, died: false, ms: 0, minHpPercent: 100, damageTaken: 0, potionsUsed: 0,
       dodges: 0, manaShieldAbsorbed: 0, counters: 0, lifesteal: 0, actions: {}, lowMpRatio: 0, damageBy: {}, rageAvg: 0, rageHalfRatio: 0,
+      rageLowRatio: 0, rageFullRatio: 0,
     };
-    const reaperHpBefore = () => reaper.currentHp;
+    const targetHp = () => targets.reduce((sum, t) => sum + Math.max(0, t.inst.currentHp), 0);
     const maxMp = getEffectiveMaxMp(character, setup.gear, setup.effects);
     let lowMpTicks = 0;
     let rageSum = 0;
     let rageHalfTicks = 0;
+    let rageLowTicks = 0;
+    let rageFullTicks = 0;
     const rageMax = getRageMax(Object.values(setup.gear));
     const trace: string[] = [];
     while (r.ms < FIGHT_TIMEOUT_MS) {
       useGameStore.setState({ combatLogs: [] });
-      const hpBefore = reaperHpBefore();
+      const hpBefore = targetHp();
       const visuals: CombatVisual[] = tickWorld(TICK_MS, [defaultSession], [instance], f => { throw f.error; })
         .get(defaultSession) ?? [];
       r.ms += TICK_MS;
@@ -215,11 +247,11 @@ function fightOnce(setup: FightSetup, seed: number): FightResult {
         if (v.kind === 'player_attack') {
           const name = v.result.skillUsed?.name ?? '普攻';
           r.actions[name] = (r.actions[name] ?? 0) + 1;
-          const dealt = v.result.damages.filter(d => d.targetId === 'reaper' && !d.isMiss).reduce((sum, d) => sum + d.damage, 0);
+          const dealt = v.result.damages.filter(d => targetIds.has(d.targetId) && !d.isMiss).reduce((sum, d) => sum + d.damage, 0);
           r.damageBy[name] = (r.damageBy[name] ?? 0) + dealt;
           direct += dealt;
         }
-        if (v.kind === 'dot' && v.target === 'monster' && v.monsterId === 'reaper') {
+        if (v.kind === 'dot' && v.target === 'monster' && targetIds.has(v.monsterId ?? '')) {
           const name = `DoT:${v.tags[0] ?? ''}`;
           r.damageBy[name] = (r.damageBy[name] ?? 0) + v.damage;
           direct += v.damage;
@@ -228,7 +260,7 @@ function fightOnce(setup: FightSetup, seed: number): FightResult {
         if (v.isDodged) r.dodges++;
         else r.damageTaken += v.damage;
       }
-      const lost = Math.max(0, hpBefore - Math.max(0, reaper.currentHp));
+      const lost = Math.max(0, hpBefore - targetHp());
       if (lost > direct) r.damageBy['DoT／其他'] = (r.damageBy['DoT／其他'] ?? 0) + (lost - direct);
       for (const log of useGameStore.getState().combatLogs) {
         const shield = MANA_SHIELD_LOG.exec(log.text);
@@ -252,7 +284,9 @@ function fightOnce(setup: FightSetup, seed: number): FightResult {
       if (gs.character!.mp < maxMp * 0.1) lowMpTicks++;
       rageSum += gs.character!.rage ?? 0;
       if ((gs.character!.rage ?? 0) * 2 > rageMax) rageHalfTicks++;
-      if (reaper.currentHp <= 0) {
+      if ((gs.character!.rage ?? 0) < RAGE_LOW) rageLowTicks++;
+      if ((gs.character!.rage ?? 0) >= rageMax - 1) rageFullTicks++;
+      if (targetHp() <= 0) {
         r.won = true;
         break;
       }
@@ -261,6 +295,8 @@ function fightOnce(setup: FightSetup, seed: number): FightResult {
     r.lowMpRatio = lowMpTicks / Math.max(1, r.ms / TICK_MS);
     r.rageAvg = rageSum / Math.max(1, r.ms / TICK_MS);
     r.rageHalfRatio = rageHalfTicks / Math.max(1, r.ms / TICK_MS);
+    r.rageLowRatio = rageLowTicks / Math.max(1, r.ms / TICK_MS);
+    r.rageFullRatio = rageFullTicks / Math.max(1, r.ms / TICK_MS);
     return r;
   });
 }
@@ -318,8 +354,8 @@ function replayLoadout(cn: ClassName): { loadouts: Loadout[]; plan: SupportPlan 
 
 
 const t0 = performance.now();
-console.log(`# Lv.75 滿裝 vs 會攻擊的百柱死神 — ${RUNS.toLocaleString()} 場／職業`);
-console.log(`目標：${REAPER_SEED.name} Lv.${REAPER_SEED.level} HP ${REAPER_SEED.hp} 攻擊 ${REAPER_SEED.attackMin}~${REAPER_SEED.attackMax} 防禦 ${REAPER_SEED.defense}`);
+console.log(`# Lv.${CHAR_LEVEL} 滿裝 vs ${MOBS > 0 ? `${MOBS} 隻${TARGET_SEED.name}` : `會攻擊的${TARGET_SEED.name}`} — ${RUNS.toLocaleString()} 場／職業`);
+console.log(`目標：${TARGET_SEED.name}${MOBS > 0 ? ` ×${MOBS}` : ''} Lv.${TARGET_SEED.level} HP ${TARGET_SEED.hp} 攻擊 ${TARGET_SEED.attackMin}~${TARGET_SEED.attackMax} 防禦 ${TARGET_SEED.defense}`);
 console.log(`背包：橙色藥水 ${ORANGE_POTIONS} 瓶｜騎士 HP 維持 ${KNIGHT_HP_TARGET}%｜單場上限 ${FIGHT_TIMEOUT_MS / 1000}s`
   + `${HEAL_SCALE !== 1 ? `｜補血技能威力 ×${HEAL_SCALE}` : ''}\n`);
 
@@ -353,8 +389,12 @@ for (const cn of TARGET_CLASSES) {
   for (const starPolicy of starPolicyCandidates(cn, CHAR_LEVEL)) {
     setStarPolicy(cn, starPolicy);
     const { loadouts: found, plan } = replayLoadout(cn) ?? searchBis(cn);
-    const loadout = NO_ABILITY
-      ? { ...found[0], ability: null, weapon: { ...found[0].weapon, ability: undefined }, gear: found[0].gear.map(g => (g === found[0].weapon ? { ...g, ability: undefined } : g)) }
+    const forced = FORCE_ABILITY ? bestAbility(FORCE_ABILITY, EQUIPMENT_SEEDS.find(t => t.name === found[0].weaponName) ?? found[0].weapon as never) : undefined;
+    const loadout = NO_ABILITY || forced
+      ? {
+        ...found[0], ability: forced ?? null, label: forced ? `${found[0].label}｜指定 ${formatAbility(forced)}` : found[0].label,
+        weapon: { ...found[0].weapon, ability: forced }, gear: found[0].gear.map(g => (g === found[0].weapon ? { ...g, ability: forced } : g)),
+      }
       : found[0];
     let sc = 0;
     if (starPolicyCandidates(cn, CHAR_LEVEL).length > 1) {
@@ -422,7 +462,9 @@ for (const row of rows) {
   console.log(`- 擊殺平均：${fmt(winMs.reduce((a, b) => a + b, 0) / Math.max(1, winMs.length) / 1000, 3)}s`);
   if (row.results.some(r => r.rageAvg > 0)) {
     const n = row.results.length;
-    console.log(`- 怒氣：平均 ${fmt(row.results.reduce((s, r) => s + r.rageAvg, 0) / n)}、超過上限一半 ${fmt(row.results.reduce((s, r) => s + r.rageHalfRatio, 0) / n * 100)}% 的時間（每 1% 最大 HP 得 ${RAGE_PER_HP_PERCENT} 點）`);
+    const avg = (f: (r: FightResult) => number) => fmt(row.results.reduce((s, r) => s + f(r), 0) / n * 100);
+    console.log(`- 怒氣：平均 ${fmt(row.results.reduce((s, r) => s + r.rageAvg, 0) / n)}、超過上限一半 ${avg(r => r.rageHalfRatio)}%、`
+      + `低於 ${RAGE_LOW} ${avg(r => r.rageLowRatio)}%、滿 ${avg(r => r.rageFullRatio)}% 的時間（每 1% 最大 HP 得 ${RAGE_PER_HP_PERCENT} 點）`);
   }
   const perAction = Object.entries(totals).filter(([, c]) => c > 0)
     .map(([k, c]) => `${k} ${fmt(row.results.reduce((sum, r) => sum + (r.damageBy[k] ?? 0), 0) / c)}`);

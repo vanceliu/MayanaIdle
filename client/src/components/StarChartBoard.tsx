@@ -5,13 +5,14 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
 import {
-  STAR_FLAG_LABEL, activeStarBoard,
+  STAR_FLAG_LABEL,
   isStarEffectActive, starNeighbors, starPathTo, starRefundSet, starStartNodeId,
   type StarBoardData, type StarNode,
 } from '../models/starChart';
 import { CLASS_NAMES_ZH, type ClassName } from '../models/character';
 import { STAR_KIND_LABEL, starFilterTerms, starNodeMatches } from '../models/starFilter';
-import { STAR_NODE_RADIUS as NODE_RADIUS, starEffectText, starMixId as mixId, starMixPairs, starNodeFill as nodeFill } from '../models/starDisplay';
+import { starLineConflicts } from '../models/starExtension';
+import { STAR_NODE_RADIUS as NODE_RADIUS, starEffectDisplay, starEffectText, starMixId as mixId, starMixPairs, starNodeFill as nodeFill } from '../models/starDisplay';
 
 /** 盤面取景半徑下限；盤面節點超出時依實際範圍放大 */
 const BOARD_HALF = 990;
@@ -66,8 +67,8 @@ export interface StarChartBoardProps {
   costPerPoint: number;
   /** 只能看，不能點（未開放、遺產） */
   locked?: boolean;
-  /** 顯示的盤面；省略為使用中盤面（`activeStarBoard`）。可配點時須為使用中盤面的一部分；遺產頁傳入該季封存盤面並搭配 `locked`（`45-legacy-archive.md` § 45.3） */
-  board?: StarBoardData;
+  /** 顯示的盤面：共通盤或職業小盤（`STAR_COMMON_BOARD`、`STAR_CLASS_BOARDS`）；遺產頁傳入該季封存盤面並搭配 `locked`（`45-legacy-archive.md` § 45.3） */
+  board: StarBoardData;
   /** 角色等級：路徑不經未達門檻的節點（§ 56.5）；省略為不限 */
   level?: number;
   /** 點未點的節點＝配點；點已點的節點＝取消 */
@@ -76,7 +77,7 @@ export interface StarChartBoardProps {
   renderNodeDetail?: (node: StarNode, allocated: ReadonlySet<string>) => ReactNode;
 }
 
-export function StarChartBoard({ classId, allocated, committed, remaining, costPerPoint, locked = false, board = activeStarBoard(), level, onActivate, renderNodeDetail }: StarChartBoardProps) {
+export function StarChartBoard({ classId, allocated, committed, remaining, costPerPoint, locked = false, board, level, onActivate, renderNodeDetail }: StarChartBoardProps) {
   const nodeById = useMemo(() => new Map(board.nodes.map(n => [n.id, n])), [board]);
   const mixPairs = useMemo(() => starMixPairs(board.nodes), [board]);
   const boardHalf = useMemo(() => Math.max(BOARD_HALF, ...board.nodes.map(n => Math.max(Math.abs(n.x), Math.abs(n.y)) + 40)), [board]);
@@ -116,7 +117,7 @@ export function StarChartBoard({ classId, allocated, committed, remaining, costP
   const reachable = useMemo(() => {
     const set = new Set<string>();
     if (locked) return set;
-    for (const id of allocated) for (const nb of starNeighbors(id)) if (!allocated.has(nb)) set.add(nb);
+    for (const id of allocated) for (const nb of starNeighbors(id)) if (!allocated.has(nb) && !starLineConflicts(nb, allocated)) set.add(nb);
     return set;
   }, [allocated, locked]);
 
@@ -279,7 +280,7 @@ export function StarChartBoard({ classId, allocated, committed, remaining, costP
           <ul className="star-sum-list">
             {focus.effects.map(e => (
               <li key={e.key} className={isStarEffectActive(e, focus, classId) ? '' : 'is-inert'}>
-                {starEffectText(e)}{isStarEffectActive(e, focus, classId) ? '' : '（不生效）'}
+                {isStarEffectActive(e, focus, classId) ? starEffectDisplay(e) : `${starEffectText(e)}（不生效）`}
               </li>
             ))}
             {focus.flags?.map(f => <li key={f}>{STAR_FLAG_LABEL[f] ?? f}</li>)}

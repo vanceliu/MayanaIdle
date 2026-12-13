@@ -460,6 +460,7 @@ Tooltip 內容分三段，`formula` 與 `note` 可省略：
 | 妖精 | Lv6 | 30 |
 | 盜賊 | Lv4 | 20 |
 | 騎士 | Lv1 | 5 |
+| 戰士 | 不顯示 | 0 |
 
 上限一律讀 `CLASS_MAGIC_RESTRICTIONS`（`client/src/models/skillRestrictions.ts`）的
 `maxLevel` / `maxSkills`，面板不得自己寫死級數。

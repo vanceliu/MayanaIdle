@@ -1,10 +1,11 @@
 import type { PlayerAttackEvent, MonsterAttackEvent } from './arpgEngine';
-import { clampRage, rageFromDamageTaken, resolveRageAfterAttack, resolveRageOnSelfCast, usesRage } from '../models/rage';
+import { clampRage, rageFromDamageTaken, resolveRageAfterAttack, resolveRageOnSelfCast, skillRageCost, usesRage } from '../models/rage';
 import { applyStarLevel, resolveSkills } from '../models/skillStar';
+import { starTotalsOf } from '../models/starChart';
 import { applyDamageToMonster, bloodthirstHeal, monsterLogName } from '../models/monsterAffix';
 import type { Character } from '../models/character';
 import { monsterRank, type MonsterInstance } from '../models/monster';
-import { buffCategoryOf, effectiveCooldown, resolveDebuffDuration, resolveDotDamagePercent, resolveMpAfterSelfCast, resolveSelfHpCost, type Skill } from '../models/skill';
+import { buffCategoryOf, effectiveCooldown, resolveDebuffDuration, resolveDotDamagePercent, healOverTimeEffect, resolveHpRestoreOnSelfCast, resolveMpAfterSelfCast, resolveSelfHpCost, type Skill } from '../models/skill';
 import type { ActiveEffect } from '../models/effect';
 import type { EquipmentInstance } from '../models/equipment';
 import type { MapMonster } from '../stores/mapMonsterStore';
@@ -28,12 +29,23 @@ import {
   reduceWithManaShield,
   MANA_SHIELD_STAT,
   getSkillSideValue,
+  applyStarShieldPct,
+  getBuffFlatBonus,
+  starHitPct,
+  hasElementalOverload,
+  ELEMENTAL_OVERLOAD_CATEGORY,
+  ELEMENTAL_OVERLOAD_STAT,
+  ELEMENTAL_OVERLOAD_PERCENT,
+  ELEMENTAL_OVERLOAD_MS,
   consumeEvadeCharge,
   getTotalMagicResist,
   getSkillCooldownReduction,
   calculateHealAmount,
   getAffixBonusesFromGear,
   getRageMax,
+  getRageGainScale,
+  hasDualStrike,
+  DUAL_STRIKE_DAMAGE_PERCENT,
   getOffhandWeapon,
   type HitBreakdown,
 } from './combat';
@@ -63,11 +75,11 @@ import {
 } from '../models/ability';
 import {
   advanceCombo, applyComboBonus, comboKey, attackTags, isDirectDamageSkill,
-  applyFocusStrike, clearFocusTarget, focusKey, consumeCalm, gainRage, shortenCooldown, splashDamage,
+  applyFocusStrike, clearFocusTarget, focusKey, consumeCalm, gainRage, shortenCooldown, splashDamage, cutCoolingSkills,
   corpseExplosionDamage, reduceCooldown,
 } from './abilityCombat';
 import { getDistance } from './lineOfSight';
-import { withNextAttackBonus, ENVENOM_DOT_BONUS_STAT, NEXT_ATTACK_BONUS_CATEGORY, NEXT_ATTACK_BONUS_STAT } from '../models/abilitySkill';
+import { critFrenzyEffect, withMomentum, withNextAttackBonus, MOMENTUM_CATEGORY, MOMENTUM_STAT, ENVENOM_DOT_BONUS_STAT, ENVENOM_ON_SKILL_STAT, NEXT_ATTACK_BONUS_CATEGORY, NEXT_ATTACK_BONUS_STAT, NEXT_CRIT_CATEGORY, STAR_THORNS_STAT } from '../models/abilitySkill';
 import { getEffectiveMaxHp, getEffectiveMaxMp, type CombatLog } from '../stores/gameStore';
 import { defaultSession, type Session } from '../stores/session';
 import { getSkillTemplate } from '../models/skillTemplate';
@@ -91,8 +103,9 @@ function weaponDebuffDef(type: WeaponDebuffAffixType, element?: BrandElement): {
   return { category: elementDownCategory(element!), stat: ELEMENT_DOWN_STAT, name: `${BRAND_ELEMENT_ZH[element!]}屬性下降`, sign: 1 };
 }
 
-/** § 23.9 斬殺：目標 HP 低於門檻時傷害乘倍率 */
-function applyExecute(skill: Skill, damage: number, monster: { currentHp: number; maxHp: number }): number {
+/** § 23.9 斬殺：目標 HP 低於門檻時傷害乘倍率；星盤斬殺怒氣分支：每消耗 1 點怒氣傷害 +X% */
+function applyExecute(skill: Skill, damage: number, monster: { currentHp: number; maxHp: number }, rageSpent: number): number {
+  if (skill.rageDamagePerPoint) return Math.floor(damage * (100 + rageSpent * skill.rageDamagePerPoint) / 100);
   if (!skill.executeBelowHpPercent || !skill.executeMultiplier) return damage;
   return monster.currentHp * 100 < monster.maxHp * skill.executeBelowHpPercent ? Math.floor(damage * skill.executeMultiplier) : damage;
 }
@@ -118,21 +131,26 @@ function refreshMonsterDebuff(session: Session, effect: ActiveEffect, now: numbe
 
 /** 凍結打擊的減速（`07-affix-ability.md` § 7S.5）：與技能減速同 category／tag */
 function freezingSlowEffect(targetId: string, targetIdx: number, now: number): ActiveEffect {
+  return slowEffect(targetId, targetIdx, now, 'freezing_strike', '凍結打擊', ABILITY_FREEZE_SLOW_PERCENT, ABILITY_FREEZE_DURATION_MS);
+}
+
+/** 減速（category `slow`，攻擊速度 −X%）；與寒霜等技能減速同 category，後施放覆蓋 */
+function slowEffect(targetId: string, targetIdx: number, now: number, sourceId: string, sourceName: string, percent: number, duration: number): ActiveEffect {
   return {
     id: `debuff-slow-${targetId}-${now}`,
-    sourceSkillId: 'freezing_strike',
-    sourceSkillName: '凍結打擊',
+    sourceSkillId: sourceId,
+    sourceSkillName: sourceName,
     category: 'slow',
     type: 'debuff',
     target: 'monster',
     targetIdx,
     targetMonsterId: targetId,
-    modifiers: [{ stat: 'attack_speed', value: -ABILITY_FREEZE_SLOW_PERCENT, isPercent: true }],
+    modifiers: [{ stat: 'attack_speed', value: -percent, isPercent: true }],
     startTime: now,
-    duration: ABILITY_FREEZE_DURATION_MS,
+    duration,
     tags: ['slowed'],
     name: '減速',
-    description: `攻擊速度降低${ABILITY_FREEZE_SLOW_PERCENT}%`,
+    description: `攻擊速度降低${percent}%`,
   };
 }
 
@@ -179,16 +197,36 @@ export function applyCorpseExplosion(
   return { damages, logs };
 }
 
-/** 擊殺縮冷（§ 7S.5）：冷卻中技能的剩餘冷卻每擊殺一隻 −X 秒 */
-export function applyKillCooldown(session: Session, gear: (EquipmentInstance | null)[], kills: number, now: number): CombatLog[] {
+/** 擊殺縮冷、擊殺回復（§ 7S.5）：每擊殺一隻，冷卻中技能的剩餘冷卻 −X 秒、回復 X HP */
+export function applyKillAbilities(session: Session, gear: (EquipmentInstance | null)[], kills: number, now: number): CombatLog[] {
+  if (kills <= 0) return [];
+  const logs: CombatLog[] = [];
   const ability: Ability | undefined = findAbility(gear, 'kill_cooldown');
-  if (!ability || kills <= 0) return [];
+  if (ability) {
+    const ms = ability.params.cooldown * kills;
+    if (reduceCoolingSkills(session, gear, ms, now)) logs.push({ text: `擊殺縮冷：冷卻中的技能縮短 ${(ms / 1000).toFixed(1)} 秒`, type: 'system' });
+  }
+  // § 7S.5 擊殺回復：每擊殺一隻回 X HP（同種類多件取最大值）；角色已死亡時不回
+  const heal = maxAbilityParam(gear, 'kill_heal', 'heal') * kills;
+  const gs = session.game.getState();
+  const c = gs.character;
+  if (heal > 0 && c && c.hp > 0) {
+    const hp = Math.min(getEffectiveMaxHp(c, gs.equippedGear, gs.activeEffects), c.hp + heal);
+    if (hp > c.hp) {
+      session.game.setState({ character: { ...c, hp } });
+      logs.push({ text: `擊殺回復 ${hp - c.hp} HP`, type: 'system' });
+    }
+  }
+  return logs;
+}
+
+/** 冷卻中的技能剩餘冷卻各縮短 ms（先套冷卻縮減% 算出剩餘冷卻）；有變動回 true */
+function reduceCoolingSkills(session: Session, gear: (EquipmentInstance | null)[], ms: number, now: number): boolean {
   const gs = session.game.getState();
   const character = gs.character;
-  if (!character) return [];
+  if (!character) return false;
   const cdr = getSkillCooldownReduction(character, gear, gs.activeEffects);
   const effective = resolveSkills(gs.skills, gear, character, gs.activeEffects);
-  const ms = ability.params.cooldown * kills;
   let changed = false;
   const skills = gs.skills.map((s, i) => {
     const cooldown = effectiveCooldown(effective[i].cooldown, cdr);
@@ -197,9 +235,82 @@ export function applyKillCooldown(session: Session, gear: (EquipmentInstance | n
     changed = true;
     return { ...s, lastUsedAt };
   });
-  if (!changed) return [];
+  if (!changed) return false;
   session.game.setState({ skills });
-  return [{ text: `擊殺縮冷：冷卻中的技能縮短 ${(ms / 1000).toFixed(1)} 秒`, type: 'system' }];
+  return true;
+}
+
+/** 星盤爆擊時效果的數值（`56-star-chart.md` § 56.6 爆擊觸發星座） */
+export const STAR_ON_CRIT = {
+  hpPercent: 1, mpPercent: 1, cooldownMs: 500,
+  hasteCategory: 'star-crit-haste', hastePercent: 8, hasteMs: 4000,
+  bleedPercent: 0.2, bleedMs: 3000, bleedIntervalMs: 1000,
+} as const;
+
+/** 角色身上的 buff：同 category 由新的取代（刷新時間） */
+function refreshPlayerBuff(session: Session, buff: ActiveEffect): void {
+  const gs = session.game.getState();
+  session.game.setState({ activeEffects: [...gs.activeEffects.filter(e => !(e.target === 'player' && e.category === buff.category)), buff] });
+}
+
+const starBuff = (category: string, name: string, stat: string, value: number, duration: number, now: number): ActiveEffect => ({
+  id: `buff-${category}-${now}`, sourceSkillId: category, sourceSkillName: name, category, type: 'buff', target: 'player',
+  modifiers: [{ stat, value, isPercent: true }], startTime: now, duration, tags: [], name, description: `${name}`,
+});
+
+/**
+ * 星盤爆擊時效果（`56-star-chart.md` § 56.6）：爆擊回血／回魔／縮冷每一下爆擊各觸發一次；爆擊疾速、元素超載刷新 buff；
+ * 爆擊撕裂使爆擊命中且未死的目標流血（同 category 存續期間不重新施加，§ 24.3.2）。擴散傷害不算爆擊
+ */
+function applyStarOnCrit(
+  session: Session, character: Character, weapon: EquipmentInstance | null, equippedGear: (EquipmentInstance | null)[],
+  activeEffects: ActiveEffect[], damages: DamageResult[], ctx: ArpgEventContext,
+): CombatLog[] {
+  const crits = damages.filter(d => !d.splash).map(d => ({ d, n: d.hits.filter(h => h.isCrit && !h.isMiss).length })).filter(x => x.n > 0);
+  const critHits = crits.reduce((sum, x) => sum + x.n, 0);
+  if (critHits === 0 || !character.starChart?.length) return [];
+  const t = starTotalsOf(character.starChart, character.className).totals;
+  const now = gameNow();
+  const logs: CombatLog[] = [];
+  const gs = session.game.getState();
+  const c = gs.character;
+  if (c && (t.has('onCrit:hp') || t.has('onCrit:mp'))) {
+    const hpGain = t.has('onCrit:hp') ? Math.floor(getEffectiveMaxHp(c, gs.equippedGear, gs.activeEffects) * STAR_ON_CRIT.hpPercent / 100) * critHits : 0;
+    const mpGain = t.has('onCrit:mp') ? Math.floor(getEffectiveMaxMp(c, gs.equippedGear, gs.activeEffects) * STAR_ON_CRIT.mpPercent / 100) * critHits : 0;
+    const hp = c.hp > 0 ? Math.min(getEffectiveMaxHp(c, gs.equippedGear, gs.activeEffects), c.hp + hpGain) : c.hp;
+    const mp = Math.min(getEffectiveMaxMp(c, gs.equippedGear, gs.activeEffects), c.mp + mpGain);
+    if (hp !== c.hp || mp !== c.mp) session.game.setState({ character: { ...c, hp, mp } });
+    if (hp > c.hp) logs.push({ text: `爆擊回血 ${hp - c.hp} HP`, type: 'system' });
+    if (mp > c.mp) logs.push({ text: `爆擊回魔 ${mp - c.mp} MP`, type: 'system' });
+  }
+  if (t.has('onCrit:cd') && reduceCoolingSkills(session, equippedGear, STAR_ON_CRIT.cooldownMs * critHits, now)) {
+    logs.push({ text: `爆擊縮冷：冷卻中的技能縮短 ${(STAR_ON_CRIT.cooldownMs * critHits / 1000).toFixed(1)} 秒`, type: 'system' });
+  }
+  if (t.has('onCrit:aspd')) {
+    refreshPlayerBuff(session, starBuff(STAR_ON_CRIT.hasteCategory, '爆擊疾速', 'attack_speed', STAR_ON_CRIT.hastePercent, STAR_ON_CRIT.hasteMs, now));
+  }
+  if (hasElementalOverload(character)) {
+    refreshPlayerBuff(session, starBuff(ELEMENTAL_OVERLOAD_CATEGORY, '元素超載', ELEMENTAL_OVERLOAD_STAT, ELEMENTAL_OVERLOAD_PERCENT, ELEMENTAL_OVERLOAD_MS, now));
+  }
+  if (t.has('onCrit:bleed')) {
+    const perTick = Math.max(1, Math.floor(calculateBasePhysicalDamage(character, weapon, equippedGear, activeEffects, true,
+      starHitPct(character, equippedGear, { kind: 'dot', dotCategory: 'bleeding' })) * STAR_ON_CRIT.bleedPercent));
+    for (const { d } of crits) {
+      if (d.killed) continue;
+      const cur = session.game.getState();
+      const bleeding = cur.activeEffects.some(e => e.target === 'monster' && e.targetMonsterId === d.targetId && e.category === 'bleeding' && now < e.startTime + e.duration);
+      if (bleeding) continue;
+      const monster = ctx.monsterInstances.get(d.targetId);
+      cur.addEffect({
+        id: `debuff-bleeding-${d.targetId}-${now}`, sourceSkillId: 'star-crit-bleed', sourceSkillName: '爆擊撕裂', category: 'bleeding',
+        type: 'debuff', target: 'monster', targetMonsterId: d.targetId,
+        dot: { damage: perTick, element: 'none', interval: STAR_ON_CRIT.bleedIntervalMs, totalDuration: STAR_ON_CRIT.bleedMs },
+        startTime: now, duration: STAR_ON_CRIT.bleedMs, tags: ['bleeding'], name: '流血', description: `每秒 ${perTick} 傷害`,
+      });
+      if (monster) logs.push({ text: `爆擊撕裂！${monsterLogName(monster)} 流血 ${STAR_ON_CRIT.bleedMs / 1000}s（每秒 ${perTick}）`, type: 'debuff-enemy' });
+    }
+  }
+  return logs;
 }
 
 /**
@@ -269,14 +380,14 @@ function shortenCoolingSkills(session: Session, gear: (EquipmentInstance | null)
   return changed;
 }
 
-/** 取出並移除生效中的「下一次攻擊技能」加成%；沒有時回 0 */
-function consumeNextAttackBonus(session: Session): number {
+/** 取出並移除生效中的「下一次攻擊技能」加成%（聚神一擊 `NEXT_ATTACK_BONUS_*`、蓄勢 `MOMENTUM_*`）；沒有時回 0 */
+function consumeNextAttackBonus(session: Session, category: string, stat: string): number {
   const now = gameNow();
   const { activeEffects } = session.game.getState();
-  const effect = activeEffects.find(e => e.category === NEXT_ATTACK_BONUS_CATEGORY && now < e.startTime + e.duration);
+  const effect = activeEffects.find(e => e.category === category && now < e.startTime + e.duration);
   if (!effect) return 0;
   session.game.setState({ activeEffects: activeEffects.filter(e => e !== effect) });
-  return effect.modifiers?.find(m => m.stat === NEXT_ATTACK_BONUS_STAT)?.value ?? 0;
+  return effect.modifiers?.find(m => m.stat === stat)?.value ?? 0;
 }
 
 /**
@@ -415,6 +526,119 @@ function manaShieldCastNote(skill: Skill, character: Character, gs: { equippedGe
   return `（目前減傷 ${manaShieldPercent(max, character.mp, getEffectiveMaxMp(character, gs.equippedGear, gs.activeEffects))}%）`;
 }
 
+/**
+ * 技能附帶的 debuff 套到目標（`24-buff-debuff.md` § 24.3）：數值修正同 category 刷新時間；DoT 與控場存續期間不重新施加；
+ * DoT 於施加當下快照；Boss、獨特魔物被控場後免疫控場（§ 24.6）
+ */
+function applySkillDebuffTo(
+  session: Session, skill: Skill, character: Character, weapon: EquipmentInstance | null, equippedGear: (EquipmentInstance | null)[],
+  activeEffects: ActiveEffect[], targetId: string, targetIdx: number, monster: MonsterInstance, logs: CombatLog[],
+): void {
+  const debuffDef = skill.applyDebuff!;
+  const now = gameNow();
+  const gs = session.game.getState();
+
+  // Check if same category debuff already active on this target
+  const alreadyActive = gs.activeEffects.some(
+    e => e.type === 'debuff' && e.category === debuffDef.category
+      && e.target === 'monster' && e.targetMonsterId === targetId
+      && now < e.startTime + e.duration
+  );
+
+  // § 24.3.1：純數值修正的 debuff 同 category 由後施放覆蓋前者（刷新時間）
+  // DoT（§ 24.3.2）與控場（§ 24.3.3）維持「存續期間不可重新施加」
+  const isRefreshable = !debuffDef.dotDamage && !debuffDef.dotDamagePercent && !debuffDef.stun && !debuffDef.root;
+  if (alreadyActive && isRefreshable) {
+    session.game.setState({
+      activeEffects: gs.activeEffects.filter(
+        e => !(e.type === 'debuff' && e.category === debuffDef.category && e.target === 'monster' && e.targetMonsterId === targetId)
+      ),
+    });
+  }
+
+  if (!alreadyActive || isRefreshable) {
+    if (debuffDef.dotDamage || debuffDef.dotDamagePercent) {
+      // DoT debuff (snapshot damage at cast time)
+      // § 23.3 裂傷斬：每秒 70% 物理傷害（快照制）— 基準為角色物理傷害，與 § 23.7 淬毒一致
+      // § 24.4.5：DoT 傷害於施加當下快照，最低 1 點
+      const dotPercent = resolveDotDamagePercent(debuffDef, weapon?.isTwoHanded === true);
+      const baseDmg = dotPercent
+        ? Math.max(1, Math.floor(calculateBasePhysicalDamage(character, weapon, equippedGear, activeEffects, true,
+          starHitPct(character, equippedGear, { kind: 'dot', element: debuffDef.dotElement, dotCategory: debuffDef.category })) * dotPercent))
+        : debuffDef.dotDamage ?? 0;
+
+      const debuffEffect: ActiveEffect = {
+        id: `debuff-${debuffDef.category}-${targetId}-${now}`,
+        sourceSkillId: skill.id,
+        sourceSkillName: skill.name,
+        category: debuffDef.category,
+        type: 'debuff',
+        target: 'monster',
+        targetIdx,
+        targetMonsterId: targetId,
+        dot: { damage: baseDmg, element: debuffDef.dotElement ?? skill.element, interval: debuffDef.dotInterval ?? 1000, totalDuration: debuffDef.dotDuration ?? 5000 },
+        ...(debuffDef.modifiers ? { modifiers: debuffDef.modifiers } : {}),
+        startTime: now,
+        duration: debuffDef.dotDuration ?? 5000,
+        tags: debuffDef.tags,
+        name: debuffDef.name,
+        description: `每秒 ${baseDmg} 傷害`,
+      };
+      gs.addEffect(debuffEffect);
+      if (!alreadyActive) logs.push({ text: `${monsterLogName(monster)} ${debuffDef.name} ${(debuffDef.dotDuration ?? 5000) / 1000}s（每秒 ${baseDmg}）`, type: 'debuff-enemy' });
+    } else if ((debuffDef.stun || debuffDef.root) && debuffDef.duration) {
+      // 控場 debuff：暈眩（§ 24.5.1）、定身（§ 24.5.1b）
+      const stunDuration = resolveDebuffDuration(debuffDef, isShieldEquipped(equippedGear)) ?? debuffDef.duration;
+      // § 24.6：Boss 與獨特魔物被控場後 10 秒內免疫任何控場效果
+      const hasCcImmunity = monsterRank(monster) !== 'normal';
+      if (hasCcImmunity && monster.ccImmuneUntil !== undefined && monster.ccImmuneUntil > now) {
+        logs.push({ text: `${monsterLogName(monster)} 免疫控場！`, type: 'debuff-enemy' });
+      } else {
+        const stunEffect: ActiveEffect = {
+          id: `debuff-${debuffDef.category}-${targetId}-${now}`,
+          sourceSkillId: skill.id,
+          sourceSkillName: skill.name,
+          category: debuffDef.category,
+          type: 'debuff',
+          target: 'monster',
+          targetIdx,
+          targetMonsterId: targetId,
+          ...(debuffDef.stun ? { stun: true } : { root: true }),
+          modifiers: debuffDef.modifiers,
+          startTime: now,
+          duration: stunDuration,
+          tags: debuffDef.tags,
+          name: debuffDef.name,
+          description: debuffDef.description,
+        };
+        gs.addEffect(stunEffect);
+        if (hasCcImmunity) monster.ccImmuneUntil = now + BOSS_CC_IMMUNE_MS;
+        if (!alreadyActive) logs.push({ text: `${skill.name} 命中！${monsterLogName(monster)} ${debuffDef.name} ${stunDuration / 1000}s`, type: 'debuff-enemy' });
+      }
+    } else if (debuffDef.modifiers && debuffDef.duration) {
+      // Stat modifier debuff
+      const debuffEffect: ActiveEffect = {
+        id: `debuff-${debuffDef.category}-${targetId}-${now}`,
+        sourceSkillId: skill.id,
+        sourceSkillName: skill.name,
+        category: debuffDef.category,
+        type: 'debuff',
+        target: 'monster',
+        targetIdx,
+        targetMonsterId: targetId,
+        modifiers: debuffDef.modifiers,
+        startTime: now,
+        duration: debuffDef.duration,
+        tags: debuffDef.tags,
+        name: debuffDef.name,
+        description: debuffDef.description,
+      };
+      gs.addEffect(debuffEffect);
+      if (!alreadyActive) logs.push({ text: `${monsterLogName(monster)} ${debuffDef.name} ${debuffDef.duration / 1000}s`, type: 'debuff-enemy' });
+    }
+  }
+}
+
 export function processPlayerAttack(
   event: PlayerAttackEvent,
   ctx: ArpgEventContext,
@@ -428,14 +652,19 @@ export function processPlayerAttack(
   let uniqueHpGain = 0;
   let uniqueMpGain = 0;
 
-  // § 7S.5 職業池：event.skill 由引擎發出時已改寫，不可再套用（改寫多為累加，套兩次會疊兩倍）
+  // 技能延伸：event.skill 由引擎發出時已改寫，不可再套用（改寫多為累加，套兩次會疊兩倍）
   const skill = event.skill;
 
   // 戰士雙持：普攻與物理技能共用左右手輪流的順序（`21-combat-formula.md` § 21.3）
   const offhand = getOffhandWeapon(equippedGear, character);
   const usesWeapon = !skill || !!skill.physicalSnapshot || !!skill.hits;
-  const weapon = offhand && usesWeapon && session.loop.dualWieldOffhandTurn ? offhand : getEquippedWeapon(equippedGear);
-  if (offhand && usesWeapon) session.loop.dualWieldOffhandTurn = !session.loop.dualWieldOffhandTurn;
+  // 星盤雙刃之星：普攻與物理快照技能左右手同時攻擊，兩把各結算一次、各 × X%（`56-star-chart.md` § 56.6）
+  const dualStrike = !!offhand && usesWeapon && hasDualStrike(character, equippedGear);
+  const weapon = offhand && usesWeapon && !dualStrike && session.loop.dualWieldOffhandTurn ? offhand : getEquippedWeapon(equippedGear);
+  if (offhand && usesWeapon && !dualStrike) session.loop.dualWieldOffhandTurn = !session.loop.dualWieldOffhandTurn;
+  const strikeWeapons = dualStrike ? [getEquippedWeapon(equippedGear), offhand] : [weapon];
+  const strikeScale = dualStrike ? DUAL_STRIKE_DAMAGE_PERCENT / 100 : 1;
+  const rageSpent = skill && !event.channelTick ? skillRageCost(skill, character.rage ?? 0) : 0;
 
   // Handle buff/heal skills — these target the player, not monsters
   if (skill && (skill.type === 'buff' || skill.type === 'heal')) {
@@ -451,10 +680,18 @@ export function processPlayerAttack(
       const effMaxMp = getEffectiveMaxMp(character, gs.equippedGear, gs.activeEffects);
       const mpAfter = resolveMpAfterSelfCast(skill, character.mp, effMaxMp);
       if (skill.mpRestorePercent) logs.push({ text: `${skill.name} 回復 ${mpAfter - Math.max(0, character.mp - skill.mpCost)} MP`, type: 'player' });
-      const rageCast = resolveRageOnSelfCast(skill, character.rage ?? 0, getRageMax(equippedGear));
-      const newChar = { ...character, mp: mpAfter, hp: character.hp - hpCost, ...(character.rage !== undefined || skill.rageGain ? { rage: rageCast.rage } : {}) };
-      const newSkills = [...gs.skills];
+      const rageCast = resolveRageOnSelfCast(skill, character.rage ?? 0, getRageMax(equippedGear), getRageGainScale(character, equippedGear, gs.activeEffects));
+      const hpAfter = resolveHpRestoreOnSelfCast(skill, character.hp - hpCost, getEffectiveMaxHp(character, gs.equippedGear, gs.activeEffects));
+      if (skill.hpRestorePercent) logs.push({ text: `${skill.name} 消耗 ${character.mp - mpAfter} MP，回復 ${hpAfter - (character.hp - hpCost)} HP`, type: 'player' });
+      const newChar = { ...character, mp: mpAfter, hp: hpAfter, ...(character.rage !== undefined || skill.rageGain ? { rage: rageCast.rage } : {}) };
+      let newSkills = [...gs.skills];
       if (skillIdx >= 0) newSkills[skillIdx] = { ...newSkills[skillIdx], lastUsedAt: now };
+      if (skill.cooldownCutPercent) {
+        const cdr = getSkillCooldownReduction(character, equippedGear, gs.activeEffects);
+        const effective = resolveSkills(newSkills, equippedGear, character, gs.activeEffects);
+        newSkills = cutCoolingSkills(newSkills, i => effectiveCooldown(effective[i].cooldown, cdr), skill.cooldownCutPercent, now, skill.id);
+        logs.push({ text: `${skill.name}：冷卻中的技能剩餘冷卻 −${skill.cooldownCutPercent}%`, type: 'player' });
+      }
 
       if (buffDuration) {
         const buffEffect: ActiveEffect = {
@@ -475,12 +712,14 @@ export function processPlayerAttack(
         if (skill.invincible) buffEffect.invincible = true;
         if (skill.immuneDebuff) buffEffect.immuneDebuff = true;
         if (skill.evadeCharges) buffEffect.evadeCharges = skill.evadeCharges;
+        if (skill.shieldBreakBurst) buffEffect.shieldBreakBurst = skill.shieldBreakBurst;
         const shieldMod = buffEffect.modifiers?.find(m => m.stat === 'shield_absorb');
         const shieldPower = skill.shieldPower;
         if (shieldMod) {
-          buffEffect.shieldRemaining = shieldMod.value + (shieldPower
-            ? getSkillSideValue(character, shieldPower, getEffectiveGearArray(character, gs.activeEffects, gs.equippedGear), gs.activeEffects)
-            : 0);
+          const shieldGear = getEffectiveGearArray(character, gs.activeEffects, gs.equippedGear);
+          buffEffect.shieldRemaining = applyStarShieldPct(shieldMod.value + (shieldPower
+            ? getSkillSideValue(character, shieldPower, shieldGear, gs.activeEffects)
+            : 0), character, shieldGear);
         }
 
         if (skill.cleanse) {
@@ -488,13 +727,13 @@ export function processPlayerAttack(
           session.game.setState({ character: newChar, skills: newSkills, activeEffects: cleansed });
         } else {
           const applied = applyPlayerBuff(gs.activeEffects, buffEffect);
-          const effects = withNextAttackBonus(applied.effects, skill, now);
+          const effects = withMomentum(withNextAttackBonus(applied.effects, skill, now), equippedGear, skill, now);
           session.game.setState({ character: newChar, skills: newSkills, activeEffects: effects });
           if (applied.cancelledSlow) logs.push({ text: `${skill.name} 解除了減速`, type: 'debuff-self' });
           shareBuffWithParty(session, skill, buffEffect);
         }
       } else {
-        session.game.setState({ character: newChar, skills: newSkills });
+        session.game.setState({ character: newChar, skills: newSkills, activeEffects: withMomentum(gs.activeEffects, equippedGear, skill, now) });
       }
 
       logs.push({ text: `施放 ${skill.name}${manaShieldCastNote(skill, newChar, gs)}`, type: 'player' });
@@ -505,11 +744,20 @@ export function processPlayerAttack(
       const effectiveHeal = calculateHealAmount(character, skill.power, allGear, gs.activeEffects);
       // 血契之星的 HP 消耗先扣，再補血（`56-star-chart.md` § 56.6）
       const hpCost = resolveSelfHpCost(skill, character.hp, effMaxHp);
-      const healed = Math.min(effMaxHp - (character.hp - hpCost), effectiveHeal);
-
-      const newChar = { ...character, hp: character.hp - hpCost + healed, mp: character.mp - skill.mpCost };
       const newSkills = [...gs.skills];
       if (skillIdx >= 0) newSkills[skillIdx] = { ...newSkills[skillIdx], lastUsedAt: now };
+      if (skill.healOverTime) {
+        // 星盤持續治癒：改為持續回復（buff 的 hot），全隊照常分享
+        const hot = healOverTimeEffect(skill, effectiveHeal, now);
+        const newChar = { ...character, hp: character.hp - hpCost, mp: character.mp - skill.mpCost + (skill.mpRefund ?? 0) };
+        session.game.setState({ character: newChar, skills: newSkills, activeEffects: applyPlayerBuff(gs.activeEffects, hot).effects });
+        shareBuffWithParty(session, skill, hot);
+        logs.push({ text: `施放 ${skill.name}：${hot.description}`, type: 'player' });
+        return { damages: [], logs, skillUsed: skill };
+      }
+      const healed = Math.min(effMaxHp - (character.hp - hpCost), effectiveHeal);
+
+      const newChar = { ...character, hp: character.hp - hpCost + healed, mp: character.mp - skill.mpCost + (skill.mpRefund ?? 0) };
 
       session.game.setState({ character: newChar, skills: newSkills });
       logs.push({ text: `施放 ${skill.name} 回復 ${healed} HP`, type: 'player' });
@@ -522,8 +770,11 @@ export function processPlayerAttack(
 
   const effectsForDamage = withPartyAffixDebuffs(activeEffects, ctx);
 
-  // § 7S.5 精神匯聚強化：下一次攻擊技能的傷害加成，本次施放即消耗
-  const nextAttackBonus = skill && isDirectDamageSkill(skill) ? consumeNextAttackBonus(session) : 0;
+  // 聚神一擊：下一次攻擊技能的傷害加成，本次施放即消耗
+  const nextAttackBonus = skill && isDirectDamageSkill(skill) ? consumeNextAttackBonus(session, NEXT_ATTACK_BONUS_CATEGORY, NEXT_ATTACK_BONUS_STAT) : 0;
+  // § 7S.5 蓄勢：輔助類技能施放後的下一次攻擊類技能傷害 ×(1 + X%)，與其他「傷害 ×(1 + X%)」相乘
+  const momentumBonus = skill && isDirectDamageSkill(skill) ? consumeNextAttackBonus(session, MOMENTUM_CATEGORY, MOMENTUM_STAT) : 0;
+  const executioner = findAbility(equippedGear, 'executioner');
   const damagePercent = (skill?.abilityDamagePercent ?? 0) + nextAttackBonus;
 
   // 自身 HP 消耗（`23-class-magic.md` § 23.3 血濺咒殺）：不是受到傷害，穿透減傷與護盾，最低留 1
@@ -566,28 +817,30 @@ export function processPlayerAttack(
     let hits: HitBreakdown[] = [];
 
     if (event.action.type === 'normal_attack') {
-      const result = calculatePlayerAttack(
+      const results = strikeWeapons.map(w => calculatePlayerAttack(
         character,
-        weapon,
+        w,
         monster,
         equippedGear,
         effectsForDamage,
         targetIdx,
         targetId,
-      );
-      const scale = event.damageScale ?? 1;
-      hits = scale === 1 ? result.hits
-        : result.hits.map(h => (h.isMiss ? h : { ...h, damage: Math.max(1, Math.floor(h.damage * scale)) }));
-      damage = scale === 1 ? result.damage : hits.reduce((sum, h) => sum + h.damage, 0);
-      isCrit = result.isCritical;
-      isMiss = !result.hit;
+      ));
+      const scale = (event.damageScale ?? 1) * strikeScale;
+      const rawHits = results.flatMap(r => r.hits);
+      hits = scale === 1 ? rawHits
+        : rawHits.map(h => (h.isMiss ? h : { ...h, damage: Math.max(1, Math.floor(h.damage * scale)) }));
+      damage = scale === 1 ? results.reduce((sum, r) => sum + r.damage, 0) : hits.reduce((sum, h) => sum + h.damage, 0);
+      isCrit = results.some(r => r.isCritical);
+      isMiss = results.every(r => !r.hit);
     } else if (skill) {
       if (skill.dotOnly) {
         // § 23.7 冰霧：不造成直接傷害，只施加 `applyDebuff`
         damage = 0;
       } else if (skill.instantDotTicks && skill.applyDebuff?.dotDamagePercent) {
         // § 7S.5 冰霧強化：DoT 快照值 × 跳數一次打出，再乘技能元素乘區；不吃防禦、不爆擊
-        const perTick = Math.max(1, Math.floor(calculateBasePhysicalDamage(character, weapon, equippedGear, activeEffects) * skill.applyDebuff.dotDamagePercent));
+        const dotPct = starHitPct(character, equippedGear, { kind: 'dot', element: skill.applyDebuff.dotElement, dotCategory: skill.applyDebuff.category });
+        const perTick = Math.max(1, Math.floor(calculateBasePhysicalDamage(character, weapon, equippedGear, activeEffects, true, dotPct) * skill.applyDebuff.dotDamagePercent));
         const skillElemental = getCombatBonuses(equippedGear, effectsForDamage, character).skill_elemental;
         damage = applySkillElementZone(perTick * skill.instantDotTicks, skill.element, skillElemental, effectsForDamage, targetId);
         isMiss = false;
@@ -618,6 +871,7 @@ export function processPlayerAttack(
             skill.ignoreDefensePercent ?? 0,
             targetId,
             skill.physicalScale ?? 1,
+            skill.physicalElement,
           );
           damage += hitResult.damage;
           if (hitResult.isCritical) isCrit = true;
@@ -631,11 +885,11 @@ export function processPlayerAttack(
         isMiss = !anyHit;
       } else if (skill.physicalSnapshot) {
         // § 21.4a：技能攻擊力 + 當下基礎物理傷害，仍然必定命中；不吃火矢附魔（`23-class-magic.md` § 23.1.1）
-        const result = calculatePhysicalSnapshotSkill(
+        const results = strikeWeapons.map(w => calculatePhysicalSnapshotSkill(
           character,
           skill.power,
           skill.element,
-          weapon,
+          w,
           monster,
           equippedGear,
           skill.name,
@@ -645,9 +899,14 @@ export function processPlayerAttack(
           targetId,
           skill.physicalScale ?? 1,
           skill.guaranteedCrit ?? false,
-        );
-        damage = applyExecute(skill, result.damage, monster);
-        isCrit = result.isCritical;
+        ));
+        const strikes = results.map(r => ({
+          damage: applyExecute(skill, strikeScale === 1 ? r.damage : Math.max(1, Math.floor(r.damage * strikeScale)), monster, rageSpent),
+          isCrit: r.isCritical, isMiss: false,
+        }));
+        if (dualStrike) hits = strikes;
+        damage = strikes.reduce((sum, h) => sum + h.damage, 0);
+        isCrit = strikes.some(h => h.isCrit);
         isMiss = false;
       } else {
         // Magic skill
@@ -663,7 +922,7 @@ export function processPlayerAttack(
           skill.ignoreDefensePercent ?? 0,
           targetId,
         );
-        damage = result.damage;
+        damage = applyExecute(skill, result.damage, monster, rageSpent);
         isCrit = result.isCritical;
         isMiss = false; // Magic skills don't miss
       }
@@ -678,6 +937,15 @@ export function processPlayerAttack(
 
     if (damagePercent > 0 && !isMiss) {
       hits = hits.map(h => (h.isMiss ? h : { ...h, damage: applyComboBonus(h.damage, damagePercent) }));
+      damage = hits.reduce((sum, h) => sum + h.damage, 0);
+    }
+    if (momentumBonus > 0 && !isMiss) {
+      hits = hits.map(h => (h.isMiss ? h : { ...h, damage: applyComboBonus(h.damage, momentumBonus) }));
+      damage = hits.reduce((sum, h) => sum + h.damage, 0);
+    }
+    // § 7S.5 處決：出手當下目標 HP 低於 T% 時，直接傷害 ×(1 + X%)
+    if (executioner && !isMiss && procs && monster.currentHp * 100 < monster.maxHp * executioner.params.threshold) {
+      hits = hits.map(h => (h.isMiss ? h : { ...h, damage: applyComboBonus(h.damage, executioner.params.bonus) }));
       damage = hits.reduce((sum, h) => sum + h.damage, 0);
     }
 
@@ -725,12 +993,13 @@ export function processPlayerAttack(
     const killed = monster.currentHp <= 0;
     if (killed) clearFocusTarget(session.loop, targetId);
 
-    // On-hit poison trigger (normal attack + Envenom buff active)
-    if (event.action.type === 'normal_attack' && !isMiss && !killed) {
-      const poisonBuff = activeEffects.find(
-        e => e.type === 'buff' && e.target === 'player' && e.category === 'poison-enchant'
-      );
-      if (poisonBuff) {
+    // 淬毒：普攻命中附毒；星盤劇毒技藝改為技能命中附毒
+    const poisonBuff = !isMiss && !killed
+      ? activeEffects.find(e => e.type === 'buff' && e.target === 'player' && e.category === 'poison-enchant')
+      : undefined;
+    const poisonOnSkill = !!poisonBuff?.modifiers?.some(m => m.stat === ENVENOM_ON_SKILL_STAT);
+    if (poisonBuff && (poisonOnSkill ? isDirectDamageSkill(skill) : event.action.type === 'normal_attack')) {
+      {
         const now = gameNow();
         const gs = session.game.getState();
         // 毒傷 % 依淬毒的星盤等級（`56-star-chart.md` § 56.5）
@@ -750,7 +1019,8 @@ export function processPlayerAttack(
               // § 7S.5 淬毒強化：加成在施放淬毒時寫進 buff
               const boost = poisonBuff.modifiers?.find(m => m.stat === ENVENOM_DOT_BONUS_STAT)?.value ?? 0;
               const percent = debuff.dotDamagePercent * (100 + boost) / 100;
-              dotDmg = Math.max(1, Math.floor(calculateBasePhysicalDamage(character, weapon, equippedGear, activeEffects) * percent));
+              const dotPct = starHitPct(character, equippedGear, { kind: 'dot', element: debuff.dotElement, dotCategory: debuff.category });
+              dotDmg = Math.max(1, Math.floor(calculateBasePhysicalDamage(character, weapon, equippedGear, activeEffects, true, dotPct) * percent));
             }
             const poisonEffect: ActiveEffect = {
               id: `debuff-${debuff.category}-${targetId}-${now}`,
@@ -804,7 +1074,8 @@ export function processPlayerAttack(
               targetIdx,
               targetMonsterId: targetId,
               dot: {
-                damage: erosion.damage,
+                // 星盤【持續傷害】、元素傷害%（`starHitPct`）
+                damage: Math.floor(erosion.damage * (1 + starHitPct(character, equippedGear, { kind: 'dot', element: erosion.element, dotCategory: EROSION_CATEGORY }) / 100)),
                 element: erosion.element,
                 interval: EROSION_TICK_MS,
                 totalDuration: EROSION_DURATION_MS,
@@ -910,141 +1181,46 @@ export function processPlayerAttack(
 
       // Apply skill debuff on hit (DoT or stat modifier)
       if (!killed && skill?.applyDebuff && !skill.instantDotTicks) {
-        const debuffDef = skill.applyDebuff;
-        const now = gameNow();
-        const gs = session.game.getState();
-
-        // Check if same category debuff already active on this target
-        const alreadyActive = gs.activeEffects.some(
-          e => e.type === 'debuff' && e.category === debuffDef.category
-            && e.target === 'monster' && e.targetMonsterId === targetId
-            && now < e.startTime + e.duration
-        );
-
-        // § 24.3.1：純數值修正的 debuff 同 category 由後施放覆蓋前者（刷新時間）
-        // DoT（§ 24.3.2）與控場（§ 24.3.3）維持「存續期間不可重新施加」
-        const isRefreshable = !debuffDef.dotDamage && !debuffDef.dotDamagePercent && !debuffDef.stun && !debuffDef.root;
-        if (alreadyActive && isRefreshable) {
-          session.game.setState({
-            activeEffects: gs.activeEffects.filter(
-              e => !(e.type === 'debuff' && e.category === debuffDef.category && e.target === 'monster' && e.targetMonsterId === targetId)
-            ),
-          });
-        }
-
-        if (!alreadyActive || isRefreshable) {
-          if (debuffDef.dotDamage || debuffDef.dotDamagePercent) {
-            // DoT debuff (snapshot damage at cast time)
-            // § 23.3 裂傷斬：每秒 70% 物理傷害（快照制）— 基準為角色物理傷害，與 § 23.7 淬毒一致
-            // § 24.4.5：DoT 傷害於施加當下快照，最低 1 點
-            const dotPercent = resolveDotDamagePercent(debuffDef, weapon?.isTwoHanded === true);
-            const baseDmg = dotPercent
-              ? Math.max(1, Math.floor(calculateBasePhysicalDamage(character, weapon, equippedGear, activeEffects) * dotPercent))
-              : debuffDef.dotDamage ?? 0;
-
-            const debuffEffect: ActiveEffect = {
-              id: `debuff-${debuffDef.category}-${targetId}-${now}`,
-              sourceSkillId: skill.id,
-              sourceSkillName: skill.name,
-              category: debuffDef.category,
-              type: 'debuff',
-              target: 'monster',
-              targetIdx,
-              targetMonsterId: targetId,
-              dot: { damage: baseDmg, element: debuffDef.dotElement ?? skill.element, interval: debuffDef.dotInterval ?? 1000, totalDuration: debuffDef.dotDuration ?? 5000 },
-              ...(debuffDef.modifiers ? { modifiers: debuffDef.modifiers } : {}),
-              startTime: now,
-              duration: debuffDef.dotDuration ?? 5000,
-              tags: debuffDef.tags,
-              name: debuffDef.name,
-              description: `每秒 ${baseDmg} 傷害`,
-            };
-            gs.addEffect(debuffEffect);
-            if (!alreadyActive) logs.push({ text: `${monsterLogName(monster)} ${debuffDef.name} ${(debuffDef.dotDuration ?? 5000) / 1000}s（每秒 ${baseDmg}）`, type: 'debuff-enemy' });
-          } else if ((debuffDef.stun || debuffDef.root) && debuffDef.duration) {
-            // 控場 debuff：暈眩（§ 24.5.1）、定身（§ 24.5.1b）
-            const stunDuration = resolveDebuffDuration(debuffDef, isShieldEquipped(equippedGear)) ?? debuffDef.duration;
-            // § 24.6：Boss 與獨特魔物被控場後 10 秒內免疫任何控場效果
-            const hasCcImmunity = monsterRank(monster) !== 'normal';
-            if (hasCcImmunity && monster.ccImmuneUntil !== undefined && monster.ccImmuneUntil > now) {
-              logs.push({ text: `${monsterLogName(monster)} 免疫控場！`, type: 'debuff-enemy' });
-            } else {
-              const stunEffect: ActiveEffect = {
-                id: `debuff-${debuffDef.category}-${targetId}-${now}`,
-                sourceSkillId: skill.id,
-                sourceSkillName: skill.name,
-                category: debuffDef.category,
-                type: 'debuff',
-                target: 'monster',
-                targetIdx,
-                targetMonsterId: targetId,
-                ...(debuffDef.stun ? { stun: true } : { root: true }),
-                modifiers: debuffDef.modifiers,
-                startTime: now,
-                duration: stunDuration,
-                tags: debuffDef.tags,
-                name: debuffDef.name,
-                description: debuffDef.description,
-              };
-              gs.addEffect(stunEffect);
-              if (hasCcImmunity) monster.ccImmuneUntil = now + BOSS_CC_IMMUNE_MS;
-              if (!alreadyActive) logs.push({ text: `${skill.name} 命中！${monsterLogName(monster)} ${debuffDef.name} ${stunDuration / 1000}s`, type: 'debuff-enemy' });
-            }
-          } else if (debuffDef.modifiers && debuffDef.duration) {
-            // Stat modifier debuff
-            const debuffEffect: ActiveEffect = {
-              id: `debuff-${debuffDef.category}-${targetId}-${now}`,
-              sourceSkillId: skill.id,
-              sourceSkillName: skill.name,
-              category: debuffDef.category,
-              type: 'debuff',
-              target: 'monster',
-              targetIdx,
-              targetMonsterId: targetId,
-              modifiers: debuffDef.modifiers,
-              startTime: now,
-              duration: debuffDef.duration,
-              tags: debuffDef.tags,
-              name: debuffDef.name,
-              description: debuffDef.description,
-            };
-            gs.addEffect(debuffEffect);
-            if (!alreadyActive) logs.push({ text: `${monsterLogName(monster)} ${debuffDef.name} ${debuffDef.duration / 1000}s`, type: 'debuff-enemy' });
-          }
-        }
+        applySkillDebuffTo(session, skill, character, weapon, equippedGear, activeEffects, targetId, targetIdx, monster, logs);
       }
     }
   }
 
-  // § 7S.5 挑釁怒吼擴散：主目標命中後，debuff 同時套到主目標 N 格內的其他怪（主目標被擊殺照樣套用）
-  const spreadDef = skill?.applyDebuff;
+  // 技能 debuff 擴散（§ 7S.5 挑釁怒吼擴散、星盤震盪盾擊、撕裂）：主目標命中後，debuff 同時套到主目標 N 格內的其他怪（主目標被擊殺照樣套用）
   const spreadFrom = damages[0];
-  if (skill?.debuffSpreadRadius && spreadDef?.modifiers && spreadDef.duration && spreadFrom && !spreadFrom.isMiss) {
+  if (skill?.debuffSpreadRadius && skill.applyDebuff && !skill.instantDotTicks && spreadFrom && !spreadFrom.isMiss) {
     const center = ctx.mapMonsters.find(m => m.id === spreadFrom.targetId)?.position;
-    const now = gameNow();
     let spread = 0;
     for (const other of center ? ctx.mapMonsters : []) {
       if (other.id === spreadFrom.targetId || getDistance(center!, other.position) > skill.debuffSpreadRadius) continue;
-      if ((ctx.monsterInstances.get(other.id)?.currentHp ?? 0) <= 0) continue;
-      refreshMonsterDebuff(session, {
-        id: `debuff-${spreadDef.category}-${other.id}-${now}`,
-        sourceSkillId: skill.id,
-        sourceSkillName: skill.name,
-        category: spreadDef.category,
-        type: 'debuff',
-        target: 'monster',
-        targetIdx: ctx.mapMonsters.indexOf(other),
-        targetMonsterId: other.id,
-        modifiers: spreadDef.modifiers,
-        startTime: now,
-        duration: spreadDef.duration,
-        tags: spreadDef.tags,
-        name: spreadDef.name,
-        description: spreadDef.description,
-      }, now);
+      const inst = ctx.monsterInstances.get(other.id);
+      if (!inst || inst.currentHp <= 0) continue;
+      applySkillDebuffTo(session, skill, character, weapon, equippedGear, activeEffects, other.id, ctx.mapMonsters.indexOf(other), inst, []);
       spread++;
     }
-    if (spread > 0) logs.push({ text: `${skill.name} 擴散：周圍 ${spread} 隻怪物 ${spreadDef.name} ${spreadDef.duration / 1000}s`, type: 'debuff-enemy' });
+    const def = skill.applyDebuff;
+    const shown = def.duration ?? def.dotDuration;
+    if (spread > 0) logs.push({ text: `${skill.name} 擴散：周圍 ${spread} 隻怪物 ${def.name}${shown ? ` ${shown / 1000}s` : ''}`, type: 'debuff-enemy' });
+  }
+
+  // 星盤衝鋒震地：落點 N 格內的其他怪受主目標該次傷害 X% 並減速；擴散傷害不判定命中、爆擊、防禦
+  const landing = skill?.landingSplash;
+  const landed = damages[0];
+  if (landing && landed && !landed.isMiss && landed.damage > 0) {
+    const center = event.dashTo ?? ctx.mapMonsters.find(m => m.id === landed.targetId)?.position;
+    const amount = Math.floor(landed.damage * landing.percent / 100);
+    const now = gameNow();
+    for (const other of center && amount > 0 ? ctx.mapMonsters : []) {
+      if (other.id === landed.targetId || getDistance(center!, other.position) > landing.radius) continue;
+      const inst = ctx.monsterInstances.get(other.id);
+      if (!inst || inst.currentHp <= 0) continue;
+      applyDamageToMonster(inst, amount);
+      const killed = inst.currentHp <= 0;
+      damages.push({ targetId: other.id, damage: amount, isCrit: false, isMiss: false, killed, hits: [{ damage: amount, isCrit: false, isMiss: false }], splash: true });
+      logs.push({ text: `${skill!.name} 震地對 ${monsterLogName(inst)} 造成 ${amount} 傷害`, type: 'player' });
+      if (killed) logs.push({ text: `${monsterLogName(inst)} 被擊敗！`, type: 'system' });
+      else refreshMonsterDebuff(session, slowEffect(other.id, ctx.mapMonsters.indexOf(other), now, skill!.id, skill!.name, landing.slowPercent, landing.slowMs), now);
+    }
   }
 
   // 攻擊技能附帶的自身 buff（復仇之刃、背刺）：傷害結算後才施加，不作用於本次技能（`23-class-magic.md` § 23.1.1）
@@ -1122,6 +1298,16 @@ export function processPlayerAttack(
 
   let result: PlayerAttackResult = { damages, logs, skillUsed: skill };
 
+  // 星盤旋風斬怒氣分支：每下每命中 1 隻怒氣 +X（× 怒氣獲得倍率）
+  if (skill?.rageGainPerTarget) {
+    const landedTargets = damages.filter(d => !d.splash && !d.isMiss).length;
+    const rageGs = session.game.getState();
+    if (landedTargets > 0 && rageGs.character) {
+      const gain = landedTargets * skill.rageGainPerTarget * getRageGainScale(rageGs.character, equippedGear, rageGs.activeEffects);
+      session.game.setState({ character: { ...rageGs.character, rage: clampRage((rageGs.character.rage ?? 0) + gain, getRageMax(equippedGear)) } });
+    }
+  }
+
   // 引導技（§ 23.9 旋風斬）：第 1 下標記引導期間（擋 buff／快捷格），後續下數不扣消耗、不重置冷卻
   if (skill?.channelTicks && !event.channelTick) {
     session.loop.channelUntil = gameNow() + (skill.channelTicks - 1) * (skill.channelIntervalMs ?? 0);
@@ -1135,7 +1321,7 @@ export function processPlayerAttack(
     if (skillIdx >= 0) {
       const newSkills = [...gs.skills];
       newSkills[skillIdx] = { ...newSkills[skillIdx], lastUsedAt: now };
-      const mpAfterCost = gs.character!.mp - skill.mpCost;
+      const mpAfterCost = gs.character!.mp - skill.mpCost + (skill.mpRefund ?? 0);
       const mpRestored = calculateMpRestored(
         drainDamage,
         skill.mpDrainRatio,
@@ -1154,7 +1340,9 @@ export function processPlayerAttack(
 
       const landed = damages.some(d => !d.isMiss);
       const rage = gs.character!.rage;
-      const rageAfter = rage !== undefined || skill.rageGain ? resolveRageAfterAttack(skill, rage ?? 0, landed, getRageMax(equippedGear)) : undefined;
+      const rageAfter = rage !== undefined || skill.rageGain
+        ? resolveRageAfterAttack(skill, rage ?? 0, landed, getRageMax(equippedGear), getRageGainScale(character, equippedGear, gs.activeEffects))
+        : undefined;
       const newChar = { ...gs.character!, mp: mpAfterCost + mpRestored, hp: gs.character!.hp + hpRestored, ...(rageAfter !== undefined ? { rage: rageAfter } : {}) };
       session.game.setState({ skills: newSkills, character: newChar });
       if (mpRestored > 0) {
@@ -1167,8 +1355,17 @@ export function processPlayerAttack(
     }
   }
 
-  // § 7S.5 擊殺縮冷：本次施放的技能已進入冷卻，一併縮短
-  logs.push(...applyKillCooldown(session, equippedGear, damages.filter(d => d.killed).length, gameNow()));
+  // § 7S.5 擊殺縮冷（本次施放的技能已進入冷卻，一併縮短）、擊殺回復
+  logs.push(...applyKillAbilities(session, equippedGear, damages.filter(d => d.killed).length, gameNow()));
+  logs.push(...applyStarOnCrit(session, character, weapon, equippedGear, activeEffects, damages, ctx));
+  // § 7S.5 爆擊亢奮：本次出手有任一下爆擊（擴散不算）時取得／刷新 buff
+  const frenzy = damages.some(d => !d.splash && d.hits.some(h => h.isCrit && !h.isMiss)) ? critFrenzyEffect(equippedGear, gameNow()) : null;
+  if (frenzy) session.game.setState({ activeEffects: applyPlayerBuff(session.game.getState().activeEffects, frenzy).effects });
+  // 星盤影返：出手命中任一目標（普攻或技能）即用掉「必定爆擊」buff；全部未命中則保留
+  if (damages.some(d => !d.splash && !d.isMiss) && activeEffects.some(e => e.target === 'player' && e.category === NEXT_CRIT_CATEGORY)) {
+    const cur = session.game.getState();
+    session.game.setState({ activeEffects: cur.activeEffects.filter(e => !(e.target === 'player' && e.category === NEXT_CRIT_CATEGORY)) });
+  }
   return result;
 }
 
@@ -1206,6 +1403,8 @@ export function processMonsterAttack(
   // 護盾吸收（§ 24.4.9）：在所有減傷之後、實際扣血之前
   let actualDamage = result.damage;
   let shieldLog: CombatLog | undefined;
+  const burstDamages: DamageResult[] = [];
+  const burstLogs: CombatLog[] = [];
   if (!result.dodged && result.damage > 0) {
     const gsForShield = session.game.getState();
     const shield = absorbWithShield(result.damage, gsForShield.activeEffects);
@@ -1216,10 +1415,27 @@ export function processMonsterAttack(
         ? { text: `聖光護盾吸收 ${shield.absorbed} 傷害後破裂`, type: 'system' }
         : { text: `聖光護盾吸收 ${shield.absorbed} 傷害`, type: 'system' };
     }
+    // 星盤聖光反擊：護盾被打破時，對自身周圍的怪造成傷害（技能公式，不爆擊）
+    for (const burst of (shield.brokenEffects ?? []).map(e => e.shieldBreakBurst).filter(b => !!b)) {
+      const center = session.mapControl.getState().playerPosition;
+      for (const m of ctx.mapMonsters) {
+        if (getDistance(center, m.position) > burst!.radius) continue;
+        const inst = ctx.monsterInstances.get(m.id);
+        if (!inst || inst.currentHp <= 0) continue;
+        const amount = calculateSkillAttack(character, burst!.power, burst!.element, inst, equippedGear, '聖光反擊', session.game.getState().activeEffects, 0, 0, m.id).damage;
+        applyDamageToMonster(inst, amount);
+        const killed = inst.currentHp <= 0;
+        burstDamages.push({ targetId: m.id, damage: amount, isCrit: false, isMiss: false, killed, hits: [{ damage: amount, isCrit: false, isMiss: false }], splash: true });
+        burstLogs.push({ text: `聖光反擊對 ${monsterLogName(inst)} 造成 ${amount} 傷害`, type: 'player' });
+        if (killed) burstLogs.push({ text: `${monsterLogName(inst)} 被擊敗！`, type: 'system' });
+      }
+    }
 
     // 魔力護盾（`23-class-magic.md` § 23.5）：聖光護盾之後，依目前 MP 比例減傷
     const gsMana = session.game.getState();
-    actualDamage = reduceWithManaShield(actualDamage, character.mp, getEffectiveMaxMp(character, gsMana.equippedGear, gsMana.activeEffects), gsMana.activeEffects).damage;
+    const mana = reduceWithManaShield(actualDamage, character.mp, getEffectiveMaxMp(character, gsMana.equippedGear, gsMana.activeEffects), gsMana.activeEffects);
+    actualDamage = mana.damage;
+    character.mp -= mana.mpSpent;
   }
 
   // Apply damage to player
@@ -1236,8 +1452,9 @@ export function processMonsterAttack(
   const abilityLogs: CombatLog[] = [];
   if (!result.dodged && result.damage > 0) {
     const now = gameNow();
-    // 荊棘反彈與荊棘傷害詞綴的 X 相加（`07-affix.md` § 7.9）
-    const percent = maxAbilityParam(equippedGear, 'thorns', 'percent') + getAffixBonusesFromGear(equippedGear).thorns;
+    // 荊棘反彈與荊棘傷害詞綴的 X 相加（`07-affix.md` § 7.9）；星盤反擊之壁 buff 期間另加
+    const percent = maxAbilityParam(equippedGear, 'thorns', 'percent') + getAffixBonusesFromGear(equippedGear).thorns
+      + getBuffFlatBonus(session.game.getState().activeEffects, STAR_THORNS_STAT);
     const reflect = Math.floor(result.damage * percent / 100);
     if (reflect > 0 && monster.currentHp > 0) {
       applyDamageToMonster(monster, reflect);
@@ -1250,13 +1467,14 @@ export function processMonsterAttack(
         explosionDamages = explosion.damages;
         abilityLogs.push(...explosion.logs);
         const kills = 1 + explosionDamages.filter(d => d.killed).length;
-        abilityLogs.push(...applyKillCooldown(session, equippedGear, kills, now));
+        abilityLogs.push(...applyKillAbilities(session, equippedGear, kills, now));
       }
     }
     // § 23.9 戰士怒氣：依實際受到的傷害佔有效最大 HP 的比例
     const hitGs = session.game.getState();
     if (hitGs.character && usesRage(hitGs.character.className) && actualDamage > 0) {
-      const gain = rageFromDamageTaken(actualDamage, getEffectiveMaxHp(hitGs.character, hitGs.equippedGear, hitGs.activeEffects));
+      const gain = rageFromDamageTaken(actualDamage, getEffectiveMaxHp(hitGs.character, hitGs.equippedGear, hitGs.activeEffects))
+        * getRageGainScale(hitGs.character, equippedGear, hitGs.activeEffects);
       session.game.setState({ character: { ...hitGs.character, rage: clampRage((hitGs.character.rage ?? 0) + gain, getRageMax(equippedGear)) } });
     }
     const rage = gainRage(session.loop, equippedGear, result.damage, now);
@@ -1271,7 +1489,8 @@ export function processMonsterAttack(
   const dodgeRage = result.dodged ? getAffixBonusesFromGear(equippedGear).dodge_rage : 0;
   const dodgeGs = session.game.getState();
   if (dodgeRage > 0 && dodgeGs.character && usesRage(dodgeGs.character.className)) {
-    session.game.setState({ character: { ...dodgeGs.character, rage: clampRage((dodgeGs.character.rage ?? 0) + dodgeRage, getRageMax(equippedGear)) } });
+    const gain = dodgeRage * getRageGainScale(dodgeGs.character, equippedGear, dodgeGs.activeEffects);
+    session.game.setState({ character: { ...dodgeGs.character, rage: clampRage((dodgeGs.character.rage ?? 0) + gain, getRageMax(equippedGear)) } });
   }
 
   // § 7S.5 閃避回復：迴避成功（含絕對迴避）時回 HP
@@ -1352,7 +1571,7 @@ export function processMonsterAttack(
     }
   }
 
-  restoreLogs.push(...abilityLogs);
+  restoreLogs.push(...abilityLogs, ...burstLogs);
   return {
     monsterId: event.monsterId,
     damage: actualDamage,
@@ -1363,6 +1582,6 @@ export function processMonsterAttack(
     shieldLog,
     ...(restoreLogs.length ? { restoreLogs } : {}),
     ...(thorns ? { thorns } : {}),
-    ...(explosionDamages.length ? { explosionDamages } : {}),
+    ...(explosionDamages.length || burstDamages.length ? { explosionDamages: [...explosionDamages, ...burstDamages] } : {}),
   };
 }

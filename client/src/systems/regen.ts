@@ -1,8 +1,9 @@
+import { HP_REGEN_MAX_PERCENT_STAT } from '../models/abilitySkill';
 import type { Character } from '../models/character';
 import type { EquipmentInstance } from '../models/equipment';
 import type { ActiveEffect } from '../models/effect';
 import { getTotalAttributes, getEffectiveVIT, getEffectiveSPI } from '../models/character';
-import { getAffixBonusesFromGear, getBuffFlatBonus } from './combat';
+import { getAffixBonusesFromGear, getBuffFlatBonus, starStat } from './combat';
 import { gameNow } from '../core/clock';
 import { getMaxHp, getMaxMp } from './maxHpMp';
 import { ABILITY_LOW_RESOURCE_PERCENT, maxAbilityParam } from '../models/ability';
@@ -11,15 +12,16 @@ import { ABILITY_LOW_RESOURCE_PERCENT, maxAbilityParam } from '../models/ability
 export const MP_REGEN_MAX_PERCENT_STAT = 'mp_regen_max_percent';
 
 /** 生效中的回魔 buff 百分比加總 */
-function getMpRegenMaxPercent(activeEffects: ActiveEffect[]): number {
+function getRegenMaxPercent(activeEffects: ActiveEffect[], stat: string): number {
   const now = gameNow();
   let percent = 0;
   for (const e of activeEffects) {
     if (e.type !== 'buff' || e.target !== 'player' || now - e.startTime >= e.duration) continue;
-    for (const m of e.modifiers ?? []) if (m.stat === MP_REGEN_MAX_PERCENT_STAT) percent += m.value;
+    for (const m of e.modifiers ?? []) if (m.stat === stat) percent += m.value;
   }
   return percent;
 }
+const getMpRegenMaxPercent = (activeEffects: ActiveEffect[]) => getRegenMaxPercent(activeEffects, MP_REGEN_MAX_PERCENT_STAT);
 
 /** 低血／低魔回復（`07-affix-ability.md` § 7S.5）：低於有效最大值 50% 時才加，多件取最大 */
 function lowResourceBonus(current: number, max: number, gear: (EquipmentInstance | null)[], type: 'low_hp_regen' | 'low_mp_regen'): number {
@@ -37,9 +39,9 @@ export function getHpRegen(char: Character, inCombat: boolean, gear: (EquipmentI
     + getAffixBonusesFromGear(gear).hp_regen + getBuffFlatBonus(activeEffects, 'hp_regen');
   const maxHp = getMaxHp(char, gear);
   const total = base + equipBonus + lowResourceBonus(char.hp, maxHp, gear, 'low_hp_regen');
-  if (total <= 0) return 0;
-  if (inCombat) return Math.max(1, Math.floor(total / 2));
-  return total;
+  const regen = total <= 0 ? 0 : inCombat ? Math.max(1, Math.floor(total / 2)) : total;
+  const percent = getRegenMaxPercent(activeEffects, HP_REGEN_MAX_PERCENT_STAT);
+  return percent > 0 ? regen + Math.floor(maxHp * percent / 100) : regen;
 }
 
 export function getMpRegen(char: Character, inCombat: boolean, gear: (EquipmentInstance | null)[] = [], activeEffects: ActiveEffect[] = []): number {
@@ -47,7 +49,7 @@ export function getMpRegen(char: Character, inCombat: boolean, gear: (EquipmentI
   const effSPI = getEffectiveSPI(attrs.SPI);
   const base = Math.floor(effSPI / 2);
   const equipBonus = gear.reduce((sum, g) => sum + (g?.mpRegen ?? 0), 0)
-    + getAffixBonusesFromGear(gear).mp_regen + getBuffFlatBonus(activeEffects, 'mp_regen');
+    + getAffixBonusesFromGear(gear).mp_regen + getBuffFlatBonus(activeEffects, 'mp_regen') + starStat(char, 'mpRegen', gear);
   const maxMp = getMaxMp(char, gear);
   const total = base + equipBonus + lowResourceBonus(char.mp, maxMp, gear, 'low_mp_regen');
   const regen = total <= 0 ? 0 : inCombat ? Math.max(1, Math.floor(total / 2)) : total;

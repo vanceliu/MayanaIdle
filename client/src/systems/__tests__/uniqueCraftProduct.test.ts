@@ -5,7 +5,7 @@ import type { EquipmentTemplate } from '../../models/equipment';
 import {
   BONUS_ATTRIBUTE_VALUE, getAffixCategoryForSlot, getAffixTierTable, isSpecialAffixType, isTierlessAffixType, type AffixType,
 } from '../../models/affix';
-import { getAbilityClassPool, getAbilityCommonPool, getAbilityDefinition } from '../../models/ability';
+import { getAbilityCommonPool } from '../../models/ability';
 import { UNIQUE_CRAFT_AFFIX_TIERS, type UniqueCraftTier } from '../../models/uniqueCraft';
 import { loadTemplateCache } from '../templateSync';
 import { rollUniqueCraftProduct } from '../crafting';
@@ -59,7 +59,7 @@ describe('詞綴 Tier 依裝備階級固定分配', () => {
   });
 });
 
-describe('隨機技能 100%，池取製作角色', () => {
+describe('隨機技能 100%，取共通池', () => {
   it('T3+ 武器、項鍊、戒指一定帶；防具不帶', () => {
     const withAbility = craftable(t => getAbilityCommonPool(t).length > 0);
     expect(withAbility.some(t => t.slot === 'necklace' || t.slot === 'ring1')).toBe(true);
@@ -72,27 +72,15 @@ describe('隨機技能 100%，池取製作角色', () => {
     }
   });
 
-  it('製作角色能裝備時共通池與職業池都會出，數值為抽出值（不固定最弱）', () => {
-    const recipe = craftable(t => t.slot === 'rightHand' && getAbilityClassPool(t, 'knight').length > 0)[0];
-    const pools = new Set<string>();
+  it('只出共通池，數值為抽出值（不固定最弱）', () => {
+    const recipe = craftable(t => t.slot === 'rightHand' && getAbilityCommonPool(t).length > 0)[0];
     const values = new Set<string>();
     for (let seed = 1; seed <= 200; seed++) {
       reseed(seed);
       const ability = rollUniqueCraftProduct(recipe, 'knight').ability!;
-      pools.add(getAbilityDefinition(ability.type)!.pool);
-      if (getAbilityDefinition(ability.type)!.pool === 'common') values.add(JSON.stringify(ability));
-      expect([...getAbilityCommonPool(recipe), ...getAbilityClassPool(recipe, 'knight')]).toContain(ability.type);
+      expect(getAbilityCommonPool(recipe)).toContain(ability.type);
+      values.add(JSON.stringify(ability));
     }
-    expect(pools).toEqual(new Set(['common', 'knight']));
     expect(values.size).toBeGreaterThan(getAbilityCommonPool(recipe).length);
-  });
-
-  it('製作角色不能裝備時一律取共通池', () => {
-    const recipe = craftable(t => t.slot === 'rightHand' && !!t.requiredClass?.length && !t.requiredClass.includes('knight'))[0];
-    for (let seed = 1; seed <= 100; seed++) {
-      reseed(seed);
-      const ability = rollUniqueCraftProduct(recipe, 'knight').ability!;
-      expect(getAbilityDefinition(ability.type)!.pool).toBe('common');
-    }
   });
 });

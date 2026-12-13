@@ -114,9 +114,9 @@ export const CLASS_SKILLS: ClassSkillDef[] = [
   // 戰士：消耗怒氣、不消耗 MP（`23-class-magic.md` § 23.9）
   { id: 'battle-shout', name: '戰吼', className: 'warrior', classLevel: 1, requiredLevel: 10,
     skill: { id: 'battle-shout', name: '戰吼', level: 1, element: 'none', type: 'buff', target: 'single', power: 0, mpCost: 0, rageGain: 30, cooldown: 20000, range: 0,
-      buffEffect: '施放時怒氣 +30，攻擊力 +10%', buffDuration: 20000, buffModifiers: [{ stat: 'attack_power', value: 10, isPercent: true }], buffCategory: 'battle-shout' } },
+      buffEffect: '施放時怒氣 +30，攻擊力 +10%，回血 +30', buffDuration: 20000, buffModifiers: [{ stat: 'attack_power', value: 10, isPercent: true }, { stat: 'hp_regen', value: 30, isPercent: false }], buffCategory: 'battle-shout' } },
   { id: 'rage-strike', name: '怒擊', className: 'warrior', classLevel: 2, requiredLevel: 20,
-    skill: { id: 'rage-strike', name: '怒擊', level: 2, element: 'none', type: 'attack', target: 'single', power: 50, physicalSnapshot: true, mpCost: 0, rageGain: 20, cooldown: 5000, range: 1.5,
+    skill: { id: 'rage-strike', name: '怒擊', level: 2, element: 'none', type: 'attack', target: 'single', power: 30, physicalSnapshot: true, mpCost: 0, rageGain: 20, cooldown: 5000, range: 1.5,
       description: '命中時怒氣 +20' } },
   { id: 'whirlwind', name: '旋風斬', className: 'warrior', classLevel: 3, requiredLevel: 30,
     skill: { id: 'whirlwind', name: '旋風斬', level: 3, element: 'none', type: 'attack', target: 'aoe', power: 30, physicalSnapshot: true, mpCost: 0, rageCost: 30, cooldown: 12000, range: 3,
@@ -131,7 +131,7 @@ export const CLASS_SKILLS: ClassSkillDef[] = [
     skill: { id: 'execute', name: '斬殺', level: 6, element: 'none', type: 'attack', target: 'single', power: 50, physicalSnapshot: true, mpCost: 0, rageCost: 30, cooldown: 6500, range: 1.5,
       executeBelowHpPercent: 30, executeMultiplier: 2, description: '目標 HP 低於 30% 時傷害 ×2' } },
   { id: 'berserk', name: '狂暴', className: 'warrior', classLevel: 7, requiredLevel: 70,
-    skill: { id: 'berserk', name: '狂暴', level: 7, element: 'none', type: 'buff', target: 'single', power: 0, mpCost: 0, rageCostAll: true, rageMin: 50, rageAtkPercentPerPoint: 0.5, cooldown: 60000, range: 0,
+    skill: { id: 'berserk', name: '狂暴', level: 7, element: 'none', type: 'buff', target: 'single', power: 0, mpCost: 0, rageCostAll: true, rageMin: 50, rageBonusPerPoint: 0.5, cooldown: 60000, range: 0,
       buffEffect: '每消耗 1 點怒氣攻擊力 +0.5%；職業魔法怒氣消耗減半', buffDuration: 15000, buffModifiers: [{ stat: RAGE_COST_REDUCTION_STAT, value: 50, isPercent: true }], buffCategory: 'berserk' } },
 ];
 

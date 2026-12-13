@@ -10,6 +10,8 @@ import { roundAffixTenth } from '../models/affix';
 import {
   getCombatBonuses,
   starStat,
+  starCritRule,
+  starCritMultiplier,
   getEffectiveDefense,
   getBuffFlatBonus,
   getRangedAttackBonus,
@@ -80,12 +82,15 @@ export function characterStatSheet(
 
   const bonuses = getCombatBonuses(gearList, activeEffects, char);
 
-  const critRate = Math.min(75, 5 + bonuses.crit_rate);
-  const critDamage = 200 + bonuses.crit_damage;
+  // 星盤精準一擊（永不爆擊）、必然爆擊（必定爆擊、爆擊不加傷害）、元素超載（爆擊不加傷害）
+  const baseCritRate = Math.min(75, 5 + bonuses.crit_rate);
+  const critRule = starCritRule(char);
+  const critRate = critRule === 'always' ? 100 : critRule === 'never' ? 0 : baseCritRate;
+  const critDamage = Math.round(starCritMultiplier(char, bonuses.crit_damage) * 100);
   const attackPower = bonuses.attack_power;
   const cooldownReduction = getSkillCooldownReduction(char, gearList, activeEffects);
 
-  const blockRate = getPlayerBlockRate(gearList, activeEffects);
+  const blockRate = getPlayerBlockRate(gearList, activeEffects, char);
 
   // 攻速：詞綴 + buff + 減速 debuff（與 getPlayerAttackInterval 同一套）
   const attackSpeed = getTotalAttackSpeedPercent(gearList, activeEffects, char);
@@ -131,7 +136,7 @@ export function characterStatSheet(
   const totalDodge = Math.min(DODGE_RATE_CAP, uncappedDodge);
 
   // 與命中判定同一套：基礎命中 80 + AGI加成 + 武器攻擊成功（含強化 /2）
-  const hitRate = 80 + agiBonus + getWeaponAttackSuccess(weapon) + starStat(char, 'hit');
+  const hitRate = 80 + agiBonus + getWeaponAttackSuccess(weapon) + starStat(char, 'hit', gearList);
 
   // 非戰鬥狀態的回復量，與自然回復 tick 同一支（`29-regen.md`）
   const hpRegen = getHpRegen(char, false, gearList, activeEffects);

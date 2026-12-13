@@ -99,6 +99,9 @@ interface HotEffect {
 | `defense-down` | 護甲崩壞（基礎 7，-15%/15s）、極冰封印（基礎 10，-20%/10s）—— 同 category 互蓋 |
 | `vengeance` | 復仇之刃（騎士 7，依殘血給自身攻擊力加成） |
 | `backstab` | 背刺（盜賊 5，自身攻擊力 +50%） |
+| `battle-shout` | 戰吼（戰士 1，攻擊力 +10%、回血最多 +30） |
+| `bloodthirst` | 嗜血（戰士 4，普攻回血 +10%） |
+| `berserk` | 狂暴（戰士 7，每消耗 1 點怒氣攻擊力 +0.5%、職業魔法怒氣消耗減半） |
 | `invincible` | 絕對屏障（基礎 10，無敵 10s） |
 | `mp-regen-potion`／`crit-potion`／`hp-regen-potion`／`focus-potion` | 回魔藥水／爆擊藥水／回血藥水／慎重藥水（`30-items.md` § 30.4a），四者各自獨立 |
 | （無 category） | 敏捷提升（基礎 4）、力量提升（基礎 6）—— 不互斥，可與任何 buff 並存 |
@@ -159,6 +162,7 @@ interface HotEffect {
 | 護甲崩壞 | 防禦值 -15% | 護甲崩壞（基礎 7） | `armor-break` |
 | 極冰封印 | 防禦值 -20% | 極冰封印（基礎 10） | `defense-down` |
 | 挑釁 | 攻擊力 -20% | 挑釁怒吼（騎士 4；挑釁怒吼擴散套到主目標 3 格內，`07-affix-ability.md` § 7S.5） | `taunt` |
+| 破甲 | 防禦 -20% | 破甲（戰士 5，8s） | — |
 
 定身、凍傷、護甲崩壞、極冰封印、挑釁**只存在於技能這一側**，角色不會被上 ——
 所以它們沒有魔抗抵抗、沒有免疫詞綴，也不進解除道具的清單。
@@ -213,15 +217,16 @@ interface HotEffect {
 | `stun` | 暈眩 | 獨立計時，不可刷新 |
 | `root` | 定身 | 獨立計時，不可刷新 |
 
-怪物身上另有詞綴施加的 category（`07-affix.md` § 7.9、`07-affix-ability.md` § 7S.4）：
+怪物身上另有詞綴與破甲施加的 category（`07-affix.md` § 7.9、`07-affix-ability.md` § 7S.4、`23-class-magic.md` § 23.9）：
 
 | category | 效果 | 疊加 |
 |----------|------|------|
 | `affix-hit-down` | 命中下降（被該怪攻擊時角色迴避 +X，不受上限） | 後者覆蓋前者 |
 | `affix-def-down` | 防禦下降（怪物防禦 −X%） | 後者覆蓋前者 |
 | `affix-element-down-<元素>` | 元素下降（該元素攻擊的元素乘區 +X%，`07-affix.md` § 7.9） | 同元素後者覆蓋前者；不同元素並存 |
+| `skill-armor-break` | 破甲（戰士 5，怪物防禦 −20%），與 `affix-def-down` 相加 | 後者覆蓋前者 |
 
-上表三種**全隊共用**：同地圖隊友施加的同樣生效，同 category 以最後施放的一筆為準（含隊友施放的）。
+上表四種**全隊共用**：同地圖隊友施加的同樣生效，同 category 以最後施放的一筆為準（含隊友施放的）。
 
 角色身上的 T7 受擊觸發 buff 以 `t7-<獨有詞綴種類>` 為 category，同種類刷新時間。
 

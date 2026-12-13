@@ -13,6 +13,7 @@ import { getItemById } from '../models/items';
 import { getRegion } from '../models/mapData';
 import { LEADERBOARD_LABELS } from '../services/leaderboardService';
 import { StarChartBoard } from './StarChartBoard';
+import { GearName } from './common/GearName';
 
 type Json = Record<string, unknown>;
 const DASH = '—';
@@ -29,9 +30,9 @@ const className = (v: unknown) => (typeof v === 'string' && v in CLASS_NAMES_ZH 
 function resolveArchived(e: Json): EquipmentInstance {
   return resolveEquipment(e as unknown as EquipmentInstance);
 }
-function equipmentName(item: EquipmentInstance): string {
+function EquipmentName({ item }: { item: EquipmentInstance }) {
   const enh = (item.enhancement ?? 0) > 0 ? `+${item.enhancement} ` : '';
-  return `${enh}${item.name ?? `裝備 #${String(item.templateId ?? DASH)}`}`;
+  return <>{enh}<GearName item={{ ...item, name: item.name ?? `裝備 #${String(item.templateId ?? DASH)}` }} showEnhancement={false} /></>;
 }
 function itemLine(e: Json): string {
   const id = Number(e.itemTemplateId ?? e.itemId ?? e.item_id);
@@ -65,7 +66,7 @@ function Lines({ lines, equipment = [] }: { lines: string[]; equipment?: Json[] 
           <li key={`e${i}`}>
             {/* 滑鼠移上去顯示完整裝備資訊（詞綴、品質、強化） */}
             <Tooltip content={<EquipmentDetail item={item} />}>
-              <span className="legacy-equipment">{equipmentName(item)}</span>
+              <span className="legacy-equipment"><EquipmentName item={item} /></span>
             </Tooltip>
           </li>
         );

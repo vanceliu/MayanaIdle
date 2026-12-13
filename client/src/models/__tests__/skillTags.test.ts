@@ -3,15 +3,12 @@
  */
 import { describe, it, expect } from 'vitest';
 import { dotTags, NORMAL_ATTACK_TAGS, skillTags, type SkillTag } from '../skillTags';
-import { applyAbilityToSkill } from '../abilitySkill';
+import { applyStarExtension } from '../abilitySkill';
 import { instantiateFromTemplate } from '../skillTemplate';
 import { instantiateSkill, SKILL_CATALOG } from '../skill';
-import type { Ability, AbilityType } from '../ability';
-import type { ClassName } from '../character';
 
 const classSkill = (id: string) => instantiateFromTemplate(id)!;
-const rewritten = (id: string, type: AbilityType, cls: ClassName) =>
-  applyAbilityToSkill(classSkill(id), [{ ability: { type, params: {} } as Ability }], cls);
+const rewritten = (id: string, type: string) => applyStarExtension(classSkill(id), { type, params: {} });
 
 const SINGLE_PHYSICAL_SNAPSHOT: SkillTag[] = ['skill', 'single_skill', 'physical', 'magic'];
 
@@ -43,21 +40,21 @@ describe('職業技能標籤表', () => {
   });
 });
 
-describe('職業池改寫後依改寫後的技能重算', () => {
+describe('技能延伸改寫後依改寫後的技能重算', () => {
   it('血濺斬擊：血濺咒殺改為【普攻】【物理】，不帶【單體普攻】', () => {
-    expect(skillTags(rewritten('blood-curse', 'blood_slash', 'knight'))).toEqual(['basic_attack', 'physical']);
+    expect(skillTags(rewritten('blood-curse', 'blood_slash'))).toEqual(['basic_attack', 'physical']);
   });
 
   it('穿透箭雨強化：改為【普攻】【物理】【弓】，不帶【單體普攻】', () => {
-    expect(skillTags(rewritten('arrow-rain', 'arrow_rain_boost', 'elf'))).toEqual(['basic_attack', 'physical', 'bow']);
+    expect(skillTags(rewritten('arrow-rain', 'arrow_rain_boost'))).toEqual(['basic_attack', 'physical', 'bow']);
   });
 
   it('冰霧強化：【技能】【技能元素】【物理】【冰】，不帶【魔法】', () => {
-    expect(skillTags(rewritten('poison-mist', 'poison_mist_boost', 'thief'))).toEqual(['skill', 'skill_elemental', 'physical', 'ice']);
+    expect(skillTags(rewritten('poison-mist', 'poison_mist_boost'))).toEqual(['skill', 'skill_elemental', 'physical', 'ice']);
   });
 
   it('神聖懲擊強化（突進）不影響標籤', () => {
-    expect(skillTags(rewritten('holy-smite', 'holy_smite_boost', 'priest'))).toEqual(skillTags(classSkill('holy-smite')));
+    expect(skillTags(rewritten('holy-smite', 'holy_smite_boost'))).toEqual(skillTags(classSkill('holy-smite')));
   });
 });
 
@@ -72,7 +69,7 @@ describe('持續傷害標籤', () => {
   });
 
   it('冰霧強化改為立即傷害，沒有持續傷害', () => {
-    const mist = rewritten('poison-mist', 'poison_mist_boost', 'thief');
+    const mist = rewritten('poison-mist', 'poison_mist_boost');
     expect(dotTags(mist, mist.applyDebuff)).toEqual([]);
   });
 

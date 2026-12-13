@@ -3,6 +3,7 @@ import {
   getEnhanceStability, getEnhanceOdds, getJudgedLevel, isEnhanceable,
   scrollCategoryOf, PLUS_SCROLL_MAX_LEVELS,
 } from '../systems/enhanceScroll';
+import { GearName } from './common/GearName';
 
 /**
  * 強化機率視窗（`35-inventory-constraints.md` § 35.5.5）。
@@ -34,7 +35,7 @@ export function EnhanceRateWindow({ item, onClose }: { item: EquipmentInstance; 
 
         <div className="enh-rate-body">
           <p className="enh-rate-target">
-            {item.name} <span className="enh-rate-level">+{current}</span>
+            <GearName item={item} showEnhancement={false} /> <span className="enh-rate-level">+{current}</span>
             <span className="enh-rate-stability">安定值 {stability}</span>
           </p>
 

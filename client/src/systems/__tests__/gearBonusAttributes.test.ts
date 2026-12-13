@@ -127,10 +127,10 @@ describe('getTotalAttributes 的裝備來源', () => {
   });
 
   it('星盤屬性計入總屬性，與裝備相加（`20-attributes.md` § 20.10）', () => {
-    const char = createCharacter({ starChart: ['knight-start', 'knight-r360'] });
-    expect(getTotalAttributes(char).STR).toBe(17);
+    const char = createCharacter({ starChart: ['knight-start', 'knight-attack-p1'] });
+    expect(getTotalAttributes(char).STR).toBe(15);
     const gear = [createItem({ bonusAttributes: { STR: 2 } })];
-    expect(getTotalAttributes(char, [], gear).STR).toBe(19);
+    expect(getTotalAttributes(char, [], gear).STR).toBe(17);
   });
 
   it('與 buff 相加，不互相取代', () => {

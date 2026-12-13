@@ -2,7 +2,7 @@
  * 管理介面角色查詢的物品格（`97-selfhosted-server.md` § 97.8）：裝備與道具排成遊戲背包同款的格子，
  * 圖示、顏色、簡稱沿用遊戲的 `iconMap`／`equipmentTier`／`bagItem`，詳細內容放在 tooltip。
  */
-import { SLOT_NAMES, type EquipmentInstance, type EquipSlot } from '../../client/src/models/equipment';
+import { CORRUPTED_GEAR_SUFFIX, SLOT_NAMES, type EquipmentInstance, type EquipSlot } from '../../client/src/models/equipment';
 import { getEquipmentInstanceTierColor } from '../../client/src/models/equipmentTier';
 import { getEquipIcon, getItemIconKey, resolveItemIcon } from '../../client/src/models/iconMap';
 import { getItemById } from '../../client/src/models/items';
@@ -34,6 +34,8 @@ export interface ItemCell {
   name: string;
   amount?: number;
   enhancement?: number;
+  /** 損毀裝備（`46-sigil.md` § 46.15） */
+  destroyed?: boolean;
   /** 裝備中為部位名稱，否則為背包／倉庫 */
   place?: string;
   /** 名稱以下的內容，與遊戲背包 tooltip 相同（`components/EquipmentInfo.tsx`、`BagCell.tsx`） */
@@ -83,13 +85,16 @@ export interface ItemCells {
 }
 
 function equipmentCell(e: EquipmentInstance): ItemCell {
-  const name = e.name ?? `#${e.templateId}`;
+  const base = e.name ?? `#${e.templateId}`;
+  // 腐化裝備的 [腐]（`46-sigil.md` § 46.15）；資料庫存的名稱不帶後綴
+  const name = e.isCorrupted && !base.endsWith(CORRUPTED_GEAR_SUFFIX) ? `${base}${CORRUPTED_GEAR_SUFFIX}` : base;
   return {
     icon: getEquipIcon(e.type === 'armor' ? (e.slot || 'chest') : (e.type || 'sword')),
     color: getEquipmentInstanceTierColor(e, getCachedTemplates()),
     shortName: getShortName(name),
     name,
     enhancement: e.enhancement ?? 0,
+    ...(e.isDestroyed ? { destroyed: true } : {}),
     place: e.equipped ? (SLOT_NAMES[e.slot as EquipSlot] ?? '裝備中') : e.inStorage ? '倉庫' : '背包',
     tip: equipmentTip(e),
   };

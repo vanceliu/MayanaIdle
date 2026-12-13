@@ -12,7 +12,7 @@ import { bagItemById } from '../../testing/bagFixtures';
 import { EQUIPMENT_SEEDS } from '../../db/seed/equipmentSeeds';
 import { CRAFTED_GEAR_SUFFIX, type EquipmentInstance } from '../../models/equipment';
 import { CRAFT_AFFIX_TIER_RANGE, isTierlessAffixType, type Affix } from '../../models/affix';
-import { SIGIL_DEFINITIONS, CRAFTED_GEAR_SIGIL_REASON, type SigilType } from '../../models/sigil';
+import { SIGIL_DEFINITIONS, CRAFTED_GEAR_SIGIL_REASON, getSigilDefinition, type SigilType } from '../../models/sigil';
 import { makeBagItem, getBagItemAmount } from '../../models/bagItem';
 import { SigilMaster } from '../../components/town/SigilMaster';
 
@@ -93,16 +93,6 @@ describe('製作寫入 (鍛) 標記', () => {
     expect(useGameStore.getState().bagItems).toEqual(bag);
   });
 
-  it('騎士可指定騎士職業池', async () => {
-    useGameStore.setState({
-      character: character(), equippedGear: {}, inventory: [],
-      bagItems: RECIPE.craftMaterials!.map(m => bagItemById(m.itemId, 99)), craftQuests: [],
-    });
-    const result = await useGameStore.getState().craftEquipment(RECIPE.id!, 'rend_boost');
-    expect(result.ok).toBe(true);
-    expect(useGameStore.getState().inventory[0].ability).toEqual({ type: 'rend_boost', params: { percent: 10 } });
-  });
-
   it('重複 resolve 不會疊後綴；同模板的掉落品沒有後綴', () => {
     const crafted = instance({ isCraftedGear: true });
     expect(resolveEquipment(crafted).name).toBe(`${RECIPE.name}${CRAFTED_GEAR_SUFFIX}`);
@@ -111,9 +101,10 @@ describe('製作寫入 (鍛) 標記', () => {
 });
 
 describe('(鍛) 製作品不可使用印記', () => {
-  const types = SIGIL_DEFINITIONS.map(d => d.type);
+  // 停用的印記另由 § 46.2 擋下；腐化印記可用在製作品（§ 46.15），見 sigil.test.ts
+  const types = SIGIL_DEFINITIONS.filter(d => d.status === 'active' && d.type !== 'corrupt').map(d => d.type);
 
-  it('八種印記都列入檢查', () => {
+  it('腐化以外、啟用中的八種印記都列入檢查', () => {
     expect(new Set(types).size).toBe(8);
   });
 
@@ -121,7 +112,7 @@ describe('(鍛) 製作品不可使用印記', () => {
     it(`${type}：不受理、不扣印記與金幣、詞綴不變`, () => {
       setupSigils(instance({ isCraftedGear: true }));
       const before = useGameStore.getState();
-      const res = before.applySigil(7, type as SigilType, type === 'chaos' || type === 'add' || type === 'polish' ? null : 0) as { ok: boolean; message: string };
+      const res = before.applySigil(7, type as SigilType, getSigilDefinition(type).target === 'item' ? null : 0) as { ok: boolean; message: string };
       expect(res.ok).toBe(false);
       expect(res.message).toBe(CRAFTED_GEAR_SIGIL_REASON);
       const after = useGameStore.getState();

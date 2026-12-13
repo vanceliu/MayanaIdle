@@ -97,7 +97,7 @@ describe('騎士 5～7 級定義', () => {
   });
 
   it('Lv60 點不了復仇之刃的生效節點，Lv70 才能學（`56-star-chart.md` § 56.5）', () => {
-    const nodes = ['knight-start', 'knight-r480', 'knight-hub', 'knight-magic6-learn'];
+    const nodes = ['knight-start', 'knight-m6-learn'];
     useGameStore.setState({ character: knight({ level: 60, starChart: ['knight-start'], gold: 0 }), skills: [] });
     expect(useGameStore.getState().applyStarChart(nodes)).toBe(false);
     useGameStore.setState({ character: knight({ level: 70, starChart: ['knight-start'], gold: 0 }), skills: [] });

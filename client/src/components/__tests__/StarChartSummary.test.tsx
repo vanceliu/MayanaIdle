@@ -9,7 +9,7 @@ import { StarChartSummary } from '../StarChartPanel';
 
 afterEach(cleanup);
 
-const rendLine = (n: number) => ['learn', 'level0', 'level1'].slice(0, n).map(k => `knight-magic1-${k}`);
+const rendLine = (n: number) => ['learn', 'o1', 'o2'].slice(0, n).map(k => `knight-m1-${k}`);
 
 describe('StarChartSummary 職業技能', () => {
   it('只點生效顯示 I；生效＋等級 1 點顯示 II', () => {

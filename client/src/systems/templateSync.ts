@@ -1,7 +1,7 @@
 import type { EquipmentTemplate, EquipmentInstance } from '../models/equipment';
 import type { GameRepository } from '../db/repository';
 import { EQUIPMENT_SEEDS } from '../db/seed/equipmentSeeds';
-import { isAccessorySlot, rollDefenseBonus, rollArmorStability, ARMOR_STABILITY_MIN, CRAFTED_GEAR_SUFFIX, MIMIC_GEAR_SUFFIX, UNIQUE_CRAFTED_GEAR_SUFFIX } from '../models/equipment';
+import { isAccessorySlot, rollDefenseBonus, rollArmorStability, ARMOR_STABILITY_MIN, CORRUPTED_GEAR_SUFFIX, CRAFTED_GEAR_SUFFIX, MIMIC_GEAR_SUFFIX, UNIQUE_CRAFTED_GEAR_SUFFIX } from '../models/equipment';
 import { getAccessoryStatMultiplier } from './enhancement';
 import { rollUniqueAffix, type UniqueAffix } from '../models/uniqueAffix';
 import { rollAbility, type Ability, type AbilityRollContext } from '../models/ability';
@@ -110,6 +110,7 @@ export function resolveEquipment(instance: EquipmentInstance): EquipmentInstance
   if (instance.isCraftedGear) resolved.name = `${template.name}${CRAFTED_GEAR_SUFFIX}`;
   if (instance.isUniqueCraftedGear) resolved.name = `${template.name}${UNIQUE_CRAFTED_GEAR_SUFFIX}`;
   if (instance.isMimicGear) resolved.name = `${template.name}${MIMIC_GEAR_SUFFIX}`;
+  if (instance.isCorrupted) resolved.name = `${resolved.name}${CORRUPTED_GEAR_SUFFIX}`;
   resolved.stability = resolveStability(template, instance);
   if (!resolved.slot) {
     resolved.slot = template.slot;

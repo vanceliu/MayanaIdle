@@ -65,7 +65,7 @@ export function QuickSlotBar() {
   const weapon = getEquippedWeapon(allGear);
   const weaponType = weapon?.type !== 'armor' ? weapon?.type : undefined;
   const cooldownReduction = character ? getSkillCooldownReduction(character, allGear, activeEffects) : 0;
-  // 星盤與 § 7S.5 職業池隨機技能：MP 與冷卻顯示改寫後的值
+  // 星盤等級與技能延伸：MP 與冷卻顯示改寫後的值
   const skills = useMemo(
     () => (character ? resolveSkills(learnedSkills, allGear, character, activeEffects) : learnedSkills),
     // eslint-disable-next-line react-hooks/exhaustive-deps

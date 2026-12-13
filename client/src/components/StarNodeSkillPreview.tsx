@@ -1,16 +1,19 @@
 /**
  * 星盤技能節點的技能預覽（`56-star-chart.md` § 56.5）：點下這個節點後技能的樣子；比點之前變動、或隨這條技能線變動的數字標黃。
- * 技能線依序為 生效 → 等級 → 等級；預覽只換掉這條線的節點，其餘配點（命星等）照目前草稿。
+ * 預覽＝目前草稿換掉這條線的節點，再加上走到這個節點的路徑（分支上的等級節點含分支效果）；其餘配點（命星等）照目前草稿。
+ * 強化／分支效果尚未生效、或與同一招已走的線衝突時不顯示。
  */
 import type { ClassName } from '../models/character';
 import type { StarNode } from '../models/starChart';
 import { instantiateFromTemplate } from '../models/skillTemplate';
 import { resolveSkill } from '../models/skillStar';
+import { starPathTo } from '../models/starChart';
+import { isStarEffectPending, starLineConflicts, starSkillLineOf } from '../models/starExtension';
 import { SkillTooltipBody, SkillTooltipHeader, type PhysicalDamageOf } from './SkillTooltipBody';
 import { SkillTooltipTags } from './SkillTagList';
 
-const LINE_KINDS = ['learn', 'level0', 'level1'] as const;
-const LINE_NODE = /^(.+-magic\d+)-(learn|level0|level1)$/;
+/** 技能線最後一個等級節點的後綴 */
+const LAST_LEVEL = { o: 'o2', branch: 'branch2', rage: 'rage2' } as const;
 
 export function StarNodeSkillPreview({ node, classId, allocated, healOf = p => p, physicalOf }: {
   node: StarNode;
@@ -19,20 +22,22 @@ export function StarNodeSkillPreview({ node, classId, allocated, healOf = p => p
   healOf?: (power: number) => number;
   physicalOf?: PhysicalDamageOf;
 }) {
-  const skillId = node.effects[0]?.key.match(/^skill:(.+):(?:learn|level)$/)?.[1];
-  const line = node.id.match(LINE_NODE);
-  if (!skillId || !line || node.classId !== classId) return null;
-  const template = instantiateFromTemplate(skillId);
-  if (!template) return null;
-  const lineIds = LINE_KINDS.map(k => `${line[1]}-${k}`);
-  const others = [...allocated].filter(id => !lineIds.includes(id));
-  const k = LINE_KINDS.indexOf(line[2] as typeof LINE_KINDS[number]);
-  const at = (n: number) => {
-    const owner = { className: classId, starChart: [...others, ...lineIds.slice(0, n)] };
+  const key = node.effects[0]?.key.match(/^skill:(.+):(learn|level|boost|branch|rage)$/);
+  if (!key || node.classId !== classId || starLineConflicts(node.id, allocated) || isStarEffectPending(node.effects[0])) return null;
+  const template = instantiateFromTemplate(key[1]);
+  const prefix = /^(.+-m\d+)-/.exec(node.id)?.[1];
+  if (!template || !prefix) return null;
+  const line = starSkillLineOf(node.id)?.line ?? 'o';
+  const base = [...allocated].filter(id => id !== node.id && !(starSkillLineOf(id)?.skill === prefix && starSkillLineOf(id)?.line === line));
+  const baseSet = new Set(base);
+  const reach = (target: string) => [...base, ...(starPathTo(target, baseSet) ?? [target])];
+  const resolved = (starChart: string[]) => {
+    const owner = { className: classId, starChart };
     return { owner, skill: resolveSkill({ ...template, lastUsedAt: 0 }, [], owner) };
   };
-  const before = at(k);
-  const after = at(k + 1);
+  const after = resolved(reach(node.id));
+  const before = resolved(reach(node.id).filter(id => id !== node.id));
+  const references = [resolved(reach(`${prefix}-learn`)).skill, resolved(reach(`${prefix}-${LAST_LEVEL[line]}`)).skill];
   return (
     <div className="star-skill-preview">
       <div className="star-skill-preview-title">點下後</div>
@@ -41,7 +46,7 @@ export function StarNodeSkillPreview({ node, classId, allocated, healOf = p => p
         tags={<SkillTooltipTags base={before.skill} shown={after.skill} />}
       />
       <SkillTooltipBody
-        base={before.skill} shown={after.skill} references={[at(0).skill, at(LINE_KINDS.length).skill]}
+        base={before.skill} shown={after.skill} references={references}
         healOf={healOf} physicalOf={physicalOf}
       />
     </div>

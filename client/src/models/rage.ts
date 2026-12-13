@@ -20,6 +20,10 @@ export let RAGE_PER_HP_PERCENT = 3;
 export function setRagePerHpPercent(n: number): void { RAGE_PER_HP_PERCENT = n; }
 /** 狂暴等 buff 的怒氣消耗減免 stat */
 export const RAGE_COST_REDUCTION_STAT = 'rage_cost_reduction';
+/** buff 持續期間每秒怒氣 +X（星盤戰吼怒氣分支） */
+export const RAGE_PER_SECOND_STAT = 'rage_per_second';
+/** buff 持續期間獲得的怒氣 +X%（星盤狂暴怒氣分支） */
+export const RAGE_GAIN_BONUS_STAT = 'rage_gain_bonus';
 
 export const clampRage = (rage: number, max: number = RAGE_MAX): number => Math.max(0, Math.min(max, rage));
 
@@ -58,21 +62,33 @@ export function applyRageCostReduction(skill: Skill, activeEffects: readonly Act
 }
 
 /**
- * buff 類職業魔法施放後的怒氣與 buff 加成：扣消耗、加施放獲得；
- * 依消耗量給加成者（狂暴）把加成併進 buff。
+ * buff 類職業魔法施放後的怒氣與 buff 加成：扣消耗、加施放獲得（× `gainScale`）；
+ * 依消耗量給加成者（狂暴、嗜血怒氣分支）把加成併進 buff；每秒怒氣、怒氣獲得加成併進 buff。
  */
-export function resolveRageOnSelfCast(skill: Skill, rage: number, max: number = RAGE_MAX): { rage: number; modifiers: StatModifier[] } {
+export function resolveRageOnSelfCast(skill: Skill, rage: number, max: number = RAGE_MAX, gainScale = 1): { rage: number; modifiers: StatModifier[] } {
   const spent = skillRageCost(skill, rage);
   const modifiers = [...(skill.buffModifiers ?? [])];
-  if (skill.rageAtkPercentPerPoint) {
-    modifiers.push({ stat: 'attack_power', value: Math.floor(spent * skill.rageAtkPercentPerPoint), isPercent: true });
+  if (skill.rageBonusPerPoint) {
+    modifiers.push({ stat: skill.rageBonusStat ?? 'attack_power', value: Math.floor(spent * skill.rageBonusPerPoint), isPercent: true });
   }
-  return { rage: clampRage(rage - spent + (skill.rageGain ?? 0), max), modifiers };
+  if (skill.ragePerSecond) modifiers.push({ stat: RAGE_PER_SECOND_STAT, value: skill.ragePerSecond, isPercent: false });
+  if (skill.rageGainBonusPercent) modifiers.push({ stat: RAGE_GAIN_BONUS_STAT, value: skill.rageGainBonusPercent, isPercent: true });
+  return { rage: clampRage(rage - spent + (skill.rageGain ?? 0) * gainScale, max), modifiers };
 }
 
-/** 攻擊類職業魔法施放後的怒氣：扣消耗；命中任一目標時加命中獲得 */
-export function resolveRageAfterAttack(skill: Skill, rage: number, landed: boolean, max: number = RAGE_MAX): number {
-  return clampRage(rage - skillRageCost(skill, rage) + (landed ? skill.rageGain ?? 0 : 0), max);
+/** 攻擊類職業魔法施放後的怒氣：扣消耗；命中任一目標時加命中獲得（× `gainScale`） */
+export function resolveRageAfterAttack(skill: Skill, rage: number, landed: boolean, max: number = RAGE_MAX, gainScale = 1): number {
+  return clampRage(rage - skillRageCost(skill, rage) + (landed ? (skill.rageGain ?? 0) * gainScale : 0), max);
+}
+
+/** 生效中 buff 的怒氣 stat 合計（每秒怒氣、怒氣獲得 %） */
+export function rageBuffTotal(activeEffects: readonly ActiveEffect[] | undefined, stat: string, now: number = gameNow()): number {
+  let total = 0;
+  for (const e of activeEffects ?? []) {
+    if (e.type !== 'buff' || e.target !== 'player' || now >= e.startTime + e.duration) continue;
+    for (const m of e.modifiers ?? []) if (m.stat === stat) total += m.value;
+  }
+  return total;
 }
 
 /** 怒氣減少：戰鬥中不減少並重置計時；脫離戰鬥滿延遲後每秒減少 */

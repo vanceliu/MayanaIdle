@@ -4,6 +4,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AffixesPage } from '../../wiki/pages/AffixesPage';
 import { WikiHome } from '../../wiki/pages/WikiHome';
+import { CORRUPTION_WEIGHTS } from '../../models/corruption';
+import { CORRUPTED_GEAR_SUFFIX, DESTROYED_GEAR_SELL_PRICE } from '../../models/equipment';
 import {
   AFFIX_CATEGORIES,
   AFFIX_DEFINITIONS,
@@ -157,6 +159,22 @@ describe('詞綴 wiki 頁', () => {
     expect(text).toContain('印記兌換');
     expect(text).toContain(`任意混搭 ${SIGIL_EXCHANGE_INPUT_COUNT} 個`);
     expect(text).toContain(`合計 ${SIGIL_EXCHANGE_FEE_COUNT} 個`);
+  });
+
+  it('印記節說明刪除印記與腐化印記；腐化表格的機率引用實作常數', () => {
+    const { container } = render(<AffixesPage />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('刪除印記對整件裝備使用');
+    expect(text).toContain(`名稱接紅色 ${CORRUPTED_GEAR_SUFFIX}`);
+    expect(text).toContain(`一律 ${DESTROYED_GEAR_SELL_PRICE}G`);
+    const table = screen.getByRole('cell', { name: '數值極值' }).closest('table')!;
+    const rows = [...table.querySelectorAll('tbody tr')].map(r => [...r.querySelectorAll('td')].slice(0, 2).map(c => c.textContent));
+    expect(rows).toEqual([
+      ['數值極值', `${CORRUPTION_WEIGHTS.extreme}%`], ['品質重抽', `${CORRUPTION_WEIGHTS.quality}%`],
+      ['詞綴增減', `${CORRUPTION_WEIGHTS.affixCount}%`], ['Tier 變更', `${CORRUPTION_WEIGHTS.tier}%`],
+      ['混沌', `${CORRUPTION_WEIGHTS.chaos}%`], ['損毀', `${CORRUPTION_WEIGHTS.destroy}%`],
+    ]);
+    expect(text).not.toContain('效果未定');
   });
 
   it('已登錄於 wiki 首頁導覽', () => {

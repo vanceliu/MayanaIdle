@@ -2,12 +2,10 @@
  * 戰士（`04-character.md` § 4.13）：沒有 MP、雙持（`21-combat-formula.md` § 21.3、§ 21.4a）、
  * 斬殺目標上限、MP 類詞綴重抽（`07-affix.md` § 7.6）。
  */
-import { describe, it, expect, vi, afterEach, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { DUAL_WIELD_ATTACK_SPEED_PERCENT, calculatePlayerAttack, canDualWield, getCombatBonuses, getOffhandWeapon, getRageMax, getTotalAttackSpeedPercent } from '../combat';
 import { getMaxMp } from '../maxHpMp';
 import { resolveActionTargets } from '../targeting';
-import { setActiveStarBoard } from '../../models/starChart';
-import { buildStarBoardV2 } from '../../models/starBoardV2';
 import { CLASS_SKILLS } from '../../models/classSkills';
 import { MP_AFFIX_TYPES, WARRIOR_AFFIX_TYPES, formatAffixValue, isAffixVoidFor, generateAffixes, getAffixPoolForSlot, rollAffixValue, type Affix } from '../../models/affix';
 import { applyRageCostReduction } from '../../models/rage';
@@ -52,10 +50,6 @@ function sword(slot: 'rightHand' | 'leftHand', overrides: Partial<EquipmentInsta
 
 const DUAL = ['warrior-start', 'warrior-dual'];
 
-beforeAll(() => {
-  setActiveStarBoard(buildStarBoardV2());
-});
-afterAll(() => setActiveStarBoard(null));
 afterEach(() => vi.restoreAllMocks());
 
 describe('沒有 MP', () => {

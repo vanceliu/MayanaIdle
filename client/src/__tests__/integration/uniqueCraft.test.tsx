@@ -12,7 +12,7 @@ import { bagItemById } from '../../testing/bagFixtures';
 import { EQUIPMENT_SEEDS } from '../../db/seed/equipmentSeeds';
 import { UNIQUE_CRAFTED_GEAR_SUFFIX, type EquipmentInstance, type EquipmentTemplate } from '../../models/equipment';
 import { isSpecialAffixType, isTierlessAffixType, type Affix } from '../../models/affix';
-import { SIGIL_DEFINITIONS, UNIQUE_CRAFTED_GEAR_SIGIL_REASON, type SigilType } from '../../models/sigil';
+import { SIGIL_DEFINITIONS, UNIQUE_CRAFTED_GEAR_SIGIL_REASON, getSigilDefinition, type SigilType } from '../../models/sigil';
 import { makeBagItem, getBagItemAmount } from '../../models/bagItem';
 import { getBagMaxSlots } from '../../systems/bagCapacity';
 import { CRYSTAL_APPLY_BLOCK_TEXT, type AbilityCrystal } from '../../models/abilityCrystal';
@@ -176,7 +176,8 @@ describe('獨特製作：拒絕（不扣任何東西）', () => {
 });
 
 describe('(獨) 製作品不可使用印記', () => {
-  for (const type of SIGIL_DEFINITIONS.map(d => d.type)) {
+  // 腐化印記可用在製作品（`46-sigil.md` § 46.15）
+  for (const type of SIGIL_DEFINITIONS.filter(d => d.status === 'active' && d.type !== 'corrupt').map(d => d.type)) {
     it(`${type}：不受理、不扣印記`, () => {
       useGameStore.setState({
         character: character(1_000_000, 1),
@@ -184,7 +185,7 @@ describe('(獨) 製作品不可使用印記', () => {
         inventory: [gear(7, { isUniqueCraftedGear: true })],
         equippedGear: {},
       });
-      const res = useGameStore.getState().applySigil(7, type as SigilType, type === 'chaos' || type === 'add' || type === 'polish' ? null : 0) as CraftResult;
+      const res = useGameStore.getState().applySigil(7, type as SigilType, getSigilDefinition(type).target === 'item' ? null : 0) as CraftResult;
       expect(res).toEqual({ ok: false, message: UNIQUE_CRAFTED_GEAR_SIGIL_REASON });
       expect(getBagItemAmount(useGameStore.getState().bagItems, SIGIL_DEFINITIONS.find(d => d.type === type)!.itemId)).toBe(1);
     });
@@ -243,7 +244,7 @@ describe('鐵匠鋪「獨特製作」分頁', () => {
   function openUniqueTab() {
     render(<TownBlacksmith />);
     const tabs = screen.getAllByRole('button').filter(b => b.closest('.shop-tabs'));
-    expect(tabs.map(b => b.textContent)).toEqual(['裝備製作', '獨特製作', '裝備拆解', '技能更換']);
+    expect(tabs.map(b => b.textContent)).toEqual(['裝備製作', '獨特製作', '裝備拆解', '技能更換', '裝備附著']);
     fireEvent.click(screen.getByRole('button', { name: '獨特製作' }));
     fireEvent.click(screen.getByRole('button', { name: '單手劍' }));
   }

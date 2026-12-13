@@ -10,14 +10,14 @@ const matchIds = (q: string) => STAR_NODES.filter(n => starNodeMatches(n, starFi
 
 describe('starNodeMatches', () => {
   it('不分大小寫比對效果名稱', () => {
-    expect(starNodeMatches(node('elf-r300'), starFilterTerms('hp'))).toBe(true);
-    expect(starNodeMatches(node('elf-r300'), starFilterTerms('HP'))).toBe(true);
-    expect(starNodeMatches(node('knight-r360'), starFilterTerms('hp'))).toBe(false);
+    expect(starNodeMatches(node('m4'), starFilterTerms('hp'))).toBe(true);
+    expect(starNodeMatches(node('m4'), starFilterTerms('HP'))).toBe(true);
+    expect(starNodeMatches(node('knight-attack-p1'), starFilterTerms('hp'))).toBe(false);
   });
 
   it('命星的代價與規則文字也比對', () => {
-    expect(starNodeMatches(node('thief-keystone'), starFilterTerms('hp'))).toBe(true);
-    expect(starNodeMatches(node('center-0-k'), starFilterTerms('耗魔'))).toBe(true);
+    expect(starNodeMatches(node('end320'), starFilterTerms('hp'))).toBe(true);
+    expect(starNodeMatches(node('center30'), starFilterTerms('耗魔'))).toBe(true);
   });
 
   it('節點類型與職業名可搜尋', () => {
@@ -30,7 +30,7 @@ describe('starNodeMatches', () => {
     const ids = matchIds('命星 hp');
     expect(ids.length).toBeGreaterThan(0);
     expect(ids.every(id => node(id).kind === 'keystone')).toBe(true);
-    expect(ids).not.toContain('knight-keystone');
+    expect(ids).not.toContain('end100');
   });
 
   it('空字串沒有關鍵字', () => {

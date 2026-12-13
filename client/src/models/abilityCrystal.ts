@@ -4,7 +4,6 @@
  * 結晶記每個參數在區間內的位置：0 = 最弱值、1 = 最好值（↓ 參數反向）。
  * 每個角色每種技能一顆，套用不消耗。
  */
-import type { ClassName } from './character';
 import {
   getAbilityDefinition, isAbilitySlot, resolveParamRange, formatParam, formatParamMax,
   type Ability, type AbilityParamDef, type AbilityTemplate, type AbilityType,
@@ -116,11 +115,11 @@ export type CrystalApplyBlock =
   | 'crafted'
   | 'uniqueCrafted'
   | 'mimic'
+  | 'destroyed'
   | 'equipped'
-  | 'wrongGroup'
-  | 'classCannotEquip';
+  | 'wrongGroup';
 
-type CrystalTarget = { equipped?: boolean; isCraftedGear?: boolean; isUniqueCraftedGear?: boolean; isMimicGear?: boolean };
+type CrystalTarget = { equipped?: boolean; isCraftedGear?: boolean; isUniqueCraftedGear?: boolean; isMimicGear?: boolean; isDestroyed?: boolean };
 
 const SLOT_GROUP: Readonly<Record<string, 'weapon' | 'accessory'>> = {
   rightHand: 'weapon', necklace: 'accessory', ring1: 'accessory', ring2: 'accessory',
@@ -134,13 +133,10 @@ export function getCrystalApplyBlock(
   if (target.isCraftedGear) return 'crafted';
   if (target.isUniqueCraftedGear) return 'uniqueCrafted';
   if (target.isMimicGear) return 'mimic';
+  if (target.isDestroyed) return 'destroyed';
   if (target.equipped) return 'equipped';
   const def = getAbilityDefinition(crystal.type);
   if (!def || def.group !== SLOT_GROUP[template.slot]) return 'wrongGroup';
-  if (def.pool !== 'common') {
-    const req = template.requiredClass;
-    if (req && req.length > 0 && !req.includes(def.pool as ClassName)) return 'classCannotEquip';
-  }
   return null;
 }
 
@@ -149,9 +145,9 @@ export const CRYSTAL_APPLY_BLOCK_TEXT: Readonly<Record<CrystalApplyBlock, string
   crafted: '製作品不能套用',
   uniqueCrafted: '獨特製作品不能套用',
   mimic: '擬態品不能套用',
+  destroyed: '損毀裝備不能套用',
   equipped: '身上的裝備不能套用',
   wrongGroup: '武器技能只能套用到武器，飾品技能只能套用到項鍊或戒指',
-  classCannotEquip: '該職業無法裝備這件裝備',
 };
 
 /** 技能更換費用：500,000 × 目標階級 */

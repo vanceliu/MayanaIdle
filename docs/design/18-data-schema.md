@@ -97,6 +97,8 @@
 - affixSlots（可用詞綴洞數，未設＝4；封印印記失敗時 −1，`07-affix.md` § 7.1）
 - isCraftedGear（鐵匠製作的實例為 true，顯示名稱加 `(鍛)`、不可使用印記；`06-equipment-acquire.md` § 6A.6）
 - isUniqueCraftedGear（獨特製作的實例為 true，顯示名稱加 `(獨)`、不可使用印記；`06-equipment-acquire.md` § 6A.6「製作品 (獨)」）
+- isCorrupted（腐化印記作用後為 true，名稱加 `[腐]`、不受理任何印記；`46-sigil.md` § 46.15）
+- isDestroyed（腐化結果為損毀時為 true，不可裝備、只能賣商店 100G；`46-sigil.md` § 46.15）
 - durability，若未來需要
 - createdAt
 - updatedAt

@@ -200,46 +200,69 @@ describe('數值、鍵名、列舉參數驗證', () => {
       const c = await enter();
       stock(c);
 
-      const reply = await c.act('exchangeSigils', 'chaos', { seal: 5 }, { temper: 30, polish: 20 });
+      const reply = await c.act('exchangeSigils', 'chaos', { seal: 5 }, { temper: 6, polish: 4 });
 
       expect(reply).toMatchObject({ t: 'action_ok', result: { ok: true } });
-      expect([held(c, SEAL_SIGIL), held(c, TEMPER), held(c, POLISH), held(c, CHAOS)]).toEqual([0, 0, 10, 1]);
+      expect([held(c, SEAL_SIGIL), held(c, TEMPER), held(c, POLISH), held(c, CHAOS)]).toEqual([0, 24, 26, 1]);
     });
 
-    it.each([
-      ['目標為精鍊', 'temper', { seal: 5 }, { temper: 50 }],
-      ['目標不存在', 'zzz', { seal: 5 }, { temper: 50 }],
-      ['材料含 __proto__ 鍵', 'chaos', JSON.parse('{"__proto__": 5}'), { temper: 30, polish: 20 }],
-      ['材料為小數', 'chaos', { seal: 2.5, sting: 2.5 }, { temper: 30, polish: 20 }],
-      ['材料為負數', 'chaos', { seal: 6, sting: -1 }, { temper: 30, polish: 20 }],
-      ['材料為陣列', 'chaos', [5], { temper: 30, polish: 20 }],
-      ['手續費為 null', 'chaos', { seal: 5 }, null],
-      ['手續費含材料印記', 'chaos', { seal: 5 }, { temper: 30, sting: 20 }],
-    ])('%s：回失敗、不扣任何印記', async (_label, target, inputs, fee) => {
+    it('一次換 N 個：材料 5N、手續費 10N', async () => {
       const c = await enter();
       stock(c);
 
-      const reply = await c.act('exchangeSigils', target, inputs, fee);
+      c.session.game.setState({ bagItems: [makeBagItem(SEAL_SIGIL, 10)!, makeBagItem(TEMPER, 30)!] });
+      const reply = await c.act('exchangeSigils', 'chaos', { seal: 10 }, { temper: 20 }, 2);
+      expect(reply).toMatchObject({ t: 'action_ok', result: { ok: true } });
+      expect([held(c, SEAL_SIGIL), held(c, TEMPER), held(c, CHAOS)]).toEqual([0, 10, 2]);
+    });
+
+    it.each([
+      ['目標為精鍊', 'temper', { seal: 5 }, { temper: 10 }, 1],
+      ['目標不存在', 'zzz', { seal: 5 }, { temper: 10 }, 1],
+      ['目標為停用的刺針', 'sting', { seal: 5 }, { temper: 10 }, 1],
+      ['材料含 __proto__ 鍵', 'chaos', JSON.parse('{"__proto__": 5}'), { temper: 6, polish: 4 }, 1],
+      ['材料為小數', 'chaos', { seal: 2.5, delete: 2.5 }, { temper: 6, polish: 4 }, 1],
+      ['材料為負數', 'chaos', { seal: 6, delete: -1 }, { temper: 6, polish: 4 }, 1],
+      ['材料為陣列', 'chaos', [5], { temper: 6, polish: 4 }, 1],
+      ['手續費為 null', 'chaos', { seal: 5 }, null, 1],
+      ['手續費含材料印記', 'chaos', { seal: 5 }, { temper: 6, chaos: 4 }, 1],
+      ['數量為 0', 'chaos', { seal: 5 }, { temper: 10 }, 0],
+      ['數量為小數', 'chaos', { seal: 5 }, { temper: 10 }, 0.5],
+      ['數量為字串', 'chaos', { seal: 5 }, { temper: 10 }, '1'],
+    ])('%s：回失敗、不扣任何印記', async (_label, target, inputs, fee, quantity) => {
+      const c = await enter();
+      stock(c);
+
+      const reply = await c.act('exchangeSigils', target, inputs, fee, quantity);
 
       expect(reply).toMatchObject({ t: 'action_ok', result: { ok: false } });
       expect([held(c, SEAL_SIGIL), held(c, TEMPER), held(c, POLISH), held(c, CHAOS)]).toEqual([5, 30, 30, 0]);
     });
   });
 
+  it('裝備附著（`06-equipment-acquire.md` § 6A.3.2）：非法參數回失敗、不扣金幣', async () => {
+    const c = await enter();
+    const gold = state(c).character!.gold;
+    for (const [t, m] of [['__proto__', 1], [1, null], [{}, []], [1.5, 2], [-1, -2]] as const) {
+      expect(await c.act('attachEquipment', t, m)).toMatchObject({ t: 'action_ok', result: { ok: false } });
+    }
+    expect(state(c).character!.gold).toBe(gold);
+  });
+
   it('星盤動作（`56-star-chart.md` § 56.7）：非法參數不改配點；合法配點寫進資料庫', async () => {
     const c = await enter();
     c.session.game.setState({ character: { ...state(c).character!, level: 40, starChart: ['knight-start'] } });
 
-    for (const bad of ['__proto__', 42, null, { length: 1 }, ['knight-r360'], ['knight-start', '__proto__']]) {
+    for (const bad of ['__proto__', 42, null, { length: 1 }, ['knight-attack-p1'], ['knight-start', '__proto__']]) {
       expect(await c.act('applyStarChart', bad)).toMatchObject({ t: 'action_ok', result: false });
     }
     expect(state(c).character!.starChart).toEqual(['knight-start']);
 
-    expect(await c.act('applyStarChart', ['knight-start', 'knight-r360', 'knight-r300'])).toMatchObject({ t: 'action_ok', result: true });
-    expect(state(c).character!.starChart).toEqual(['knight-start', 'knight-r360', 'knight-r300']);
+    expect(await c.act('applyStarChart', ['knight-start', 'knight-attack-p1', 'knight-attack-p2'])).toMatchObject({ t: 'action_ok', result: true });
+    expect(state(c).character!.starChart).toEqual(['knight-start', 'knight-attack-p1', 'knight-attack-p2']);
     await state(c).flushSaveNow();
     const saved = await c.session.repo.getCharacter(state(c).character!.id!);
-    expect(saved!.starChart).toEqual(['knight-start', 'knight-r360', 'knight-r300']);
+    expect(saved!.starChart).toEqual(['knight-start', 'knight-attack-p1', 'knight-attack-p2']);
   });
 
   it('restAtInn 在野外：不收錢、不回復（`13-town.md` § 13.7）', async () => {

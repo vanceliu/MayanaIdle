@@ -22,7 +22,7 @@ export async function createShopEquipment(
   charLevel: number,
   ownerId: number,
   repo: GameRepository = defaultSession.repo,
-  /** 購買者職業，決定隨機技能的職業池（`07-affix-ability.md` § 7S.2） */
+  /** 購買者職業，戰士不抽低魔回復（`07-affix-ability.md` § 7S.2） */
   ownerClass?: ClassName,
 ): Promise<EquipmentInstance[]> {
   if (templates.length === 0) return [];

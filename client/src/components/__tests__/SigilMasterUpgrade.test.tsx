@@ -271,29 +271,29 @@ describe('印記師 — 選取流程（§ 13.13）', () => {
 
   it('指定詞綴的印記未選詞綴時停用', () => {
     setup(gear([{ type: 'attack_power', tier: 3, value: 9 }]), [
-      { name: '刺針印記', amount: 1 },
+      { name: '重刻印記', amount: 1 },
     ]);
-    pickSigil('刺針印記');
+    pickSigil('重刻印記');
 
-    expect(applyBtn('刺針印記').disabled).toBe(true);
+    expect(applyBtn('重刻印記').disabled).toBe(true);
     expect(footerText()).toBe('請先選一條詞綴');
   });
 
   it('換裝備會清掉詞綴選取，避免對新裝備誤用', () => {
     const other = gear([{ type: 'defense', tier: 2, value: 5 }], { id: 2, name: '鐵盾' });
     setup(gear([{ type: 'attack_power', tier: 3, value: 9 }]), [
-      { name: '刺針印記', amount: 1 },
+      { name: '重刻印記', amount: 1 },
     ]);
     useGameStore.setState({
       inventory: [useGameStore.getState().inventory[0], other],
     });
 
-    pickSigil('刺針印記');
+    pickSigil('重刻印記');
     pickAffix('攻擊力 T3');
-    expect(applyBtn('刺針印記').disabled).toBe(false);
+    expect(applyBtn('重刻印記').disabled).toBe(false);
 
     fireEvent.click(screen.getByText('鐵盾').closest('button')!);
-    expect(applyBtn('刺針印記').disabled).toBe(true);
+    expect(applyBtn('重刻印記').disabled).toBe(true);
     expect(footerText()).toBe('請先選一條詞綴');
   });
 
@@ -475,11 +475,10 @@ describe('印記師 — 詞綴分類（§ 13.13.1、`07-affix.md` § 7.6／§ 7.
     expect(document.querySelector('.sigil-summary-sub')!.textContent).toContain('詞綴池 手套 14 種');
   });
 
-  it('不在所屬分類池的舊詞綴標「舊」，精鍊／突破／重刻不受理，刺針照常', () => {
+  it('不在所屬分類池的舊詞綴標「舊」，精鍊／突破／重刻不受理', () => {
     setup(gloves([{ type: 'defense', tier: 4, value: 1.8 }, { type: 'crit_rate', tier: 3, value: 5.2 }]), [
       { name: '精鍊印記', amount: 1 },
       { name: '重刻印記', amount: 1 },
-      { name: '刺針印記', amount: 1 },
     ]);
     const legacy = rowOf('防禦力 T4');
     expect(legacy.querySelector('.sigil-affix-legacy')?.textContent).toBe('舊');
@@ -490,26 +489,8 @@ describe('印記師 — 詞綴分類（§ 13.13.1、`07-affix.md` § 7.6／§ 7.
     for (const sigil of ['精鍊印記', '重刻印記']) {
       pickSigil(sigil);
       expect(rowOf('防禦力 T4').getAttribute('aria-disabled'), sigil).toBe('true');
-      expect(rowOf('防禦力 T4').getAttribute('title'), sigil).toBe('防禦力 +1.8%\n已不在手套的詞綴池，只能用刺針或混沌換掉');
+      expect(rowOf('防禦力 T4').getAttribute('title'), sigil).toBe('防禦力 +1.8%\n已不在手套的詞綴池，只能用混沌換掉或刪除印記刪掉');
     }
-    pickSigil('刺針印記');
-    expect(rowOf('防禦力 T4').getAttribute('aria-disabled')).toBe('false');
-    expect(rowOf('防禦力 T4').getAttribute('title')).toBe('防禦力 +1.8%\n已不在手套的詞綴池');
-  });
-
-  it('刺針選了詞綴：列出可換成的詞綴與同 Tier 區間，扣掉同件已有的種類', () => {
-    setup(gloves([{ type: 'crit_rate', tier: 3, value: 5.2 }, { type: 'max_hp', tier: 5, value: 46 }]), [
-      { name: '刺針印記', amount: 1 },
-    ]);
-    pickSigil('刺針印記');
-    pickAffix('爆擊率 T3');
-    expect(poolTitle()).toBe('刺針可換成（T3，Tier 不變） · 手套 12 種');
-    const rows = poolRows();
-    expect(rows).toContain('普攻擴散4.1~6.0%');
-    expect(rows).toContain('攻擊速度2.1~3.0%');
-    expect(rows).toContain('最大 MP27~32');
-    expect(rows.some(r => r.startsWith('爆擊率'))).toBe(false);
-    expect(rows.some(r => r.startsWith('最大 HP'))).toBe(false);
   });
 
   it('其他印記預設收合，列整個池並標出已有的種類', () => {

@@ -100,17 +100,17 @@ client/src/wiki/
 - 左側選單排在「開始」之後，標籤「職業」；Wiki 首頁有「職業」卡片；開始頁職業表下方連到本頁
 - 總覽表：職業、定位、主屬性、HP 比值／加成、MP 比值／加成、基礎迴避、基礎魔法上限（最高級／最多個數）
 - 各職業以分頁按鈕（`.wiki-chip`）切換，依序：摘要（定位、HP／MP 公式、基礎迴避、基礎魔法學習條件）、職業特性、初始屬性與可分配點數、可用武器、職業魔法
-- 職業特性：`04-character.md` § 4.4～§ 4.8「特色」中有數值的規則；數值讀常數與技能定義（`getClassTraits()`），沒有則顯示「無」
+- 職業特性：`04-character.md` § 4.4～§ 4.8、§ 4.13「特色」中有數值的規則；數值讀常數與技能定義（`getClassTraits()`），沒有則顯示「無」
 - 可用武器：各武器類型該職業可裝備的最高 Tier，由武器模板 `requiredClass` 算出；無 `requiredClass` 視為全職業
 - 職業魔法：級數、名稱、開放等級；效果連到技能頁
 - 基礎魔法學習條件文字與技能頁共用 `getBasicMagicLearnText()`
-- 只列已實作的職業；戰士實作時職業特性列：怒氣取代 MP、不能學基礎魔法、MP 類詞綴重抽、雙持（`04-character.md` § 4.13）
+- 戰士的職業特性列：怒氣取代 MP、不能學基礎魔法、MP 類詞綴重抽、雙持（`04-character.md` § 4.13）
 
 ### 4.1 武器頁 (WeaponsPage)
 - 列表模式：名稱、類型、對小怪／對大怪、**射程**、命中、額攻、材質、安定值、雙手、附加效果、職業限制、取得方式
 - 詳細模式：`/wiki/weapons/:name`，含完整屬性、強化資訊
 - 列表下方附〈T7 獨有詞綴〉節：武器池（`UniqueAffixSection`，`wiki/components/UniqueAffixTable.tsx`）
-- 列表下方附〈隨機技能〉節：武器共通池與各職業池（`07-affix-ability.md`）
+- 列表下方附〈隨機技能〉節：武器組（`07-affix-ability.md`）
 - 篩選：武器類型、材質、裝備階級、關鍵字
 - 排序：名稱、類型、對小怪、對大怪
 - **不含盾牌／魔導書／臂甲**：三者分類是防具（`06-equipment.md` § 副手裝備），列在防具頁
@@ -121,7 +121,7 @@ client/src/wiki/
 - 列表模式：名稱、部位、防禦力、格擋率、**魔攻**、**材質**、安定值、附加屬性、職業限制、素質需求、取得方式
 - 詳細模式：`/wiki/armor/:name`
 - 列表下方附〈T7 獨有詞綴〉節：各防具分類池、飾品池、腰帶／左手指定表（`07-affix-tier7.md` § 7T.5）
-- 列表下方附〈隨機技能〉節：飾品共通池與各職業池（`07-affix-ability.md`）
+- 列表下方附〈隨機技能〉節：飾品組（`07-affix-ability.md`）
 - 篩選：部位、裝備階級、關鍵字
 - 防禦力與安定值：模板未定安定值的件顯示實例生成的區間（隨機額外防禦 `DEFENSE_BONUS_MIN`～`MAX`；安定值商店固定 `ARMOR_STABILITY_MIN`，其餘 `MIN`～`MAX`）
 - 含左手三種副手防具；「部位」欄對副手不顯示 `leftHand`，而是分成盾牌／魔導書／臂甲三類，
@@ -151,8 +151,9 @@ client/src/wiki/
    節末說明 T1~T5／T6／T7 的取得方式、同種詞綴在不同分類可能用不同表，以及滿值粗體顯示（§ 7.3.2）：判定看未加品質的原始數值、特殊詞綴一律粗體
 4. **掉落機率**：Tier 機率（一般怪物／Boss 對照；T6／T7 為整件至少一條的機率，T1~T5 為其餘條的階級比例，`07-affix.md` § 7.7）與特殊詞綴出現機率（含 Boss ×2）
 5. **T7 獨有詞綴**：只放通用規則與同類去重說明（`07-affix-tier7.md` § 7T.2／§ 7T.3）；各分類清單在〈詞綴一覽〉
-6. **隨機技能**：依武器、飾品（項鍊與戒指共用）兩組，各分共通池與各職業池列出；效果欄的數值區間黃色標示名稱、效果、數值，節首附各管道出現機率、選池規則與鐵匠鋪指定規則（`07-affix-ability.md`）；定義一律 import，不在 Wiki 端另寫
-7. **印記**：八種印記的作用與限制（`46-sigil.md`），節末說明混沌填滿洞與 T6 機率（import `CHAOS_SIGIL_T6_RATE`）、新增補空洞、封印的成功率與失敗代價、印記兌換（§ 46.13，數量 import 兌換常數）。表格一律 import `SIGIL_DEFINITIONS`
+6. **隨機技能**：依武器、飾品（項鍊與戒指共用）兩組列出；效果欄的數值區間黃色標示名稱、效果、數值，節首附各管道出現機率、抽取規則與鐵匠鋪指定規則（`07-affix-ability.md`）；定義一律 import，不在 Wiki 端另寫
+7. **印記**：十種印記的作用與限制（`46-sigil.md`），節末說明混沌填滿洞與 T6 機率（import `CHAOS_SIGIL_T6_RATE`）、新增補空洞、封印的成功率與失敗代價、刪除印記（§ 46.14）、印記兌換（§ 46.13，數量 import 兌換常數）。表格一律 import `SIGIL_DEFINITIONS`
+   - **腐化印記**小節（§ 46.15）：效果類別表（機率 import `CORRUPTION_WEIGHTS`，各類數字 import `models/corruption.ts` 常數）、腐化裝備 `[腐]` 的限制、損毀裝備（回收價 import `DESTROYED_GEAR_SELL_PRICE`）
    與 `ENHANCE_SIGIL_RATES`（`models/sigil.ts`），不在 Wiki 端重寫規則或機率。
    印記本身的重量／賣價／掉落率走道具頁（§ 4.5）與掉落頁，不在此重列
 
@@ -166,6 +167,7 @@ client/src/wiki/
 - **天賦格不走掉落表**（`51-auto-talent.md` § 51.6）：Boss 與獨特魔物會掉（`27-drop-table.md` § 27.9），掉率固定，
   可掉階級只看區域等級。
   階級連到自動天賦頁（§ 4.12）
+- 掉落表下方一行說明武器的職業偏向（`27-drop-table.md` § 27.1），機率讀 `models/classMainWeapon.ts`
 - 篩選：區域、屬性、種族、關鍵字
 - 排序：等級、HP、防禦、經驗
 - 列表下方「怪物強化詞綴」：詞綴數機率表、詞綴效果表、規則（`25-monster-system.md` § 25.12），
@@ -211,10 +213,11 @@ client/src/wiki/
 - 星盤等級（`56-star-chart.md` § 56.5）：職業技能的威力、持續、效果欄列出等級 I／II／III 的實際數值（只差數字時以「／」併在同一處，持續各級不同時以秒顯示），冷卻列出等級 I／II／III，變動數字黃色；基礎魔法沒有等級
 
 ### 4.6.1 星盤 (StarChartPage)
-- 概要：點數、開放等級、跨職業、草稿確認與洗點費（`56-star-chart.md` § 56.1、§ 56.7）
-- 星點數值表（含冷卻縮減）、屬性分攤、命星是終點與職業命星的連線、職業起點屬性、星座與節點顏色（§ 56.4、§ 56.6）；技能等級倍率與冷卻（§ 56.5）
-- 命星表：名稱、位置（中央／職業／職業交界）、效果與代價，讀 `models/starChart.ts`；註明全盤最多同時點 3 顆
-- 配點模擬：`StarChartPlanner`（任選職業與等級，不存檔；與 `demo/star-chart.html` 同一元件）；盤面篩選同遊戲（`56-star-chart.md` § 56.7）
+- 概要：共通盤與職業盤、主屬性分區、點數、開放等級、跨職業、草稿確認與洗點費（`56-star-chart.md` § 56.1、§ 56.2、§ 56.7）
+- 節點：星點／星座／命星、起點兩路、過路點、節點顏色；星點數值表（讀 `models/starBoardV2.ts` 的 `STAR_POINT_VALUE`，§ 56.6）
+- 職業盤與技能等級：技能線（生效 → 原支／分支）、戰士兩條分支與雙持線、技能等級倍率與冷卻（§ 56.5）
+- 命星表：名稱、位置（中心／外緣（所在職業區）／職業盤）、效果與代價，讀 `models/starChart.ts`；註明兩盤合計最多同時點 3 顆
+- 配點模擬：`StarChartPlanner`（任選職業與等級，不存檔；與 `demo/star-chart.html` 同一元件）；共通盤／職業盤分頁與盤面篩選同遊戲（`56-star-chart.md` § 56.7）
 
 ### 4.7 鐵匠鋪 (CraftingPage)
 - 配方表上方切換「一般製作／獨特製作」（`.wiki-chip`）；模式、階級、搜尋字記在網址參數（`?mode=unique&tier=&q=`），從詳細頁返回時保留
@@ -222,7 +225,7 @@ client/src/wiki/
 - 獨特製作（`06-equipment-acquire.md` § 6A.3.1）：成品名後標 `(獨)`、製作費、前置裝備（該裝備本身 ×1，不帶 `(獨)`）、獨特材料與數量（`uniqueCraftMaterials`）
 - 階級篩選只列有配方的階級：一般製作依 `acquireType: 'craft'` 模板的 `tier`，獨特製作依 `UNIQUE_CRAFT_TIERS`
 - 材料連到道具詳細頁
-- 表頭說明：製作品名稱加 `(鍛)`、詞綴範圍與 T6 機率（`formatCraftAffixTierRanges()`、`formatCraftAffixTierWeights()`）、不可使用任何印記（`06-equipment-acquire.md` § 6A.6）；拆解退還比例、製作費不退（`06-equipment-acquire.md` § 6A.3「拆解」）；取用倉庫的範圍與扣除順序（§ 6A.3「取用來源」）；獨特製作的前置、材料來源、`(獨)` 詞綴 Tier（`formatUniqueCraftAffixTiers()`）、隨機技能與印記限制（§ 6A.3.1、§ 6A.6）
+- 表頭說明：製作品名稱加 `(鍛)`、詞綴範圍與 T6 機率（`formatCraftAffixTierRanges()`、`formatCraftAffixTierWeights()`）、不可使用任何印記（`06-equipment-acquire.md` § 6A.6）；拆解退還比例、製作費不退（`06-equipment-acquire.md` § 6A.3「拆解」）；取用倉庫的範圍與扣除順序（§ 6A.3「取用來源」）；獨特製作的前置、材料來源、`(獨)` 詞綴 Tier（`formatUniqueCraftAffixTiers()`）、隨機技能與印記限制（§ 6A.3.1、§ 6A.6）；裝備附著（§ 6A.3.2，費用與條數 import `EQUIP_ATTACH_GOLD_COST`、`EQUIP_ATTACH_MATERIAL_AFFIXES`）
 
 ### 4.8 經驗表 (ExpTablePage)
 - Lv.1～119 升級所需經驗、累計經驗；等級上限讀 `LEVEL_CAP`（`04-character.md` § 4.9）
@@ -329,7 +332,7 @@ Wiki 頁面直接 import seed 常數與 model 定義，**不存在複製資料**
 
 | 頁面 | 硬編碼內容 | 對應實作 |
 |------|-----------|---------|
-| ClassesPage | 職業特性句型（數值讀常數） | `wiki/data/classGuide.ts`、`04-character.md` § 4.4～§ 4.8 |
+| ClassesPage | 職業特性句型（數值讀常數） | `wiki/data/classGuide.ts`、`04-character.md` § 4.4～§ 4.8、§ 4.13 |
 | StartPage | 職業定位與主屬性、屬性作用、負面狀態解法、裝備階級來源、各章說明文字 | `04-character.md`、`20-attributes.md`、`24-buff-debuff.md`、`06-equipment-acquire.md` |
 | AttributesPage | 屬性效果公式描述、初始屬性表 | `models/character.ts`、`systems/combat.ts` |
 | CombatPage | 公式敘述文字（各項上限已改為 import 常數） | `systems/combat.ts` |

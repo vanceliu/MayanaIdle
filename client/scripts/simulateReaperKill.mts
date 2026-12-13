@@ -272,8 +272,6 @@ function simulateOnce(
   };
   /** 精神匯聚強化：下一次攻擊技能的加成% */
   let pendingNextAttack = 0;
-  /** 淬毒強化：毒傷比例 ×(1 + X%) */
-  const envenomBoost = ability?.type === 'envenom_boost' && char.className === 'thief' ? ability.params.percent : 0;
 
   let now = 0;
   let nextAction = 0;
@@ -402,7 +400,7 @@ function simulateOnce(
           const base = calculateBasePhysicalDamage(char, loadout.weapon, loadout.gear, effects);
           dots.push({
             category: onHitDot.category,
-            damage: Math.max(1, Math.floor(base * onHitDot.percent * (100 + envenomBoost) / 100)),
+            damage: Math.max(1, Math.floor(base * onHitDot.percent)),
             nextTick: now + onHitDot.interval,
             expiresAt: now + onHitDot.duration,
           });

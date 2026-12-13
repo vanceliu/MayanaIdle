@@ -20,10 +20,14 @@ import {
   ENHANCE_SIGIL_RATES,
   POLISH_SIGIL_GOLD_COST,
   POLISH_SIGIL_QUALITY_MAX,
+  CORRUPTED_GEAR_SIGIL_REASON,
   SIGIL_DEFINITIONS,
   STING_SPECIAL_REPLACEMENT_TIER,
   applyAddSigil,
   applyChaosSigil,
+  applyDeleteSigil,
+  getDeletableAffixIndexes,
+  isSigilObtainable,
   applySealSigil,
   applyEnhanceSigil,
   applyPolishSigil,
@@ -72,10 +76,10 @@ const shopCtx = (over: Partial<SigilContext> = {}): SigilContext =>
 
 describe('印記系統（§ 46）', () => {
   describe('定義與 seed 對應', () => {
-    it('八種印記各有唯一的道具 id', () => {
-      expect(SIGIL_DEFINITIONS).toHaveLength(8);
+    it('十種印記各有唯一的道具 id', () => {
+      expect(SIGIL_DEFINITIONS).toHaveLength(10);
       const ids = SIGIL_DEFINITIONS.map(d => d.itemId);
-      expect(new Set(ids).size).toBe(8);
+      expect(new Set(ids).size).toBe(10);
       for (const itemId of ids) {
         expect(getSigilByItemId(itemId)?.itemId).toBe(itemId);
       }
@@ -292,9 +296,41 @@ describe('印記系統（§ 46）', () => {
 
   // § 46.2：精鍊與突破**不可合併**，介面上是六個各自獨立的印記
   describe('印記清單（§ 46.2）', () => {
-    it('八種印記各自獨立，精鍊與突破不合併', () => {
+    it('十種印記各自獨立，精鍊與突破不合併', () => {
       expect(SIGIL_DEFINITIONS.map(d => d.type))
-        .toEqual(['chaos', 'sting', 'recarve', 'temper', 'enhance', 'polish', 'add', 'seal']);
+        .toEqual(['chaos', 'sting', 'recarve', 'temper', 'enhance', 'polish', 'add', 'seal', 'delete', 'corrupt']);
+    });
+
+    it('印記狀態：刺針停用，其餘啟用', () => {
+      const status = Object.fromEntries(SIGIL_DEFINITIONS.map(d => [d.type, d.status]));
+      expect(status).toEqual({
+        chaos: 'active', sting: 'retired', recarve: 'active', temper: 'active', enhance: 'active',
+        polish: 'active', add: 'active', seal: 'active', delete: 'active', corrupt: 'active',
+      });
+      expect(isSigilObtainable('sting')).toBe(false);
+      expect(isSigilObtainable('corrupt')).toBe(true);
+    });
+
+    it('停用的印記，印記師一律不受理', () => {
+      const special: Affix[] = [{ type: 'immune_poison', tier: 0, value: 0 }];
+      expect(canUseSigil('sting', FOUR, 0, C)).toEqual({ ok: false, reason: '刺針印記已停用' });
+      expect(canUseSigil('sting', special, 0, C).ok).toBe(false);
+    });
+
+    it('腐化裝備不受理任何印記（§ 46.15）', () => {
+      for (const d of SIGIL_DEFINITIONS.filter(x => x.status === 'active')) {
+        expect(canUseSigil(d.type, FOUR, 0, { ...C, isCorrupted: true }), d.type)
+          .toEqual({ ok: false, reason: CORRUPTED_GEAR_SIGIL_REASON });
+      }
+    });
+
+    it('腐化印記：(鍛)／(獨)／(擬) 可用，新手裝與商店裝不可（§ 46.15）', () => {
+      for (const flag of ['isCraftedGear', 'isUniqueCraftedGear', 'isMimicGear'] as const) {
+        expect(canUseSigil('corrupt', FOUR, undefined, { ...C, [flag]: true }).ok, flag).toBe(true);
+      }
+      expect(canUseSigil('corrupt', [], undefined, C).ok).toBe(true);
+      expect(canUseSigil('corrupt', FOUR, undefined, { ...C, isStarterGear: true })).toEqual({ ok: false, reason: '新手裝不能腐化' });
+      expect(canUseSigil('corrupt', FOUR, undefined, { ...C, maxAffixTier: SHOP_MAX_AFFIX_TIER })).toEqual({ ok: false, reason: '商店裝不能腐化' });
     });
 
     it('每種印記都對得到一個道具 id，名稱與 seed 一致（§ 99.1 存 id 不存名稱）', () => {
@@ -435,8 +471,8 @@ describe('印記系統（§ 46）', () => {
       }
     });
 
-    it('沒有詞綴時，刺針／重刻／精鍊／突破／工藝／封印不受理，新增與混沌可用', () => {
-      expect(canUseSigil('sting', [], undefined, C).ok).toBe(false);
+    it('沒有詞綴時，重刻／精鍊／突破／工藝／封印／刪除不受理，新增與混沌可用', () => {
+      expect(canUseSigil('delete', [], undefined, C).ok).toBe(false);
       expect(canUseSigil('recarve', undefined, undefined, C).ok).toBe(false);
       expect(canUseSigil('temper', [], 0, C).ok).toBe(false);
       expect(canUseSigil('enhance', [], 0, C).ok).toBe(false);
@@ -444,11 +480,6 @@ describe('印記系統（§ 46）', () => {
       expect(canUseSigil('chaos', [], undefined, C).ok).toBe(true);
       expect(canUseSigil('seal', [], 0, C).ok).toBe(false);
       expect(canUseSigil('add', [], undefined, C).ok).toBe(true);
-    });
-
-    it('刺針可以把特殊詞綴換掉', () => {
-      const special: Affix[] = [{ type: 'immune_poison', tier: 0, value: 0 }];
-      expect(canUseSigil('sting', special, 0, C).ok).toBe(true);
     });
   });
 
@@ -578,9 +609,9 @@ describe('印記系統（§ 46）', () => {
       expect(canUseSigil('seal', list, 1, C).ok).toBe(true);
     });
 
-    it('封印詞綴：刺針／重刻／精鍊／突破都不受理', () => {
+    it('封印詞綴：重刻／精鍊／突破都不受理', () => {
       const list: Affix[] = [{ type: 'defense', tier: 5, value: 12, sealed: true }];
-      for (const type of ['sting', 'recarve', 'temper', 'enhance'] as const) {
+      for (const type of ['recarve', 'temper', 'enhance'] as const) {
         const check = canUseSigil(type, list, 0, C);
         expect(check.ok, type).toBe(false);
         expect(check.reason).toBe('封印詞綴無法變更');
@@ -598,11 +629,11 @@ describe('印記系統（§ 46）', () => {
       for (const type of ['temper', 'recarve'] as const) {
         const check = canUseSigil(type, weaponLegacy, 0, W);
         expect(check.ok, type).toBe(false);
-        expect(check.reason).toBe('已不在武器的詞綴池，只能用刺針或混沌換掉');
+        expect(check.reason).toBe('已不在武器的詞綴池，只能用混沌換掉或刪除印記刪掉');
       }
       const enhance = canUseSigil('enhance', glovesLegacy, 0, { category: 'gloves' });
       expect(enhance.ok).toBe(false);
-      expect(enhance.reason).toBe('已不在手套的詞綴池，只能用刺針或混沌換掉');
+      expect(enhance.reason).toBe('已不在手套的詞綴池，只能用混沌換掉或刪除印記刪掉');
     });
 
     it('同件池內的詞綴照常受理', () => {
@@ -610,8 +641,7 @@ describe('印記系統（§ 46）', () => {
       expect(canUseSigil('recarve', weaponLegacy, 1, W).ok).toBe(true);
     });
 
-    it('刺針與混沌照常受理，換出來的是池內詞綴', () => {
-      expect(canUseSigil('sting', weaponLegacy, 0, W).ok).toBe(true);
+    it('刺針（停用前的規格）與混沌換出來的是池內詞綴', () => {
       expect(canUseSigil('chaos', weaponLegacy, undefined, W).ok).toBe(true);
       for (let run = 0; run < 100; run++) {
         const stung = applyStingSigil(weaponLegacy, 0, dropCtx({ category: 'weapon' })).affixes[0];
@@ -683,5 +713,56 @@ describe('舊詞綴：apply 端同樣不受理精鍊／突破／重刻（`07-aff
       expect(r.message).toBe(legacyAffixReason('weapon'));
     }
     expect(applyTemperSigil(t3, 0, ctx).affixes).toBe(t3);
+  });
+});
+
+describe('刪除印記（§ 46.14）', () => {
+  const C = { category: 'shirtCloak' as const, quality: 0 };
+  const sealed: Affix = { type: 'defense', tier: 5, value: 12, sealed: true };
+  const special: Affix = { type: 'immune_poison', tier: 0, value: 0 };
+  const attribute: Affix = { type: 'bonus_attribute', tier: 0, value: 1, attribute: 'STR' };
+  const normals: Affix[] = [
+    { type: 'max_hp', tier: 4, value: 55 },
+    { type: 'drop_rate', tier: 2, value: 5 },
+  ];
+
+  it('佔洞的詞綴都列入（含特殊、額外屬性），只排除封印詞綴', () => {
+    expect(getDeletableAffixIndexes([special, normals[0], attribute, normals[1], sealed])).toEqual([0, 1, 2, 3]);
+  });
+
+  it('只剩封印詞綴時不受理', () => {
+    expect(canUseSigil('delete', [sealed], undefined, C))
+      .toEqual({ ok: false, reason: '沒有可以刪除的詞綴' });
+    expect(canUseSigil('delete', [special, attribute, sealed], undefined, C).ok).toBe(true);
+    const out = applyDeleteSigil([sealed]);
+    expect(out.success).toBe(false);
+    expect(out.affixes).toEqual([sealed]);
+  });
+
+  it('隨機刪一條，洞數不變（不帶 affixSlots）；特殊、額外屬性、一般詞綴都抽得到', () => {
+    const list = [special, attribute, normals[0], sealed];
+    // 無 Tier 的詞綴訊息不帶 Tier
+    const cases: [number, Affix[], RegExp][] = [
+      [0, [attribute, normals[0], sealed], /毒免疫，/],
+      [0.5, [special, normals[0], sealed], /刪除 [^T]+，/],
+      [0.99, [special, attribute, sealed], / T4，/],
+    ];
+    for (const [roll, expected, text] of cases) {
+      vi.restoreAllMocks();
+      mockRandom([roll]);
+      const out = applyDeleteSigil(list);
+      expect(out.success).toBe(true);
+      expect(out.affixSlots).toBeUndefined();
+      expect(out.affixes).toEqual(expected);
+      expect(out.message).toMatch(text);
+    }
+  });
+
+  it('刪除後的洞可以再用新增印記補', () => {
+    const full: Affix[] = [...FOUR];
+    const deleted = applyDeleteSigil(full).affixes;
+    expect(deleted).toHaveLength(3);
+    expect(canUseSigil('add', full, undefined, C).ok).toBe(false);
+    expect(canUseSigil('add', deleted, undefined, C).ok).toBe(true);
   });
 });

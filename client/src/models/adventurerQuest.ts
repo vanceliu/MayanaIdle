@@ -25,7 +25,7 @@ export type QuestTownId = 'neutral-town' | 'elsarth-town' | 'varden-town' | 'gre
 export type RewardType =
   | 'gold' | 'potion' | 'quality-stone' | 'enhancement-stone'
   | 'weapon-scroll' | 'armor-scroll' | 'crafting-material'
-  /** 混沌／刺針／重刻／新增／封印印記，發放時隨機取一種（§ 36.5.1） */
+  /** 混沌／重刻／新增／封印／腐化／刪除印記，發放時隨機取一種（§ 36.5.1） */
   | 'affix-sigil'
   /** 突破印記，固定 1 個（§ 36.5.1） */
   | 'breakthrough-sigil';
@@ -166,8 +166,8 @@ export const DELIVER_VALUE_MULTIPLIER = 3;
 
 /** § 36.2.7：可交付的印記（工藝、精鍊），生成時隨機指定一種 */
 export const SIGIL_DELIVER_ITEM_IDS = [9, 10];
-/** § 36.2.7：報酬用的詞綴印記（混沌、刺針、重刻），發放時隨機一種 */
-export const AFFIX_SIGIL_ITEM_IDS = [147, 148, 149, 161, 162];
+/** § 36.5.1：報酬用的詞綴印記（混沌、重刻、新增、封印、腐化、刪除），發放時隨機一種 */
+export const AFFIX_SIGIL_ITEM_IDS = [147, 149, 161, 162, 228, 229];
 /** § 36.5.1：工藝／精鍊印記獎勵的換算單價（金/個） */
 export const CRAFT_SIGIL_UNIT_VALUE = 1000;
 /** § 36.5.1：詞綴印記獎勵的換算單價（金/個） */
@@ -176,7 +176,7 @@ export const AFFIX_SIGIL_UNIT_VALUE = 10000;
 export const QUEST_POTION_REWARD_CAP = 100;
 export const BOSS_QUEST_POTION_REWARD_CAP = 150;
 export const QUEST_CRAFTING_MATERIAL_REWARD_CAP = 50;
-export const QUEST_SIGIL_REWARD_CAP = 50;
+export const QUEST_SIGIL_REWARD_CAP = 5;
 /** § 36.2.7：突破印記 */
 export const BREAKTHROUGH_SIGIL_ITEM_ID = 150;
 
@@ -184,7 +184,7 @@ export const BREAKTHROUGH_SIGIL_ITEM_ID = 150;
  * § 36.2.7 交付印記的分頁對照。
  *
  * `exchangeRate` 是「幾個換一個」，`rewardCount` 是這張任務最多換幾個；
- * D／C 沒有印記可換，改給金幣（`goldMultiplier` × 印記賣價 × 交付數量）。
+ * D～A 沒有印記可換，改給金幣（`goldMultiplier` × 印記賣價 × 交付數量）。
  */
 export const SIGIL_QUEST_TABLE: Record<BaseQuestDifficulty, {
   exchangeRate?: { min: number; max: number };
@@ -195,8 +195,8 @@ export const SIGIL_QUEST_TABLE: Record<BaseQuestDifficulty, {
 }> = {
   D: { deliverCount: { min: 8, max: 12 }, goldMultiplier: 5 },
   C: { deliverCount: { min: 8, max: 12 }, goldMultiplier: 5 },
-  B: { exchangeRate: { min: 8, max: 12 }, rewardCount: { min: 1, max: 4 }, rewardType: 'affix-sigil' },
-  A: { exchangeRate: { min: 8, max: 12 }, rewardCount: { min: 1, max: 4 }, rewardType: 'affix-sigil' },
+  B: { deliverCount: { min: 8, max: 12 }, goldMultiplier: 5 },
+  A: { deliverCount: { min: 8, max: 12 }, goldMultiplier: 5 },
   S: { exchangeRate: { min: 45, max: 60 }, rewardCount: { min: 1, max: 2 }, rewardType: 'breakthrough-sigil' },
 };
 
@@ -620,35 +620,24 @@ export const REWARD_WEIGHTS: Record<GuildRank, { type: RewardType; weight: numbe
   F: [
     { type: 'gold', weight: 40 },
     { type: 'potion', weight: 30 },
-    { type: 'quality-stone', weight: 15 },
-    { type: 'enhancement-stone', weight: 15 },
   ],
   E: [
     { type: 'gold', weight: 40 },
     { type: 'potion', weight: 30 },
-    { type: 'quality-stone', weight: 15 },
-    { type: 'enhancement-stone', weight: 15 },
   ],
   D: [
     { type: 'gold', weight: 40 },
     { type: 'potion', weight: 30 },
-    { type: 'quality-stone', weight: 15 },
-    { type: 'enhancement-stone', weight: 15 },
   ],
   C: [
     { type: 'gold', weight: 35 },
     { type: 'potion', weight: 25 },
-    { type: 'quality-stone', weight: 20 },
-    { type: 'enhancement-stone', weight: 20 },
   ],
   B: [
     { type: 'gold', weight: 25 },
     { type: 'potion', weight: 20 },
-    { type: 'quality-stone', weight: 15 },
-    { type: 'enhancement-stone', weight: 15 },
     { type: 'armor-scroll', weight: 15 },
     { type: 'crafting-material', weight: 10 },
-    { type: 'affix-sigil', weight: 10 },
   ],
   A: [
     { type: 'gold', weight: 20 },
@@ -658,7 +647,6 @@ export const REWARD_WEIGHTS: Record<GuildRank, { type: RewardType; weight: numbe
     { type: 'armor-scroll', weight: 13 },
     { type: 'weapon-scroll', weight: 10 },
     { type: 'crafting-material', weight: 12 },
-    { type: 'affix-sigil', weight: 10 },
   ],
   S: [
     { type: 'gold', weight: 17 },

@@ -32,7 +32,8 @@ import {
   SIGIL_PANEL_ORDER,
   DEFAULT_PANEL_SIGIL,
   canUseSigil,
-  CRAFTED_GEAR_SIGIL_REASON, UNIQUE_CRAFTED_GEAR_SIGIL_REASON,
+  CRAFTED_GEAR_SIGIL_REASON, UNIQUE_CRAFTED_GEAR_SIGIL_REASON, MIMIC_GEAR_SIGIL_REASON, CORRUPTED_GEAR_SIGIL_REASON,
+  getDeletableAffixIndexes,
   getEnhanceSigilRate,
   getSigilDefinition,
   getUpgradeSigilFor,
@@ -52,6 +53,7 @@ import { useEquipmentTemplates } from '../../hooks/useEquipmentTemplates';
 import { useOneShotFx, FX_DURATION_MS } from './useOneShotFx';
 import { sigilDisplay } from './sigilDisplay';
 import { SigilExchange } from './SigilExchange';
+import { GearName } from '../common/GearName';
 
 type Entry = { item: EquipmentInstance; source: 'equipped' | 'bag'; slot?: EquipSlot };
 /** 面板頂端分頁（`13-town.md` § 13.13.1） */
@@ -78,6 +80,9 @@ const SWEEP_COLOR: Partial<Record<SigilType, string>> = {
   add: 'var(--accent-info)',
   seal: 'var(--accent-primary)',
 };
+
+/** 不可逆、使用前跳確認的印記；選單上加 ⚠ */
+const IRREVERSIBLE_SIGILS: ReadonlySet<SigilType> = new Set(['enhance', 'seal', 'delete', 'corrupt']);
 
 type SigilFxMode = 'sweep' | 'chaos' | 'polish' | 'break-ok' | 'break-fail';
 
@@ -167,9 +172,14 @@ export function SigilMaster() {
     return allTemplates.find(t => t.id === it.templateId)?.acquireType === 'starter';
   }
 
-  /** 這件裝備所有印記都不受理，清單上直接標出來 */
+  /**
+   * 這件裝備對目前選到的印記一律不受理，清單上直接標出來。
+   * 腐化裝備什麼印記都不受理；製作品與擬態品只受理腐化印記（`46-sigil.md` § 46.15）
+   */
   function inertReason(it: EquipmentInstance): string | null {
     if (isStarterGear(it)) return '新手裝';
+    if (it.isCorrupted) return '腐化';
+    if (sigilType === 'corrupt') return null;
     if (it.isCraftedGear || it.isUniqueCraftedGear) return '製作品';
     if (it.isMimicGear) return '擬態品';
     // 沒有詞綴但還有空洞的，新增印記照樣能用（§ 46.11）
@@ -186,6 +196,7 @@ export function SigilMaster() {
       isCraftedGear: item.isCraftedGear,
       isUniqueCraftedGear: item.isUniqueCraftedGear,
       isMimicGear: item.isMimicGear,
+      isCorrupted: item.isCorrupted,
       maxAffixTier: item.maxAffixTier,
       quality: item.quality ?? 0,
       affixSlots: item.affixSlots,
@@ -217,14 +228,34 @@ export function SigilMaster() {
     );
   }
 
+  /** 刪除印記的確認訊息（§ 46.14）：列出可能被刪的詞綴 */
+  function confirmDelete(): boolean {
+    const candidates = getDeletableAffixIndexes(affixes).map(i => `・${affixLabel(affixes[i])}`);
+    return window.confirm(
+      `對「${item!.name}」使用刪除印記？\n\n`
+      + `從以下 ${candidates.length} 條隨機刪除 1 條：\n${candidates.join('\n')}\n\n`
+      + '刪除後詞綴洞會空出來，無法復原，印記照樣消耗。',
+    );
+  }
+
+  /** 腐化印記的確認訊息（§ 46.15）：不列各類機率（寫在 Wiki） */
+  function confirmCorrupt(): boolean {
+    return window.confirm(
+      `對「${item!.name}」使用腐化印記？\n\n`
+      + '腐化後不能再使用任何印記，無法復原；損毀的裝備無法裝備，只能賣給商店。',
+    );
+  }
+
   /* 演出只掛在畫面上，不參與判定（`48-vfx.md` § 48.1） */
 
   async function handleApply() {
     if (!item) return;
     if (def.target === 'affix' && affixIndex == null) return setResultMsg('請先選一條詞綴');
-    // 突破印記失敗會把詞綴砍回 T1（§ 46.7），代價不可逆，動手前先問一次
+    // 突破、封印、刪除、腐化都不可逆（§ 46.7、§ 46.12、§ 46.14、§ 46.15），動手前先問一次
     if (sigilType === 'enhance' && !confirmBreakthrough(affixIndex!)) return;
     if (sigilType === 'seal' && !confirmSeal(affixIndex!)) return;
+    if (sigilType === 'delete' && !confirmDelete()) return;
+    if (sigilType === 'corrupt' && !confirmCorrupt()) return;
 
     // 判定與消耗在 store action（單機同步、線上模式回 Promise）；這裡只負責訊息與演出
     const settled = useGameStore.getState().applySigil(item.id!, sigilType, affixIndex);
@@ -253,6 +284,8 @@ export function SigilMaster() {
     } else if (sigilType === 'seal') {
       // 成功時那條移到最後（洞的下面）；失敗時已經不在了。原本的選取都不再指向它
       if (result.success) playFx({ mode: 'sweep', affixIndex: (result.affixes?.length ?? 1) - 1, color: SWEEP_COLOR.seal });
+      setAffixIndex(null);
+    } else if (sigilType === 'delete' || sigilType === 'corrupt') {
       setAffixIndex(null);
     } else {
       playFx({ mode: 'sweep', affixIndex: affixIndex!, color: SWEEP_COLOR[sigilType] });
@@ -304,13 +337,18 @@ export function SigilMaster() {
     if (!item) return '沒有裝備';
     const inert = inertReason(item);
     if (inert === '新手裝') return '新手裝不可使用印記';
+    if (inert === '腐化') return CORRUPTED_GEAR_SIGIL_REASON;
     if (inert === '製作品') return item.isUniqueCraftedGear ? UNIQUE_CRAFTED_GEAR_SIGIL_REASON : CRAFTED_GEAR_SIGIL_REASON;
+    if (inert === '擬態品') return MIMIC_GEAR_SIGIL_REASON;
     if (inert) return '沒有詞綴也沒有詞綴洞';
     if (sigilCounts[sigilType] <= 0) return `背包裡沒有${display.name}`;
     if (def.target === 'affix' && affixIndex == null) return '請先選一條詞綴';
     const check = canUseSigil(sigilType, affixes, affixIndex ?? undefined, {
       category: category!,
       isStarterGear: false,
+      isCraftedGear: item.isCraftedGear,
+      isUniqueCraftedGear: item.isUniqueCraftedGear,
+      isMimicGear: item.isMimicGear,
       maxAffixTier: item.maxAffixTier,
       quality: item.quality ?? 0,
       affixSlots: item.affixSlots,
@@ -356,7 +394,7 @@ export function SigilMaster() {
                 />
               </span>
               <span className="sigil-picker-name" style={tierColor ? { color: tierColor } : undefined}>
-                {e.item.name}{(e.item.enhancement ?? 0) > 0 ? ` +${e.item.enhancement}` : ''}
+                <GearName item={e.item} />
               </span>
               <span className="sigil-picker-tag">
                 {inert ?? (e.slot ? SLOT_NAMES[e.slot] : '背包')}
@@ -503,7 +541,12 @@ export function SigilMaster() {
 
   /** 一條詞綴的列。`i` 是 `affixes` 的原始索引，印記一律以它指定 */
   function renderAffixRow(affix: Affix, i: number) {
-    const check = checkAffix(i);
+    // § 46.14 刪除印記：可能被刪的加框，封印詞綴不會被刪
+    const deleteCheck = sigilType === 'delete' && !item?.isCorrupted
+      ? (affix.sealed ? { ok: false as const, reason: '封印詞綴不會被刪除' } : null)
+      : null;
+    const check = deleteCheck ?? checkAffix(i);
+    const deleteCandidate = sigilType === 'delete' && !deleteCheck && check.ok;
     const rowFx = fxForRow(i);
     const cat = category!;
     // § 7.11.2 不在所屬分類詞綴池的舊詞綴
@@ -515,6 +558,7 @@ export function SigilMaster() {
         className={
           `sigil-affix-row${affixIndex === i ? ' is-selected' : ''}`
           + `${check.ok ? '' : ' is-disabled'}`
+          + `${deleteCandidate ? ' is-delete-candidate' : ''}`
           + `${rowFx?.mode === 'break-fail' ? ' enh-shake' : ''}`
         }
         aria-disabled={!check.ok}
@@ -591,7 +635,7 @@ export function SigilMaster() {
               {fx?.mode === 'polish' && renderFxLayer(fx)}
               <div className="sigil-summary-main">
                 {/* 強化等級跟著名稱走，與左欄清單、背包、裝備欄一致 */}
-                {item.name}{(item.enhancement ?? 0) > 0 ? ` +${item.enhancement}` : ''}
+                <GearName item={item} />
                 <span className="sigil-summary-slot">
                   {entry?.source === 'equipped' && entry.slot
                     ? `裝備中 · ${SLOT_NAMES[entry.slot]}`
@@ -662,8 +706,8 @@ export function SigilMaster() {
                   onClick={() => { setSigilType(d.type); setResultMsg(null); }}
                 >
                   <span className="sigil-choice-dot" />
-                  {/* 突破與封印失敗不可逆（§ 46.7、§ 46.12），選單上就先標一個記號 */}
-                  {d.type === 'enhance' || d.type === 'seal' ? '⚠ ' : ''}{info.name}
+                  {/* 突破、封印、刪除、腐化不可逆，選單上就先標一個記號 */}
+                  {IRREVERSIBLE_SIGILS.has(d.type) ? '⚠ ' : ''}{info.name}
                   <span className="sigil-choice-count">×{owned}</span>
                 </button>
               );
@@ -676,8 +720,9 @@ export function SigilMaster() {
       </div>
 
       <div className="sigil-footer">
+        {/* 腐化裝備：按鈕旁不放任何文字（§ 46.15） */}
         <span className={`sigil-footer-msg${blocked ? ' is-error' : ''}`}>
-          {blocked ?? resultMsg ?? ''}
+          {item?.isCorrupted ? '' : blocked ?? resultMsg ?? ''}
         </span>
         <button className="sigil-apply" onClick={handleApply} disabled={blocked != null}>
           使用{display.name}

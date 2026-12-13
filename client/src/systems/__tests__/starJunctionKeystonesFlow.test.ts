@@ -16,7 +16,8 @@ import { CLASS_BASE_ATTRIBUTES } from '../../models/character';
 import type { ActiveEffect } from '../../models/effect';
 import type { Skill } from '../../models/skill';
 
-const ks = (i: number, k: number) => `risk${i}-keystone${k}`;
+/** 外緣節點：疾風之心（星座）、嗜血之星、燃魔之星、背水之星 */
+const KS = { gale: 'end140', bloodthirst: 'end255', manaBurn: 'end225', lastStand: 'end320' } as const;
 const MAP = { id: 'test-map', name: 'Test Map', width: 12, height: 12, spawnPoint: { x: 5, y: 5 }, autoSpawn: false, tiles: Array.from({ length: 12 }, () => Array(12).fill(0)) } as unknown as MapData;
 const zero = { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 };
 function char(starChart: string[], overrides: Partial<Character> = {}, className: ClassName = 'thief'): Character {
@@ -45,14 +46,14 @@ function attack(c: Character, skill?: Skill) {
 beforeEach(() => { vi.spyOn(Math, 'random').mockReturnValue(0.5); });
 afterEach(() => { vi.restoreAllMocks(); });
 
-describe('交界命星：實際流程', () => {
-  it('疾風：普攻間隔變短（攻速 +15%）', () => {
-    expect(getPlayerAttackInterval([], [], char([ks(2, 0)]))).toBe(Math.floor(1200 / 1.15));
+describe('外緣命星與星座：實際流程', () => {
+  it('疾風之心：普攻間隔變短（攻速 +8%）', () => {
+    expect(getPlayerAttackInterval([], [], char([KS.gale]))).toBe(Math.floor(1200 / 1.08));
     expect(getPlayerAttackInterval([], [], char([]))).toBe(1200);
   });
 
   it('嗜血：普攻命中後依傷害 5% 回血', () => {
-    const c = char([ks(4, 0)], { hp: 100 }, 'priest');
+    const c = char([KS.bloodthirst], { hp: 100 }, 'priest');
     const r = attack(c);
     const dealt = r.damages[0].damage;
     expect(useGameStore.getState().character!.hp).toBe(100 + Math.floor(dealt * 0.05));
@@ -60,7 +61,7 @@ describe('交界命星：實際流程', () => {
 
   it('嗜血：技能命中後依傷害 5% 回血', () => {
     const fireball = instantiateFromTemplate('fireball', 0)!;
-    const c = char([ks(4, 0)], { hp: 100 }, 'elementalist');
+    const c = char([KS.bloodthirst], { hp: 100 }, 'elementalist');
     const r = attack(c, fireball);
     const dealt = r.damages[0].damage;
     expect(useGameStore.getState().character!.hp).toBe(100 - (fireball.hpCost ?? 0) + Math.floor(dealt * 0.05));
@@ -78,7 +79,7 @@ describe('交界命星：實際流程', () => {
     };
     const plain = drink([]);
     expect(plain).toBeGreaterThan(0);
-    expect(drink([ks(4, 0)])).toBe(Math.floor(plain * 0.8));
+    expect(drink([KS.bloodthirst])).toBe(Math.floor(plain * 0.8));
   });
 
   it('嗜血：聖域的每秒回血照常', () => {
@@ -95,21 +96,21 @@ describe('交界命星：實際流程', () => {
       return useGameStore.getState().character!.hp;
     };
     expect(tickWith([])).toBeGreaterThan(50);
-    expect(tickWith([ks(4, 0)])).toBe(tickWith([]));
+    expect(tickWith([KS.bloodthirst])).toBe(tickWith([]));
   });
 
   it('燃魔：施放技能的傷害 ×1.15', () => {
     const fireball = instantiateFromTemplate('fireball', 0)!;
     const plain = attack(char([], {}, 'elementalist'), fireball).damages[0].damage;
-    const burned = attack(char([ks(3, 1)], {}, 'elementalist'), fireball).damages[0].damage;
+    const burned = attack(char([KS.manaBurn], {}, 'elementalist'), fireball).damages[0].damage;
     expect(burned).toBe(Math.max(1, Math.floor(plain * 1.15)));
   });
 
   it('背水：低血時普攻傷害提高', () => {
-    const maxHp = getMaxHp(char([ks(0, 1)]), []);
-    const full = attack(char([ks(0, 1)], { hp: maxHp })).damages[0].damage;
-    const low = attack(char([ks(0, 1)], { hp: Math.floor(maxHp * 0.2) })).damages[0].damage;
+    const maxHp = getMaxHp(char([KS.lastStand]), []);
+    const full = attack(char([KS.lastStand], { hp: maxHp })).damages[0].damage;
+    const low = attack(char([KS.lastStand], { hp: Math.floor(maxHp * 0.2) })).damages[0].damage;
     expect(low).toBeGreaterThan(full);
-    expect(getEffectiveMaxHp(char([ks(0, 1)]), {}, [])).toBe(maxHp);
+    expect(getEffectiveMaxHp(char([KS.lastStand]), {}, [])).toBe(maxHp);
   });
 });

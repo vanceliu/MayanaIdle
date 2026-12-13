@@ -464,9 +464,9 @@ BuffBar 內獨立一列的狀態倒數，見 `24-buff-debuff.md` § 24.8.6。
 特色：
 
 - 沒有 MP（最大 MP 0）；職業魔法消耗怒氣（`23-class-magic.md` § 23.9）
-- 裝備同騎士，可拿盾；職業小盤 Lv30 開放雙持（`06-equipment.md` § 6.4、`21-combat-formula.md` § 21.3）
+- 裝備同騎士，可拿盾；職業盤 Lv30 開放雙持（`06-equipment.md` § 6.4、`21-combat-formula.md` § 21.3）
 - 取得的裝備抽到 MP 類詞綴或隨機技能時重抽；另有戰士專屬詞綴（`07-affix.md` § 7.4、§ 7.6）
-- 與 season2 星盤同時開放（`56a-star-chart-1.0.0-draft.md`）
+- 與 season2 星盤同時開放（`56-star-chart.md`）
 
 技能學習規則：
 

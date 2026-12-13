@@ -68,12 +68,12 @@ const pickAffix = (label: string) => fireEvent.click(screen.getByText(label));
 const apply = (name: string) => fireEvent.click(screen.getByRole('button', { name: `使用${name}` }));
 
 describe('印記選單（`13-town.md` § 13.13.1）', () => {
-  it('依操作性質兩兩成對排列，且預設停在精鍊印記', () => {
+  it('依操作性質兩兩成對排列、刺針不列，且預設停在精鍊印記', () => {
     setup(gear([{ type: 'attack_power', tier: 3, value: 9 }]), [{ name: '精鍊印記', amount: 1 }]);
     const labels = [...document.querySelectorAll('.sigil-choice')].map(
       el => el.textContent?.replace(/[⚠\s]|×\d+/g, '') ?? '',
     );
-    expect(labels).toEqual(['精鍊印記', '突破印記', '刺針印記', '重刻印記', '混沌印記', '工藝印記', '新增印記', '封印印記']);
+    expect(labels).toEqual(['精鍊印記', '突破印記', '重刻印記', '混沌印記', '工藝印記', '新增印記', '封印印記', '刪除印記', '腐化印記']);
 
     // 預設不可停在突破印記 —— 失敗會把詞綴打回 T1
     const selected = document.querySelector('.sigil-choice.is-selected');

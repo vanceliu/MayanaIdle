@@ -7,14 +7,13 @@ import { createRoot } from 'react-dom/client';
 import { StarChartBoard, type StarBoardData } from '../src/components/StarChartBoard';
 import { StarChartSummary } from '../src/components/StarChartPanel';
 import {
-  KEYSTONE_CAP, exceedsKeystoneCap, normalizeStarAllocation, setActiveStarBoard, starNodeById, starPathTo, starRefundCostPerPoint, starRefundSet,
+  KEYSTONE_CAP, exceedsKeystoneCap, normalizeStarAllocation, starNodeById, starPathTo, starRefundCostPerPoint, starRefundSet,
 } from '../src/models/starChart';
 import {
-  STAR_V2_CLASSES, STAR_V2_CLASS_NAMES_ZH, STAR_V2_UNLOCK_LEVEL, buildClassStarBoard, buildCommonStarBoard, buildStarBoardV2, starV2Points, starV2StartId,
+  STAR_V2_CLASSES, STAR_V2_UNLOCK_LEVEL, buildClassStarBoard, buildCommonStarBoard, starV2Points, starV2StartId,
 } from '../src/models/starBoardV2';
-import type { ClassName } from '../src/models/character';
+import { CLASS_NAMES_ZH, type ClassName } from '../src/models/character';
 
-setActiveStarBoard(buildStarBoardV2());
 const COMMON: StarBoardData = buildCommonStarBoard();
 const CLASS_BOARDS = Object.fromEntries(STAR_V2_CLASSES.map(c => [c, buildClassStarBoard(c)])) as Record<ClassName, StarBoardData>;
 const CLASS_IDS = Object.fromEntries(STAR_V2_CLASSES.map(c => [c, new Set(CLASS_BOARDS[c].nodes.map(n => n.id))])) as Record<ClassName, Set<string>>;
@@ -89,7 +88,7 @@ function StarWindowDemo() {
     />
   );
 
-  const classLabel = `${STAR_V2_CLASS_NAMES_ZH[classId]}職業盤`;
+  const classLabel = `${CLASS_NAMES_ZH[classId]}職業盤`;
 
   return (
     <>
@@ -107,7 +106,7 @@ function StarWindowDemo() {
         ))}
         <span className="demo-label">職業</span>
         {STAR_V2_CLASSES.map(c => (
-          <button key={c} className={c === classId ? 'btn-primary' : 'btn-secondary'} onClick={() => switchClass(c as ClassName)}>{STAR_V2_CLASS_NAMES_ZH[c]}</button>
+          <button key={c} className={c === classId ? 'btn-primary' : 'btn-secondary'} onClick={() => switchClass(c as ClassName)}>{CLASS_NAMES_ZH[c]}</button>
         ))}
         <span className="demo-label">等級</span>
         {LEVELS.map(lv => (

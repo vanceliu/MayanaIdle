@@ -119,7 +119,9 @@ pre { background: var(--bg-inset); border: var(--border-width) solid var(--outli
 .star-bar { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
 .star-bar b { color: var(--text-primary); font-weight: 600; }
 .star-wrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
-.star-board { flex: 1 1 360px; max-width: 520px; aspect-ratio: 1; background: var(--bg-inset); border: var(--border-width) solid var(--outline-dark); border-radius: var(--radius-sm); }
+.star-board-box { flex: 1 1 360px; max-width: 520px; }
+.star-board-box h4 { font-size: 12px; font-weight: 500; color: var(--text-secondary); margin: 0 0 4px; }
+.star-board { aspect-ratio: 1; background: var(--bg-inset); border: var(--border-width) solid var(--outline-dark); border-radius: var(--radius-sm); }
 .star-board svg { display: block; width: 100%; height: 100%; }
 .star-sum { flex: 1 1 200px; font-size: 13px; }
 .star-sum h4 { font-size: 12px; font-weight: 500; color: var(--text-secondary); margin: 6px 0 2px; }
@@ -403,14 +405,15 @@ function starSection(star) {
   return head +
     '<div class="star-bar"><span>已用 <b>' + star.used + '</b>／' + star.total + ' 點</span>' +
     '<span>命星 <b>' + star.keystones + '</b>／' + star.keystoneCap + '</span></div>' +
-    '<div class="star-wrap"><div class="star-board" onmouseover="showStarTip(event)" onmouseout="hideTip()">' + star.svg + '</div>' +
+    '<div class="star-wrap">' + star.boards.map(b => '<div class="star-board-box"><h4>' + esc(b.title) + '</h4>' +
+      '<div class="star-board" onmouseover="showStarTip(event)" onmouseout="hideTip()">' + b.svg + '</div></div>').join('') +
     '<div class="star-sum">' + summary + '</div></div>';
 }
 
 function starLine(l) {
   const value = l.value ? '<span class="star-v">' + esc(l.value) + '</span>' : '';
   const text = l.bracket ? esc(l.text) + '(' + value + ')' : esc(l.text) + (value ? ' ' + value : '');
-  return '<li' + (l.inert ? ' class="inert"' : '') + '>' + text + (l.inert ? '（不生效）' : '') + '</li>';
+  return '<li' + (l.inert ? ' class="inert"' : '') + '>' + text + (l.inert ? '（不生效）' : '') + (l.pending ? '（尚未生效）' : '') + '</li>';
 }
 
 function starTipHtml(t) {
@@ -495,10 +498,17 @@ function itemCell(cell, i, icons) {
     (cell.amount > 1 ? '<span class="cell-count">×' + cell.amount + '</span>' : '') + '</div>';
 }
 
+/** 裝備名稱：腐化的 [腐] 紅色、損毀加標記（同遊戲 GearName，46-sigil.md § 46.15） */
+function gearNameHtml(cell) {
+  const name = esc(cell.name).replace(/\[腐\]$/, '<span style="color:var(--accent-danger)">[腐]</span>');
+  return name + (cell.enhancement ? ' +' + cell.enhancement : '') +
+    (cell.destroyed ? ' <span style="color:var(--accent-danger)">損毀</span>' : '');
+}
+
 /** 同遊戲背包 tooltip：名稱（Tier 色）＋ server 組好的各行（adminItemCells.ts） */
 function tipHtml(cell) {
   const color = esc(cell.color || 'var(--text-primary)');
-  return '<div class="tip-name" style="color:' + color + '">' + esc(cell.name) + (cell.enhancement ? ' +' + cell.enhancement : '') + '</div>' +
+  return '<div class="tip-name" style="color:' + color + '">' + gearNameHtml(cell) + '</div>' +
     cell.tip.map(l => '<div class="' + esc(l.cls || '') + '"' + (l.cls === 'tier' ? ' style="color:' + color + '"' : '') + '>' +
       l.parts.map(p => (p.cls ? '<span class="' + esc(p.cls) + '">' + esc(p.text) + '</span>' : esc(p.text))).join('') + '</div>').join('');
 }

@@ -139,11 +139,13 @@ describe('拍賣場', () => {
       expect(world.auction.mine(idOf(a))[0]).toMatchObject({ kind: 'item', itemId: SILVER_ORE, amount: 6 });
     });
 
-    it('數量不足、上架費不足、新手裝、綁定道具都擋下，且不扣費', async () => {
+    it('數量不足、上架費不足、新手裝、損毀裝備、綁定道具都擋下，且不扣費', async () => {
       const a = await enter(1, 'Alice');
       giveItem(a, SILVER_ORE, 1);
       giveItem(a, BOUND_ITEM, 1);
       const starter = await giveEquipment(a, { isStarterGear: true });
+      const destroyed = await giveEquipment(a, { isCorrupted: true, isDestroyed: true });
+      expect((await act(a, 'list', { kind: 'equipment', equipmentId: destroyed, price: gold(1) })).message).toContain('已損毀，不可上架');
 
       expect((await act(a, 'list', { kind: 'item', itemId: SILVER_ORE, amount: 2, price: gold(1) })).message).toBe('數量不足');
       expect((await act(a, 'list', { kind: 'equipment', equipmentId: starter, price: gold(1) })).ok).toBe(false);

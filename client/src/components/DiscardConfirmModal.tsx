@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useGameStore, type PendingDiscard } from '../stores/gameStore';
+import { GearName } from './common/GearName';
 
 /**
  * § 35.5.3：丟棄確認。單項（拖到地圖）預設 1，多項（多選，§ 35.1.5）預設持有量；
@@ -44,7 +45,7 @@ function DiscardSingleModal({ pending }: { pending: PendingDiscard }) {
       confirmLabel={`丟棄${stackable && amount > 1 ? ` ×${amount}` : ''}`}
     >
       <p className="discard-target">
-        {pending.name}
+        {pending.kind === 'equipment' ? <GearName item={{ name: pending.name }} /> : pending.name}
         {stackable && <span className="discard-owned">（持有 {pending.maxAmount}）</span>}
       </p>
       {stackable && (
@@ -73,7 +74,7 @@ function DiscardBatchModal({ entries }: { entries: PendingDiscard[] }) {
         {entries.map((entry, i) => (
           <li key={entryKey(entry)} className="discard-batch-row">
             <span className="discard-target">
-              {entry.name}
+              {entry.kind === 'equipment' ? <GearName item={{ name: entry.name }} /> : entry.name}
               {isStackable(entry) && <span className="discard-owned">（持有 {entry.maxAmount}）</span>}
             </span>
             {isStackable(entry) && (

@@ -252,19 +252,19 @@ describe('閃避反擊', () => {
       const counter = visuals.find(v => v.kind === 'player_attack') as Extract<typeof visuals[number], { kind: 'player_attack' }>;
       return counter.result.damages[0].damage;
     };
-    const full = counterDamage(['thief-magic6-learn', 'thief-magic6-level0', 'thief-magic6-level1']);
+    const full = counterDamage(['thief-m6-learn', 'thief-m6-o1', 'thief-m6-o2']);
     expect(full).toBeGreaterThan(3);
-    expect(counterDamage(['thief-magic6-learn'])).toBe(Math.max(1, Math.floor(full * 0.3)));
+    expect(counterDamage(['thief-m6-learn'])).toBe(Math.max(1, Math.floor(full * 0.3)));
   });
 
-  it('閃避反擊強化（`07-affix-ability.md` § 7S.5）：擲中時再追加 1 次普攻', () => {
+  it('星盤閃避反擊強化（`56-star-chart.md` § 56.5「技能延伸」）：擲中時再追加 1 次普攻', () => {
     const { instance } = setup('melee');
     const sword = {
       id: 9, templateId: 1019, name: '劍', type: 'sword', slot: 'rightHand', isTwoHanded: false,
       smallMonsterDamage: 10, largeMonsterDamage: 10, quality: 0, enhancement: 0, affixes: [], ownerId: 1, equipped: true,
-      ability: { type: 'dodge_counter_boost', params: { chance: 10 } },
     };
-    useGameStore.setState({ equippedGear: { rightHand: sword } as never });
+    const starChart = ['thief-start', 'thief-m6-learn', 'thief-m6-o1', 'thief-m6-o2', 'thief-m6-boost'];
+    useGameStore.setState({ character: { ...thief(), starChart }, equippedGear: { rightHand: sword } as never });
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const visuals = applyMonsterAttacks(instance, [{ type: 'monster_attack', monsterId: 'm1', attackType: 'melee' }]);
     expect(visuals.filter(v => v.kind === 'player_attack')).toHaveLength(2);
@@ -292,7 +292,7 @@ describe('淬毒的毒傷吃星盤等級（`56-star-chart.md` § 56.5）', () =>
 
   it('III 的毒傷高於 I', () => {
     const levelI = poisonDamage(['thief-start']);
-    const levelIII = poisonDamage(['thief-start', 'thief-magic0-level0', 'thief-magic0-level1']);
+    const levelIII = poisonDamage(['thief-start', 'thief-m0-o1', 'thief-m0-o2']);
     expect(levelIII).toBeGreaterThan(levelI);
   });
 });

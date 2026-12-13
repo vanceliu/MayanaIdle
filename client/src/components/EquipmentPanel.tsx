@@ -11,6 +11,7 @@ import { getEquipIcon } from '../models/iconMap';
 import { getEquipmentInstanceTierColor } from '../models/equipmentTier';
 import { useEquipmentTemplates } from '../hooks/useEquipmentTemplates';
 import { SkillTagText } from './SkillTagList';
+import { GearName } from './common/GearName';
 
 /** 按下到放開的位移在這個範圍內都算「點擊」（px） */
 const CLICK_SLOP = 8;
@@ -129,7 +130,6 @@ export function EquipmentPanel() {
       <div className="equipped-list">
         {SLOT_ORDER.map(slot => {
           const item = equippedGear[slot];
-          const enhancement = item?.enhancement ?? 0;
           // § 6A.8.8：素質不足的件詞綴凍結。狀態要在格子上就看得出來，
           // 不能只藏在 tooltip 裡 —— 拔掉撐住需求的那件時會連鎖，玩家得馬上看到是哪幾格
           const frozen = !!item && frozenSet.has(item);
@@ -169,7 +169,7 @@ export function EquipmentPanel() {
                       className="equip-slot-item-name"
                       style={{ color: getEquipmentInstanceTierColor(item, templates) }}
                     >
-                      {item.name}{enhancement > 0 ? ` +${enhancement}` : ''}
+                      <GearName item={item} />
                     </span>
                   </div>
                 </Tooltip>

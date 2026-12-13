@@ -2,9 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { SkillTagText, SkillTooltipTags } from '../SkillTagList';
-import { applyAbilityToSkill } from '../../models/abilitySkill';
+import { applyStarExtension } from '../../models/abilitySkill';
 import { instantiateFromTemplate } from '../../models/skillTemplate';
-import type { Ability } from '../../models/ability';
 
 const texts = (container: HTMLElement, selector: string) =>
   Array.from(container.querySelectorAll(selector)).map(e => e.textContent);
@@ -31,9 +30,9 @@ describe('技能 tooltip 標籤（`05-skill.md` § 5.5）', () => {
     expect(lists[1].textContent).toBe('流血持續傷害物理');
   });
 
-  it('隨機技能改寫後新增的標籤標黃', () => {
+  it('星盤技能延伸改寫後新增的標籤標黃', () => {
     const rain = instantiateFromTemplate('arrow-rain')!;
-    const shown = applyAbilityToSkill(rain, [{ ability: { type: 'arrow_rain_boost', params: {} } as Ability }], 'elf');
+    const shown = applyStarExtension(rain, { type: 'arrow_rain_boost', params: {} });
     const { container } = render(<SkillTooltipTags base={rain} shown={shown} />);
     expect(texts(container, '.skill-tag')).toEqual(['普攻', '物理', '弓']);
     expect(texts(container, '.skill-tag.changed')).toEqual(['普攻', '物理']);

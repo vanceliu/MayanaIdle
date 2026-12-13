@@ -1,6 +1,6 @@
 /**
  * 星盤 1.0.0 草案 A 版快照（屬性依權重分配＋全盤校正），供 demo 與 B 版比較。
- * 星盤 1.0.0 草案盤面（`docs/design/56a-star-chart-1.0.0-draft.md`）：
+ * 星盤 1.0.0 草案盤面（`docs/design/56-star-chart.md`）：
  * 共通盤六職業、依主屬性分區（力量／敏捷／智力各兩職業），職業技能線畫在各職業的小盤；兩盤共用同一份點數。
  * 目前只供 `demo/star-board-v2.html` 檢視，遊戲仍用 `starChart.ts` 的 `STAR_NODES`。
  * 數值皆為草案提案；條件型效果只有顯示，尚未接戰鬥判定。
@@ -30,7 +30,7 @@ const eff = (key: string, label: string, value: number, unit: StarEffect['unit']
 const rule = (key: string, text: string): StarEffect => ({ key, label: text, value: 0, unit: '', text });
 const attr = (a: AttrKey, n = 1) => eff(`attr:${a}`, ATTRIBUTE_NAMES_ZH[a], n);
 const hp = (n = 1) => eff('hpPct', '最大 HP', n, '%');
-/** 最大 MP%／怒氣獲得% 合併節點：有 MP 的職業得最大 MP%，戰士得怒氣獲得%（`56a-star-chart-1.0.0-draft.md` § 1） */
+/** 最大 MP%／怒氣獲得% 合併節點：有 MP 的職業得最大 MP%，戰士得怒氣獲得%（`56-star-chart.md` § 56.4） */
 const mp = (n = 1) => eff('mpPct', '最大 MP／怒氣獲得', n, '%');
 const def = (n = 1) => eff('defPct', '防禦力', n, '%');
 const hit = (n = 1) => eff('hit', '命中', n);
@@ -67,7 +67,7 @@ const BASIC_KEYS = /^(attr:|hpPct$|mpPct$|defPct$|hit$|evasion$|atkPct$|matkPct$
 const TRAVEL_ATTRS = ['STR', 'AGI', 'VIT', 'SPI', 'INT'] as const;
 const HOME_SHARE = 0.4;
 
-/** 過路點輸出%分配（`56a-star-chart-1.0.0-draft.md` § 1）：每種輸出% 的過路點數，主職業區 2/5、其他區 3/5，換掉基本數值過路點 */
+/** 過路點輸出%分配（`56-star-chart.md` § 56.6）：每種輸出% 的過路點數，主職業區 2/5、其他區 3/5，換掉基本數值過路點 */
 export let STAR_V2_TRAVEL_OFFENSE = 0;
 export const setStarV2TravelOffense = (n: number) => { STAR_V2_TRAVEL_OFFENSE = n; };
 const OFFENSE_HOME: Record<'atkPct' | 'matkPct', StarV2Class[]> = {

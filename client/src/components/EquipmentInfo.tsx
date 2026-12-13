@@ -14,6 +14,7 @@ import { getEquipIcon } from '../models/iconMap';
 import { getEquipmentTierColor, getEquipmentInstanceTierColor, getEquipmentTierLevel, getEquipmentInstanceTierLevel } from '../models/equipmentTier';
 import { SkillTagText } from './SkillTagList';
 import { equipmentStatRows, getClassDisplay, MATERIAL_NAMES } from '../models/equipmentDetail';
+import { GearName } from './common/GearName';
 
 
 
@@ -147,7 +148,7 @@ export function EquipmentDetail({ item, hint, compact, templates }: EquipmentDet
     <div className="equip-detail">
       <div className="equip-detail-name" style={{ display: 'flex', alignItems: 'center', gap: 4, color: tierColor }}>
         <GameIcon name={getEquipIcon(item.type === 'armor' ? item.slot : item.type)} size={16} color={tierColor} />
-        {item.name} {enhancement > 0 ? `+${enhancement}` : ''}
+        <GearName item={item} showEnhancement={false} /> {enhancement > 0 ? `+${enhancement}` : ''}
       </div>
       {!compact && <div className="equip-detail-slot">{SLOT_NAMES[item.slot]}{item.isTwoHanded ? '（雙手）' : ''}</div>}
       {!compact && tierLevel > 0 && (

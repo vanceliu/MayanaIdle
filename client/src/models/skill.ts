@@ -1,10 +1,13 @@
-import type { StatModifier } from './effect';
+import type { ActiveEffect, StatModifier } from './effect';
 import { hasSkillRage } from './rage';
 
 export type SkillTarget = 'single' | 'aoe';
 /** `passive`：學會即生效，不可施放、不進快捷列與天賦（`23-class-magic.md` § 23.7 閃避反擊） */
 export type SkillType = 'attack' | 'heal' | 'buff' | 'passive';
 export type SkillElement = 'fire' | 'ice' | 'wind' | 'earth' | 'light' | 'dark' | 'none';
+
+/** `requiredWeaponType` 的特殊值：手持任一近戰武器（非遠程，`models/equipment.ts` 的 `isRangedWeapon`） */
+export const MELEE_WEAPON_REQUIREMENT = 'melee';
 
 export interface SkillDebuffDef {
   category: string;
@@ -111,14 +114,31 @@ export interface Skill {
   dash?: boolean;
   /** 找不到突進落點時原地施放（`07-affix-ability.md` § 7S.5 神聖懲擊強化） */
   dashOptional?: boolean;
-  /** 直接傷害 ×(1 + X%)，作用於最終傷害（§ 7S.5 職業池） */
+  /** 直接傷害 ×(1 + X%)，作用於最終傷害（星盤技能延伸） */
   abilityDamagePercent?: number;
   /** 施放後下一次攻擊技能傷害 +X%（§ 7S.5 精神匯聚強化） */
   nextAttackBonusPercent?: number;
   /** `applyDebuff` 的 DoT 改為施放當下一次打出 N 跳（§ 7S.5 冰霧強化）：不吃防禦、不爆擊 */
   instantDotTicks?: number;
-  /** `applyDebuff` 同時套到主目標 N 格內的其他怪（§ 7S.5 挑釁怒吼擴散） */
+  /** 護盾被打破時對自身周圍的怪造成傷害（星盤聖光反擊），寫進 buff 的 `shieldBreakBurst` */
+  shieldBreakBurst?: { power: number; radius: number; element: string };
+  /** 治癒改為持續回復：`ticks` 秒內每秒回復，總量 ×`scale`（星盤持續治癒） */
+  healOverTime?: { ticks: number; scale: number };
+  /** 施放時扣有效最大 MP 的 %、回復有效最大 HP 的 %（星盤魔血轉換） */
+  selfMpCostPercent?: number;
+  hpRestorePercent?: number;
+  /** 迴避成功時取得「下一次攻擊必定爆擊」（星盤影返；取代閃避反擊的反擊） */
+  dodgeGrantsCrit?: boolean;
+  /** 走普攻公式的技能改用的攻擊元素（星盤審判之錘：維持光屬性） */
+  physicalElement?: string;
+  /** 施放後加回的 MP（星盤法力循環，`resolveSkill` 依 buff 算出） */
+  mpRefund?: number;
+  /** 施放瞬間，冷卻中的其他技能剩餘冷卻 −X%（星盤時間扭曲） */
+  cooldownCutPercent?: number;
+  /** `applyDebuff` 同時套到主目標 N 格內的其他怪（§ 7S.5 挑釁怒吼擴散；星盤震盪盾擊、撕裂） */
   debuffSpreadRadius?: number;
+  /** 突進落地時，落點 `radius` 格內的其他怪受主目標該次傷害 `percent`% 並減速（星盤衝鋒震地）；不判定命中、爆擊、防禦 */
+  landingSplash?: { radius: number; percent: number; slowPercent: number; slowMs: number };
   /** 出手前往主目標反方向後退的格數；退不了照常出手（§ 3.6 後退） */
   retreat?: number;
   /** 自身中心隨機多擊：N 下逐下從 `aoeRadius` 內活著的怪取後放回抽 1 隻（§ 3.4） */
@@ -146,8 +166,17 @@ export interface Skill {
   rageMin?: number;
   /** 怒氣獲得：buff 於施放時、攻擊於命中任一目標時（§ 23.9 戰吼、怒擊） */
   rageGain?: number;
-  /** 每消耗 1 點怒氣給的攻擊力 %（§ 23.9 狂暴） */
-  rageAtkPercentPerPoint?: number;
+  /** 每消耗 1 點怒氣給的 buff 加成（§ 23.9 狂暴：攻擊力 %）；`rageBonusStat` 省略為攻擊力 % */
+  rageBonusPerPoint?: number;
+  rageBonusStat?: string;
+  /** buff 持續期間每秒怒氣 +X（星盤戰吼怒氣分支） */
+  ragePerSecond?: number;
+  /** buff 持續期間獲得的怒氣 +X%（星盤狂暴怒氣分支） */
+  rageGainBonusPercent?: number;
+  /** 每下每命中 1 隻怒氣 +X（星盤旋風斬怒氣分支） */
+  rageGainPerTarget?: number;
+  /** 每消耗 1 點怒氣傷害 +X%（星盤斬殺怒氣分支） */
+  rageDamagePerPoint?: number;
   /** 引導：施放後共打 N 下、每 `channelIntervalMs` 一下，期間不能普攻與施放其他技能（§ 23.9 旋風斬） */
   channelTicks?: number;
   channelIntervalMs?: number;
@@ -161,6 +190,7 @@ export interface Skill {
 
 export const WEAPON_TYPE_LABELS: Record<string, string> = {
   bow: '弓',
+  melee: '近戰武器',
   sword: '劍',
   dagger: '匕首',
   axe: '斧',
@@ -310,14 +340,33 @@ export function resolveSelfHpCost(skill: Pick<Skill, 'selfHpCostPercent' | 'hpCo
 
 /** 施放後的 MP：扣消耗、加瞬間回復，夾在 0 與有效最大 MP 之間 */
 export function resolveMpAfterSelfCast(
-  skill: Pick<Skill, 'mpCost' | 'mpRestorePercent'>, mp: number, effectiveMaxMp: number,
+  skill: Pick<Skill, 'mpCost' | 'mpRestorePercent' | 'mpRefund' | 'selfMpCostPercent'>, mp: number, effectiveMaxMp: number,
 ): number {
   const restore = Math.floor(effectiveMaxMp * (skill.mpRestorePercent ?? 0) / 100);
-  return Math.min(effectiveMaxMp, Math.max(0, mp - skill.mpCost) + restore);
+  const selfCost = Math.floor(effectiveMaxMp * (skill.selfMpCostPercent ?? 0) / 100);
+  return Math.min(effectiveMaxMp, Math.max(0, mp - skill.mpCost - selfCost) + restore + (skill.mpRefund ?? 0));
+}
+
+/** 星盤持續治癒：治癒量 × 倍率，分成每秒一跳的持續回復 buff */
+export function healOverTimeEffect(skill: Skill, heal: number, now: number): ActiveEffect {
+  const { ticks, scale } = skill.healOverTime!;
+  const perTick = Math.max(1, Math.floor(heal * scale / ticks));
+  return {
+    id: `buff-${skill.id}-hot-${now}`, sourceSkillId: skill.id, sourceSkillName: skill.name, category: `${skill.id}-hot`,
+    type: 'buff', target: 'player', startTime: now, duration: ticks * 1000, tags: [], name: skill.name,
+    description: `${ticks} 秒內每秒回復 ${perTick} HP`, hot: { amount: perTick, interval: 1000 },
+  };
+}
+
+/** 施放後的瞬間回血（星盤魔血轉換）：有效最大 HP × %，夾在有效最大 HP 之內 */
+export function resolveHpRestoreOnSelfCast(skill: Pick<Skill, 'hpRestorePercent'>, hp: number, effectiveMaxHp: number): number {
+  if (!skill.hpRestorePercent) return hp;
+  return Math.max(hp, Math.min(effectiveMaxHp, hp + Math.floor(effectiveMaxHp * skill.hpRestorePercent / 100)));
 }
 
 /** `hp` 有給時一併檢查自身 HP 消耗的「血量不足」；`rage` 為施放者當下怒氣（§ 23.9） */
 export function canUseSkill(skill: Skill, mp: number, now: number, cooldownReductionPercent: number = 0, hp?: number, rage: number = 0): boolean {
+  if (skill.type === 'passive') return false;
   if (hp !== undefined && isSkillHpBlocked(skill, hp)) return false;
   return mp >= skill.mpCost && hasSkillRage(skill, rage) && isSkillReady(skill, now, cooldownReductionPercent);
 }

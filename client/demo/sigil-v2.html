@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>印記調整 Demo — MayanaIdle</title>
+<!--
+  印記調整預覽（`46-sigil.md` § 46.2／§ 46.13／§ 46.14、`13-town.md` § 13.13）：
+  印記選單（刺針停用、刪除印記、腐化效果未定）、刪除印記確認訊息、兌換數量。
+
+  用 Vite dev server 開：`npm run dev` 後開
+  http://localhost:5173/MayanaIdle/demo/sigil-v2.html
+
+  .demo-* 只是這頁的排版與候選樣式；其餘直接用 App.css 的 `.sigil-*`。
+-->
+<link rel="stylesheet" href="../src/App.css">
+<style>
+/* ═══════════ 這頁專用的排版 ═══════════ */
+body {
+  margin: 0;
+  padding: 24px;
+  background: var(--bg-deepest);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+.demo-title { font-family: var(--font-display); color: var(--accent-primary); margin: 0 0 4px; }
+.demo-note { color: var(--text-dim); font-size: var(--fs-sm); margin: 0 0 16px; line-height: 1.8; }
+.demo-bar {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  background: var(--bg-panel); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 20px;
+  font-size: var(--fs-sm);
+}
+.demo-bar button, .demo-reset {
+  padding: 6px 14px; background: var(--bg-card); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer;
+  font-size: var(--fs-sm);
+}
+.demo-bar button.active { border-color: var(--accent-gold); color: var(--accent-gold); }
+.demo-sep { width: 1px; align-self: stretch; background: var(--border-subtle); }
+.demo-reset { align-self: flex-start; }
+.demo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 560px)); gap: 16px; }
+.demo-card {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  background: var(--bg-panel); border: 1px solid var(--border);
+  border-radius: var(--radius-md); padding: 12px 14px;
+}
+.demo-card h2 { font-family: var(--font-display); font-size: var(--fs-md); color: var(--accent-gold); margin: 0; }
+.demo-card > p.demo-desc { color: var(--text-dim); font-size: var(--fs-xs); margin: 0; line-height: 1.6; }
+.demo-panel { height: auto; max-height: none; }
+
+/* ═══════════ 候選樣式（定案後搬進 App.css） ═══════════ */
+/* 刪除印記：會被抽到的詞綴加框 */
+.sigil-affix-row.demo-candidate { outline: 1px dashed var(--sigil-color, #94A3B8); outline-offset: -2px; }
+/* 腐化裝備名稱後的 [腐]、損毀標記 */
+.gear-corrupted-suffix { color: var(--accent-danger); margin-left: 2px; }
+.gear-destroyed-tag {
+  margin-left: 6px; font-size: var(--fs-xs); color: var(--accent-danger);
+  border: 1px solid var(--accent-danger); border-radius: 3px; padding: 0 4px;
+}
+.gear-destroyed-note { color: var(--accent-danger); }
+.demo-force { display: flex; gap: 6px; align-items: center; font-size: var(--fs-sm); color: var(--text-secondary); }
+.demo-force select { background: var(--bg-inset); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 2px 6px; }
+/* 兌換數量：一整行，與手續費列同一組按鈕 */
+.demo-qty-row { grid-template-columns: none; }
+</style>
+</head>
+<body>
+  <h1 class="demo-title">印記調整</h1>
+  <p class="demo-note">
+    1. 印記選單：刺針不顯示；新增刪除印記、腐化印記（都加 ⚠）。<br>
+    2. 刪除印記：按「使用刪除印記」跳出確認訊息，列出可能被刪的詞綴；確定後真的會刪一條。<br>
+    3. 腐化印記：確認訊息列出各類機率與「不能再用印記、可能損毀」；確定後真的會腐化（上方可指定結果類別方便預覽）。
+       腐化後名稱接紅色 [腐]，所有印記都不能再用；損毀的另標「損毀」與「無法裝備，只能賣商店 100G」。按「還原裝備」重來。<br>
+    4. 兌換印記：新增「兌換數量」，材料與手續費依數量倍增；材料列與手續費同樣是整行 −10／−／＋／＋10／填滿（已定案 B）。
+  </p>
+  <div id="root"></div>
+  <script type="module" src="./sigilV2Demo.tsx"></script>
+</body>
+</html>

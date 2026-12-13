@@ -5,6 +5,7 @@ import type { CraftPrerequisiteCandidate, CraftSourceKind } from '../../systems/
 import { GameIcon } from '../GameIcon';
 import { Tooltip } from '../Tooltip';
 import { EquipmentDetail } from '../EquipmentInfo';
+import { GearName } from '../common/GearName';
 
 /** 製作來源的顯示名稱（`06-equipment-acquire.md` § 6A.3「取用來源」） */
 export const CRAFT_SOURCE_LABEL: Record<CraftSourceKind, string> = { bag: '背包', personal: '個人倉庫', shared: '帳號倉庫' };
@@ -16,7 +17,7 @@ export function PrereqName({ item, templates }: { item: EquipmentInstance; templ
     <Tooltip position="right" content={<EquipmentDetail item={item} />}>
       <span className="bs-prereq-name" style={{ color }}>
         <GameIcon name={getEquipIcon(item.type === 'armor' ? item.slot : item.type)} size={14} color={color} />
-        {item.name}{item.enhancement > 0 ? ` +${item.enhancement}` : ''}
+        <GearName item={item} />
       </span>
     </Tooltip>
   );

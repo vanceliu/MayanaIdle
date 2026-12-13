@@ -137,13 +137,13 @@ describe('畫面', () => {
   });
 
   it('印記師：詞綴洞列在前，封印詞綴排在洞下面，且不可再被指定', () => {
-    setup(sword([FOUR[1], FOUR[2], { ...FOUR[0], sealed: true }]), { 148: 1 });
+    setup(sword([FOUR[1], FOUR[2], { ...FOUR[0], sealed: true }]), { 149: 1 });
     render(<SigilMaster />);
     const rows = [...document.querySelectorAll('.sigil-affix-row')];
     expect(rows.map(r => r.querySelector('.affix-tag')?.textContent)).toEqual([
       '爆擊率 T3', '爆擊傷害 T2', '空洞', '空洞', '(封) 攻擊力 T4',
     ]);
-    fireEvent.click(screen.getByRole('button', { name: /刺針印記/ }));
+    fireEvent.click(screen.getByRole('button', { name: /重刻印記/ }));
     expect(rows[4].getAttribute('aria-disabled')).toBe('true');
   });
 

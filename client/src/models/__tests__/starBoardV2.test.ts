@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { STAR_V2_CLASSES, buildClassStarBoard, buildStarBoardV2, starV2StartId } from '../starBoardV2';
 import {
-  STAR_NODES, activeStarBoard, normalizeStarAllocation, planStarChart, setActiveStarBoard, starNodeById, starPathTo, starRefundSet,
+  activeStarBoard, normalizeStarAllocation, planStarChart, starNodeById, starPathTo, starRefundSet,
 } from '../starChart';
 import { CLASS_SKILLS } from '../classSkills';
 import { summarizeStarChart } from '../starDisplay';
@@ -71,11 +71,8 @@ describe('職業小盤技能線', () => {
   });
 });
 
-describe('使用中盤面切到 season2', () => {
-  beforeAll(() => setActiveStarBoard(V2));
-  afterAll(() => setActiveStarBoard(null));
-
-  it('配點判定、路徑、退點都讀使用中盤面', () => {
+describe('遊戲盤面（整份盤面）', () => {
+  it('配點判定、路徑、退點讀整份盤面', () => {
     expect(activeStarBoard().nodes).toHaveLength(V2.nodes.length);
     expect(starNodeById('warrior-dual')?.name).toBe('雙持');
     const start = new Set(['warrior-start']);
@@ -90,16 +87,9 @@ describe('使用中盤面切到 season2', () => {
 
   it('加成合計：機制型效果列在「效果」，命星的併入命星；他職業的標不生效', () => {
     const own = summarizeStarChart(['warrior-start', 'warrior-dual', 'warrior-dual-bonus', 'warrior-dual-strike', 'warrior-m0-learn', 'warrior-m0-rage'], 'warrior');
-    expect(own.rules).toEqual(['左手可裝備單手武器（雙持）', '不加攻擊力，改為持續期間每秒怒氣 +—']);
-    expect(own.keystones).toEqual([{ name: '雙刃之星', flags: ['雙持時每次出手左右手同時攻擊，兩把各結算一次', '取消雙持攻速 +10%；每把傷害 ×—%'] }]);
+    expect(own.rules).toEqual(['左手可裝備單手武器（雙持）', '戰吼・怒氣：不加攻擊力，改為持續期間每秒獲得怒氣']);
+    expect(own.keystones).toEqual([{ name: '雙刃之星', flags: ['雙持時每次出手左右手同時攻擊，兩把各結算一次', '取消雙持攻速加成；每把傷害降低'] }]);
     expect(own.stats.every(r => r.value !== 0)).toBe(true);
-    expect(summarizeStarChart(['warrior-m0-rage'], 'knight').rules).toEqual(['不加攻擊力，改為持續期間每秒怒氣 +—（不生效）']);
-  });
-
-  it('切回現行盤面', () => {
-    setActiveStarBoard(null);
-    expect(activeStarBoard().nodes).toBe(STAR_NODES);
-    expect(starNodeById('warrior-dual')).toBeUndefined();
-    setActiveStarBoard(V2);
+    expect(summarizeStarChart(['warrior-m0-rage'], 'knight').rules).toEqual(['戰吼・怒氣：不加攻擊力，改為持續期間每秒獲得怒氣（不生效）']);
   });
 });

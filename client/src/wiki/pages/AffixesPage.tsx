@@ -27,11 +27,34 @@ import {
   SIGIL_EXCHANGE_FEE_COUNT,
   getSigilDefinition,
 } from '../../models/sigil';
-import { CRAFTED_GEAR_SUFFIX, MIMIC_GEAR_SUFFIX, UNIQUE_CRAFTED_GEAR_SUFFIX } from '../../models/equipment';
+import {
+  AFFIX_COUNT_CHANGE_WEIGHTS,
+  CORRUPTION_NEW_AFFIX_TIER_WEIGHTS,
+  CORRUPTION_QUALITY_RANGE,
+  CORRUPTION_TIER_TARGETS,
+  CORRUPTION_WEIGHTS,
+  type CorruptionKind,
+} from '../../models/corruption';
+import {
+  CORRUPTED_GEAR_SUFFIX, CRAFTED_GEAR_SUFFIX, DESTROYED_GEAR_SELL_PRICE, MIMIC_GEAR_SUFFIX, UNIQUE_CRAFTED_GEAR_SUFFIX,
+} from '../../models/equipment';
 import '../components/WikiTable.css';
 import { UniqueAffixSection } from '../components/UniqueAffixTable';
 import { AffixCategoryList, AffixTierTables } from '../components/AffixCategoryView';
 import { AbilitySection } from '../components/AbilityTable';
+
+const tierOdds = (weights: Readonly<Record<number, number>>) =>
+  Object.entries(weights).map(([tier, w]) => `T${tier} ${w}%`).join('、');
+
+/** 腐化印記各類效果的說明（`46-sigil.md` § 46.15），數字一律讀 `models/corruption.ts` */
+const CORRUPTION_KIND_TEXT: Record<CorruptionKind, { name: string; effect: string }> = {
+  extreme: { name: '數值極值', effect: '整件同一方向，各 50% 全部推到最好或最差：詞綴（含封印）推到該 Tier 區間的上限／下限，元素侵蝕每跳傷害、隨機技能、T7 獨有詞綴一併推到端點；額外屬性、特殊詞綴不變' },
+  quality: { name: '品質重抽', effect: `品質變成 ${CORRUPTION_QUALITY_RANGE[0]}~${CORRUPTION_QUALITY_RANGE[1]}%（均等，可超過工藝印記的上限）` },
+  affixCount: { name: '詞綴增減', effect: `四種各 ${AFFIX_COUNT_CHANGE_WEIGHTS.sealAdd}%：新增一條封印詞綴（已有就沒事）、刪除封印詞綴（沒有就沒事）、空洞新增一條詞綴（沒空洞就沒事）、隨機刪除一條詞綴（含封印、特殊、額外屬性）。新抽詞綴 ${tierOdds(CORRUPTION_NEW_AFFIX_TIER_WEIGHTS)}` },
+  tier: { name: 'Tier 變更', effect: `隨機挑一條詞綴（含封印），各 50% 變成 T${CORRUPTION_TIER_TARGETS[0]} 或 T${CORRUPTION_TIER_TARGETS[1]}，數值重抽；挑到額外屬性或特殊詞綴就沒事` },
+  chaos: { name: '混沌', effect: '同混沌印記：重抽填滿所有詞綴洞，封印詞綴保留' },
+  destroy: { name: '損毀', effect: '裝備損毀（見下方）' },
+};
 
 /**
  * 詞綴 wiki 頁（`43-wiki-system.md` § 4.2.1）。
@@ -89,13 +112,13 @@ export function AffixesPage() {
           </li>
           <li>
             <strong>封印詞綴</strong>名稱前標 <strong>(封)</strong>，<strong>不佔詞綴洞</strong>，列在詞綴洞下面：效果與原詞綴相同、吃品質，
-            但<strong>任何印記都動不了它</strong>（混沌重抽時保留，刺針／重刻／精鍊／突破不能指定）。一件最多 {MAX_SEALED_AFFIXES} 條，可與 T7 獨有詞綴並存
+            但<strong>任何印記都動不了它</strong>（混沌重抽時保留，重刻／精鍊／突破不能指定，刪除也不會抽到）。一件最多 {MAX_SEALED_AFFIXES} 條，可與 T7 獨有詞綴並存
             ——一件裝備最多 {AFFIX_SOCKETS} 條詞綴＋1 條 (封)＋T7 的 1 條 (獨)。
           </li>
           <li>詞綴數值受裝備品質放大（額外屬性除外）：百分比詞綴 floor(數值 × (1 + 品質% / 100) × 10) ÷ 10，固定值 floor(數值 × (1 + 品質% / 100))。</li>
           <li>詞綴依部位分類，每類有自己的詞綴池與階級表，同一種詞綴在不同分類的數值範圍可能不同（見〈詞綴一覽〉）。</li>
           <li>
-            <strong>舊詞綴</strong>：不在所屬分類詞綴池內的詞綴照常生效，但<strong>不能用精鍊、突破、重刻</strong>，只能用刺針或混沌換掉；
+            <strong>舊詞綴</strong>：不在所屬分類詞綴池內的詞綴照常生效，但<strong>不能用精鍊、突破、重刻</strong>，只能用混沌換掉或刪除印記刪掉；
             印記師以「舊」標示。
           </li>
           <li>精鍊印記的升階上限為 <strong>T{DEFAULT_MAX_AFFIX_TIER}</strong>；T6 來自一般怪掉落原生、T5／T6 製作品、突破印記，以及混沌／新增印記的小機率；T7 只有 Boss／獨特魔物掉落與突破印記。</li>
@@ -236,7 +259,8 @@ export function AffixesPage() {
         <p style={noteStyle}>
           印記在城鎮的<strong>印記師</strong>使用，詞綴的升階、重骰與裝備品質都在這裡，不影響強化等級（+N）；
           一次消耗印記 ×1，只有工藝印記另收 {POLISH_SIGIL_GOLD_COST.toLocaleString()}G。
-          新手裝、{CRAFTED_GEAR_SUFFIX}／{UNIQUE_CRAFTED_GEAR_SUFFIX} 製作品與 {MIMIC_GEAR_SUFFIX} 擬態品不可使用任何印記。
+          新手裝不可使用任何印記；{CRAFTED_GEAR_SUFFIX}／{UNIQUE_CRAFTED_GEAR_SUFFIX} 製作品與 {MIMIC_GEAR_SUFFIX} 擬態品只能用腐化印記；
+          腐化後的裝備（名稱接紅色 {CORRUPTED_GEAR_SUFFIX}）不能再用任何印記。
           <br />
           升階的兩種印記在印記師是<strong>各自獨立的選項</strong>，守備範圍不重疊：
           取得管道上限以內用<strong>精鍊印記</strong>（必定成功），T5／T6 才輪到<strong>突破印記</strong>。
@@ -256,15 +280,45 @@ export function AffixesPage() {
           {100 - Math.round(SEAL_SIGIL_SUCCESS_RATE * 100)}% 失敗時那條詞綴<strong>連同詞綴洞一起毀壞</strong>（例：4 條變 3 條、洞也剩 3 個），印記照樣消耗。
           特殊詞綴與額外屬性也能封印。
           <br />
-          混沌、刺針與新增在城鎮使用，沒有區域等級可查，特殊詞綴改依<strong>角色等級</strong>套用上表的機率與門檻。
-          混沌／刺針／重刻／突破／新增／封印只在 Lv.31 以上區域的怪物與 Boss 掉落；精鍊與工藝印記走全區域掉落。
+          <strong>刪除印記</strong>對整件裝備使用：從洞裡的詞綴（含特殊詞綴、額外屬性、舊詞綴）隨機刪除一條，封印詞綴不會被刪；
+          刪除後洞空出來，可再用新增印記補。沒有可刪的詞綴時不能用；使用前會跳確認訊息。
+          <br />
+          混沌與新增在城鎮使用，沒有區域等級可查，特殊詞綴改依<strong>角色等級</strong>套用上表的機率與門檻。
+          混沌／重刻／突破／新增／封印／腐化／刪除只在 Lv.31 以上區域的怪物與 Boss 掉落；精鍊與工藝印記走全區域掉落。刺針印記停用中，不掉落也不能使用。
           <br />
           <strong>印記兌換</strong>（印記師「兌換印記」分頁）：
           {SIGIL_EXCHANGE_TYPES.map(t => getSigilDefinition(t).name).join('／')}任意混搭 {SIGIL_EXCHANGE_INPUT_COUNT} 個，
           加上手續費{SIGIL_EXCHANGE_FEE_TYPES.map(t => getSigilDefinition(t).name).join('＋')}合計 {SIGIL_EXCHANGE_FEE_COUNT} 個，
-          換指定的 1 個，必定成功、不收金幣。
+          換指定的 1 個，必定成功、不收金幣；可一次換多個，材料與手續費依個數倍增。
           <br />
           印記<strong>不佔背包格也不計負重</strong>，收在背包底部的「印記」抽屜裡，撿再多都不會擠到背包。
+        </p>
+
+        <h3 style={headingStyle}>腐化印記</h3>
+        <p style={noteStyle}>
+          對整件裝備使用，必定生效：隨機發生下表其中一類效果，之後裝備變成<strong>腐化裝備</strong>，名稱接紅色 {CORRUPTED_GEAR_SUFFIX}，
+          <strong>不能再用任何印記</strong>，也不能當裝備附著的目標或材料；強化卷軸、技能更換、拆解、販賣、拍賣照常。
+          新手裝與商店裝不能腐化，{CRAFTED_GEAR_SUFFIX}／{UNIQUE_CRAFTED_GEAR_SUFFIX}／{MIMIC_GEAR_SUFFIX} 與 T7 都可以。使用前會跳確認訊息。
+        </p>
+        <div className="wiki-table-wrap">
+          <table className="wiki-table">
+            <thead>
+              <tr><th>效果</th><th>機率</th><th>內容</th></tr>
+            </thead>
+            <tbody>
+              {(Object.keys(CORRUPTION_WEIGHTS) as CorruptionKind[]).map(kind => (
+                <tr key={kind}>
+                  <td>{CORRUPTION_KIND_TEXT[kind].name}</td>
+                  <td className="cell-number">{CORRUPTION_WEIGHTS[kind]}%</td>
+                  <td>{CORRUPTION_KIND_TEXT[kind].effect}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p style={noteStyle}>
+          <strong>損毀裝備</strong>：不能裝備（腐化時穿在身上會自動卸回背包），只能賣給商店、一律 {DESTROYED_GEAR_SELL_PRICE}G；
+          不能拆解、拍賣、強化、技能更換、附著。
         </p>
       </section>
     </div>

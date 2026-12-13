@@ -32,9 +32,9 @@ describe('位置換算', () => {
   });
 
   it('秒數依 step 換算', () => {
-    const crystal = abilityToCrystal({ type: 'binding_arrow_boost', params: { cooldown: 1500, root: 3000 } }, ELF_BOW)!;
-    expect(crystal.positions).toEqual({ cooldown: 0.5, root: 1 });
-    expect(crystalToAbility(crystal, ELF_BOW)!.params).toEqual({ cooldown: 1500, root: 3000 });
+    const crystal = abilityToCrystal({ type: 'crit_frenzy', params: { critDamage: 20, duration: 4000 } }, ELF_BOW)!;
+    expect(crystal.positions).toEqual({ critDamage: 0.5, duration: 0.5 });
+    expect(crystalToAbility(crystal, ELF_BOW)!.params).toEqual({ critDamage: 20, duration: 4000 });
   });
 
   it('武器值參數依目標的武器值換算', () => {
@@ -43,11 +43,6 @@ describe('位置換算', () => {
     expect(crystalToAbility(crystal, T7_SWORD)!.params).toEqual({ chance: 10, damage: 28 });
   });
 
-  it('無參數技能', () => {
-    const crystal = abilityToCrystal({ type: 'arrow_rain_boost', params: {} }, ELF_BOW)!;
-    expect(crystal.positions).toEqual({});
-    expect(crystalToAbility(crystal, ELF_BOW)).toEqual({ type: 'arrow_rain_boost', params: {} });
-  });
 });
 
 describe('合併', () => {
@@ -74,7 +69,6 @@ describe('合併', () => {
 describe('套用限制與費用', () => {
   const weapon = { type: 'bonus_damage' as const, positions: { chance: 1, damage: 1 } };
   const ring = { type: 'thorns' as const, positions: { percent: 1 } };
-  const knightWeapon = { type: 'rend_boost' as const, positions: { percent: 1 } };
 
   it('武器池只套武器、飾品池只套項鍊戒指', () => {
     expect(getCrystalApplyBlock(weapon, {}, T5_SWORD)).toBeNull();
@@ -87,11 +81,6 @@ describe('套用限制與費用', () => {
   it('製作品、身上的裝備不能套用', () => {
     expect(getCrystalApplyBlock(weapon, { isCraftedGear: true }, T5_SWORD)).toBe('crafted');
     expect(getCrystalApplyBlock(weapon, { equipped: true }, T5_SWORD)).toBe('equipped');
-  });
-
-  it('職業技能：目標要是該職業可裝備', () => {
-    expect(getCrystalApplyBlock(knightWeapon, {}, T5_SWORD)).toBeNull();
-    expect(getCrystalApplyBlock(knightWeapon, {}, ELF_BOW)).toBe('classCannotEquip');
   });
 
   it('費用 500,000 × 階級', () => {

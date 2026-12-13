@@ -92,8 +92,8 @@ describe('強化詞綴的擊殺獎勵', () => {
 
   it('貪婪之星：掉寶率、金幣 +20% 帶給掉落擲骰（`56-star-chart.md` § 56.6）', async () => {
     const char = useGameStore.getState().character!;
-    // 合法配點：Lv100、從騎士起點連到牧師／騎士交界的貪婪之星（讀檔與升級會整理掉不相連的節點）
-    const path = starPathTo('risk4-keystone1', new Set(['knight-start']))!;
+    // 合法配點：Lv100、從騎士起點連到外緣的貪婪之星（讀檔與升級會整理掉不相連的節點）
+    const path = starPathTo('end15', new Set(['knight-start']))!;
     useGameStore.setState({ character: { ...char, level: 100, starChart: ['knight-start', ...path] } });
     await kill(makeMonster());
     expect(rollDropsMock).toHaveBeenLastCalledWith(expect.objectContaining({ drop_rate: 20, gold_rate: 20 }));

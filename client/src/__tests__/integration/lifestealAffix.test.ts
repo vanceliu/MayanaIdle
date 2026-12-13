@@ -7,7 +7,7 @@ import { AFFIX_POOLS, getAffixTierTable, type Affix } from '../../models/affix';
 import { getUniqueAffixDefinition } from '../../models/uniqueAffix';
 import { instantiateSkill, type Skill } from '../../models/skill';
 import { CLASS_SKILLS } from '../../models/classSkills';
-import { applyAbilityToSkill } from '../../models/abilitySkill';
+import { resolveSkill } from '../../models/skillStar';
 import { useGameStore } from '../../stores/gameStore';
 import { getMaxHp } from '../../systems/maxHpMp';
 import { defaultSession } from '../../stores/session';
@@ -62,10 +62,10 @@ const skillLs = (value: number): Affix => ({ type: 'skill_lifesteal', tier: 7, v
 /** m2 在 m1 的 2 格內 */
 const POSITIONS: Record<string, { x: number; y: number }> = { m1: { x: 5, y: 5 }, m2: { x: 7, y: 5 } };
 
-/** 同引擎：事件帶的技能已套用職業池（§ 7S.5） */
+/** 同引擎：事件帶的技能已依角色星盤解析（`resolveSkill`） */
 function attack(gear: EquipmentInstance[], targetIds: string[], baseSkill?: Skill, extra: string[] = []) {
   const gs = useGameStore.getState();
-  const skill = baseSkill && applyAbilityToSkill(baseSkill, gear, gs.character!.className);
+  const skill = baseSkill && resolveSkill(baseSkill, gear, gs.character!, gs.activeEffects);
   const ids = [...targetIds, ...extra];
   const mapMonsters = ids.map(id => ({ id, position: POSITIONS[id], isBoss: false })) as unknown as MapMonster[];
   return processPlayerAttack(
@@ -157,11 +157,12 @@ describe('技能回血', () => {
     expect(r.logs.some(l => l.text === `技能回血回復 ${heal} HP`)).toBe(true);
   });
 
-  it('血濺斬擊後的血濺咒殺走普攻公式、吃普攻回血（§ 7S.4 普攻類）', () => {
+  it('星盤血濺斬擊後的血濺咒殺走普攻公式、吃普攻回血（§ 7S.4 普攻類、`56-star-chart.md` § 56.5）', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const skill = { ...CLASS_SKILLS.find(s => s.id === 'blood-curse')!.skill, lastUsedAt: 0 } as Skill;
-    const w = { ...weapon([attackLs(40), skillLs(14)]), ability: { type: 'blood_slash' as const, params: {} } };
-    const r = attack([w], ['m1'], skill);
+    const starChart = ['knight-start', 'knight-m5-learn', 'knight-m5-branch', 'knight-m5-branch1', 'knight-m5-branch2'];
+    useGameStore.setState({ character: { ...knight(), starChart } });
+    const r = attack([weapon([attackLs(40), skillLs(14)])], ['m1'], skill);
     const strikes = r.damages.flatMap(d => d.hits);
     expect(strikes).toHaveLength(skill.randomHits!);
     const heal = expected(r.damages, 40);

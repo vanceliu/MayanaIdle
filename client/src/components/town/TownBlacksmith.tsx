@@ -15,22 +15,25 @@ import { getDismantleOutcome } from '../../systems/crafting';
 import type { EquipmentInstance } from '../../models/equipment';
 
 import { getEquipmentInstanceTierColor } from '../../models/equipmentTier';
-import { CLASS_NAMES_ZH } from '../../models/character';
 import { useEquipmentTemplates } from '../../hooks/useEquipmentTemplates';
 import {
-  craftRequiresAbility, getAbilityCommonPool, getAbilityClassPool, getAbilityDefinition, rollAbility,
+  craftRequiresAbility, getCraftAbilityOptions, getAbilityDefinition, rollAbility,
   formatAbilityEffect, type AbilityType,
 } from '../../models/ability';
 import { crystalImproves, type AbilityCrystal } from '../../models/abilityCrystal';
 import { BlacksmithAbilitySwap } from './BlacksmithAbilitySwap';
+import { BlacksmithEquipAttach } from './BlacksmithEquipAttach';
 import { BlacksmithPrereqPicker, CRAFT_SOURCE_LABEL, PrereqName } from './BlacksmithPrereqPicker';
 import { BlacksmithUniqueCraft } from './BlacksmithUniqueCraft';
 import { CraftCategoryTabs, RecipeRequirementChips, RecipeSummary, matchesCraftCategory } from './BlacksmithRecipeParts';
 import { SkillTagText } from '../SkillTagList';
+import { GearName } from '../common/GearName';
 
-type BlacksmithTab = 'craft' | 'unique' | 'dismantle' | 'swap';
+type BlacksmithTab = 'craft' | 'unique' | 'dismantle' | 'swap' | 'attach';
 
-const TAB_LABELS: Record<BlacksmithTab, string> = { craft: '裝備製作', unique: '獨特製作', dismantle: '裝備拆解', swap: '技能更換' };
+const TAB_LABELS: Record<BlacksmithTab, string> = {
+  craft: '裝備製作', unique: '獨特製作', dismantle: '裝備拆解', swap: '技能更換', attach: '裝備附著',
+};
 
 export function TownBlacksmith() {
   const char = useGameStore(s => s.character);
@@ -83,7 +86,7 @@ export function TownBlacksmith() {
   function chosenAbility(recipe: EquipmentTemplate): AbilityType | undefined {
     const chosen = abilityChoices[recipe.id!];
     if (!chosen || !char) return undefined;
-    const options = [...getAbilityCommonPool(recipe), ...getAbilityClassPool(recipe, char.className)];
+    const options = getCraftAbilityOptions(recipe, char.className);
     return options.includes(chosen) ? chosen : undefined;
   }
 
@@ -166,7 +169,7 @@ export function TownBlacksmith() {
                     <Tooltip position="right" content={<EquipmentDetail item={item} />}>
                       <span className="shop-item-name" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                         <GameIcon name={getEquipIcon(item.type === 'armor' ? item.slot : item.type)} size={16} color={color} />
-                        {item.name}{item.enhancement > 0 ? ` +${item.enhancement}` : ''}
+                        <GearName item={item} />
                       </span>
                     </Tooltip>
                     <span className="shop-item-desc bs-craft-materials">
@@ -206,6 +209,8 @@ export function TownBlacksmith() {
 
       {tab === 'swap' && <BlacksmithAbilitySwap templates={allTemplates} onResult={setResultMsg} />}
 
+      {tab === 'attach' && <BlacksmithEquipAttach templates={allTemplates} />}
+
       {tab === 'unique' && <BlacksmithUniqueCraft templates={allTemplates} sources={sources} onResult={setResultMsg} />}
 
       {tab === 'craft' && (<>
@@ -228,7 +233,6 @@ export function TownBlacksmith() {
                 {/* § 7S.6 武器必須指定隨機技能，數值取最弱值 */}
                 {craftRequiresAbility(recipe) && (() => {
                   const chosen = chosenAbility(recipe);
-                  const classPool = getAbilityClassPool(recipe, char.className);
                   const preview = chosen ? rollAbility(recipe, { channel: 'craft', className: char.className, chosen }) : undefined;
                   return (
                     <span className={`shop-item-desc bs-ability-row ${chosen ? '' : 'lacking'}`}>
@@ -247,14 +251,7 @@ export function TownBlacksmith() {
                         }}
                       >
                         <option value="">請選擇</option>
-                        <optgroup label="共通">
-                          {getAbilityCommonPool(recipe).map(t => <option key={t} value={t}>{getAbilityDefinition(t)!.name}</option>)}
-                        </optgroup>
-                        {classPool.length > 0 && (
-                          <optgroup label={CLASS_NAMES_ZH[char.className]}>
-                            {classPool.map(t => <option key={t} value={t}>{getAbilityDefinition(t)!.name}</option>)}
-                          </optgroup>
-                        )}
+                        {getCraftAbilityOptions(recipe, char.className).map(t => <option key={t} value={t}>{getAbilityDefinition(t)!.name}</option>)}
                       </select>
                       {preview && <span className="bs-ability-preview"><SkillTagText text={formatAbilityEffect(preview)} /></span>}
                     </span>

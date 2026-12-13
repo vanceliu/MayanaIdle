@@ -104,7 +104,7 @@ describe('精神匯聚（取代高階治癒，沿用 id high-heal）', () => {
 describe('血魔轉換', () => {
   it('等級 III：扣有效最大 HP 20%，回復有效最大 MP 20%', () => {
     // 血魔轉換兩個等級節點（`56-star-chart.md` § 56.5）
-    const char = { ...priest(), starChart: ['priest-magic4-level0', 'priest-magic4-level1'] };
+    const char = { ...priest(), starChart: ['priest-m4-o1', 'priest-m4-o2'] };
     useGameStore.setState({ character: char, skills: [skillOf('blood-mana')] });
     const maxHp = getEffectiveMaxHp(char, {}, []);
     const maxMp = getEffectiveMaxMp(char, {}, []);

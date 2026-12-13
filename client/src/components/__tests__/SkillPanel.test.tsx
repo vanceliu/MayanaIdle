@@ -127,17 +127,16 @@ describe('SkillPanel 技能格全開顯示', () => {
     expect(document.querySelector('.skill-tooltip-status.locked')).not.toBeNull();
   });
 
-  it('武器帶職業池隨機技能時，tooltip 顯示強化後的 MP 與冷卻（`07-affix-ability.md` § 7S.5）', () => {
+  it('星盤點了強化時，tooltip 顯示強化後的 MP 與冷卻（`56-star-chart.md` § 56.5「技能延伸」）', () => {
     setup('elf', [learn('binding-arrow')]);
     const bow = {
       id: 9, templateId: 1019, name: '弓', type: 'bow', slot: 'rightHand', isTwoHanded: true,
       smallMonsterDamage: 10, largeMonsterDamage: 10, quality: 0, enhancement: 0, affixes: [], ownerId: 1, equipped: true,
-      ability: { type: 'binding_arrow_boost', params: { cooldown: 1500, root: 1000 } },
     };
-    // 等級 III 冷卻回到表列 10s，再扣隨機技能 1.5s（`56-star-chart.md` § 56.5），再扣冷卻縮減（§ 7S.7）
+    // 等級 III 冷卻回到表列 10s，再扣束縛箭強化 1.5s（`56-star-chart.md` § 56.5），再扣冷卻縮減（§ 7S.7）
     const char = useGameStore.getState().character!;
     useGameStore.setState({
-      character: { ...char, starChart: ['elf-magic4-learn', 'elf-magic4-level0', 'elf-magic4-level1'] },
+      character: { ...char, starChart: ['elf-m4-learn', 'elf-m4-o1', 'elf-m4-o2', 'elf-m4-boost'] },
       equippedGear: { rightHand: bow } as never, activeEffects: [],
     });
     const state = useGameStore.getState();
@@ -210,7 +209,7 @@ describe('SkillPanel 星盤等級標記（`56-star-chart.md` § 56.5）', () => 
   it('已習得技能格右上角標 II／III，I 不標，名稱 tooltip 加後綴', () => {
     setup('knight', [learn('shield-bash'), learn('rend')]);
     const char = useGameStore.getState().character!;
-    useGameStore.setState({ character: { ...char, starChart: ['knight-magic0-level0', 'knight-magic0-level1'] } });
+    useGameStore.setState({ character: { ...char, starChart: ['knight-m0-o1', 'knight-m0-o2'] } });
     render(<SkillPanel />);
     const [bash, rend] = classCells('knight');
     expect(bash.querySelector('.skill-cell-star')?.textContent).toBe('III');

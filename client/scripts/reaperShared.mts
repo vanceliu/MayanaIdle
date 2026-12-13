@@ -50,14 +50,14 @@ import {
 } from './affixLoadout.mts';
 import { getEffectiveGear, getFrozenGear } from '../src/systems/gear';
 import {
-  ABILITY_FOCUS_MAX_PERCENT, getAbilityCommonPool, getAbilityClassPool, getAbilityDefinition, resolveParamRange, formatAbilityDisplay,
+  ABILITY_FOCUS_MAX_PERCENT, getAbilityCommonPool, getCraftAbilityOptions, getAbilityDefinition, resolveParamRange, formatAbilityDisplay,
   type Ability, type AbilityType,
 } from '../src/models/ability';
 import { resolveSkill } from '../src/models/skillStar';
 import { withNextAttackBonus } from '../src/models/abilitySkill';
-import { setActiveStarBoard, starTotalsOf } from '../src/models/starChart';
-import { buildStarBoardV2, starV2Points } from '../src/models/starBoardV2';
+import { starTotalsOf } from '../src/models/starChart';
 import { simStarChart, type StarPolicy, type StarTarget } from './starAllocation.mts';
+import type { StarSkillLine } from '../src/models/starExtension';
 import { setRandomSource } from '../src/core/rng';
 import { EQUIPMENT_SEEDS } from '../src/db/seed/equipmentSeeds';
 import { MONSTER_SEEDS } from '../src/db/seed/monsterSeeds';
@@ -195,17 +195,6 @@ export const TIMEOUT_MS = 10 * 60 * 1000;
 
 export const ATTRIBUTE_CAP_NOTE = '建角 80 點（單項上限 18）＋星盤屬性';
 
-// ---------------------------------------------------------------- 星盤
-
-/**
- * `--board=v2`：用 season2 星盤（共通盤＋各職業小盤，`56a-star-chart-1.0.0-draft.md`），點數 Lv N 共 N − 9；
- * 戰士只存在於新盤面，`--class` 含戰士時自動啟用。全體職業同一個盤面。
- */
-export const STAR_V2 = process.argv.includes('--board=v2')
-  || (process.argv.find(a => a.startsWith('--class='))?.split('=')[1].split(',').includes('warrior') ?? false);
-export const STAR_BOARD_V2 = buildStarBoardV2();
-if (STAR_V2) setActiveStarBoard(STAR_BOARD_V2);
-
 /**
  * `--warrior-skill=power:1.3,cd:0.8,ww:60`：戰士攻擊類職業魔法的技能攻擊力、冷卻倍率與旋風斬每下技能攻擊力（試算，只改模擬程序的記憶體）
  */
@@ -245,6 +234,9 @@ const STAR_ARG = process.argv.find(a => a.startsWith('--star='))?.split('=')[1];
 const STAR_POLICY_BY_CLASS = new Map<ClassName, StarPolicy>(
   STAR_ARG?.includes(':') ? STAR_ARG.split(',').map(kv => kv.split(':') as [ClassName, StarPolicy]) : [],
 );
+for (const p of STAR_ARG?.includes(':') ? STAR_POLICY_BY_CLASS.values() : STAR_ARG ? [STAR_ARG as StarPolicy] : []) {
+  if (![...STAR_POLICIES, 'sustain-first', 'none', 'attr-only', 'offense-only', 'skills-only'].includes(p)) throw new Error(`--star 無效的配法：${p}`);
+}
 /** 命令列指定的配法；沒指定回 null */
 export function fixedStarPolicy(className: ClassName): StarPolicy | null {
   return STAR_POLICY_BY_CLASS.get(className) ?? (STAR_ARG && !STAR_ARG.includes(':') ? STAR_ARG as StarPolicy : null);
@@ -653,7 +645,8 @@ export function makeMonsterDebuff(id: string, category: string, modifiers: StatM
 // ---------------------------------------------------------------- 技能盤點
 
 /** § 44.1 的角色等級 */
-export const CHAR_LEVEL = 75;
+/** 角色等級；`--level=N` 改用其他等級（§ 44.4 預設 Lv.75） */
+export const CHAR_LEVEL = Number(process.argv.find(a => a.startsWith('--level='))?.split('=')[1]) || 75;
 /** § 44.1：持續時間達此值的 buff 視為戰前開好，不佔戰鬥中的行動 */
 export const PRECOMBAT_MIN_DURATION_MS = 300_000;
 /** 只影響承傷的屬性：木樁不還手，這些 modifier 對輸出沒有作用 */
@@ -853,6 +846,13 @@ export function isSustainSkill(s: SkillDef): boolean {
 /** 星盤配點的目標：實際用到的職業技能（攻擊技依威力 → 輪替 buff → 其餘） */
 /** 分析用：直接指定星盤節點（`analyzeStarMarginal.mts`） */
 const STAR_OVERRIDE = new Map<ClassName, string[]>();
+/** `--star-line=rage`（全職業）或 `--star-line=warrior:rage,knight:branch`：職業技能走哪條線；省略為原支 */
+const STAR_LINE_ARG = process.argv.find(a => a.startsWith('--star-line='))?.split('=')[1];
+const starLineOf = (className: ClassName): StarSkillLine | undefined => (STAR_LINE_ARG?.includes(':')
+  ? new Map(STAR_LINE_ARG.split(',').map(kv => kv.split(':') as [ClassName, StarSkillLine])).get(className)
+  : STAR_LINE_ARG as StarSkillLine | undefined);
+/** `--star-require=warrior-dual-strike,...`：先點到的節點（命星等貪婪配點不會點的） */
+const STAR_REQUIRE_ARG = process.argv.find(a => a.startsWith('--star-require='))?.split('=')[1]?.split(',') ?? [];
 export function setStarOverride(className: ClassName, chart: string[] | null): void {
   if (chart) STAR_OVERRIDE.set(className, chart); else STAR_OVERRIDE.delete(className);
 }
@@ -870,7 +870,8 @@ function planStarChart(className: ClassName, level: number, items: SkillPlanItem
   return simStarChart({
     className, level, targets: skills, mainStat: MAIN_STAT[className],
     offenseKey: caster ? 'matkPct' : 'atkPct', policy: starPolicyOf(className),
-    ...(STAR_V2 ? { board: STAR_BOARD_V2, points: starV2Points(level), required: className === 'warrior' ? ['warrior-dual'] : [] } : {}),
+    required: [...(className === 'warrior' ? ['warrior-dual'] : []), ...STAR_REQUIRE_ARG.filter(id => id.startsWith(`${className}-`))],
+    line: starLineOf(className),
   });
 }
 
@@ -1035,9 +1036,9 @@ export function buildRotation(className: ClassName, weapon: EquipmentInstance, l
   return plan.rotation.map(i => toRotationEntry(i, weapon, className, plan.starChart));
 }
 
-/** 武器隨機技能的候選（共通池＋該職業的武器職業池），參數一律取最佳端（§ 44.1） */
+/** 武器隨機技能的候選（該職業可指定的武器技能），參數一律取最佳端（§ 44.1） */
 export function abilityOptions(className: ClassName, weapon: Template): (Ability | null)[] {
-  const types = [...getAbilityCommonPool(weapon), ...getAbilityClassPool(weapon, className)];
+  const types = getCraftAbilityOptions(weapon, className);
   return [null, ...types.map(type => bestAbility(type, weapon))];
 }
 
@@ -1495,9 +1496,7 @@ export function searchBis(className: ClassName, splashTargets = 0): { loadouts: 
  * （例：裂傷斬是騎士專屬），沒有必要把另外四個職業重算一遍。
  */
 export const CLASS_ARG = process.argv.find(a => a.startsWith('--class='))?.split('=')[1];
-export const ALL_CLASSES: ClassName[] = STAR_V2
-  ? ['knight', 'elf', 'thief', 'elementalist', 'priest', 'warrior']
-  : ['knight', 'elf', 'thief', 'elementalist', 'priest'];
+export const ALL_CLASSES: ClassName[] = ['knight', 'elf', 'thief', 'elementalist', 'priest', 'warrior'];
 export const TARGET_CLASSES = CLASS_ARG
   ? ALL_CLASSES.filter(c => CLASS_ARG.split(',').includes(c))
   : ALL_CLASSES;

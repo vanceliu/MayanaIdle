@@ -180,6 +180,7 @@ export class AuctionManager {
         const found = findEquipment(state, input.equipmentId);
         if (!found) throw new AuctionError('missing', '找不到這件裝備');
         if (found.item.isStarterGear) throw new AuctionError('starter', `${found.item.name} 是新手裝，不可上架`);
+        if (found.item.isDestroyed) throw new AuctionError('destroyed', `${found.item.name} 已損毀，不可上架`);
         const field = EQUIPMENT_FIELD[found.source];
         const equipment = { ...found.item, ownerId: seller.id, equipped: false, inStorage: true, storageType: 'auction' as const };
         draft = { ...base, kind: 'equipment', equipment, amount: 1 };

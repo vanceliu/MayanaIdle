@@ -12,6 +12,7 @@ import {
   type StarNode,
 } from '../src/models/starChart';
 import type { Attributes, ClassName } from '../src/models/character';
+import { starSkillLineOf, type StarSkillLine } from '../src/models/starExtension';
 
 /**
  * `attack-first`（預設）與 `skills-first`：輪替攻擊職業技能 → 輪替 buff → 其餘職業技能（兩者相同）；
@@ -46,6 +47,8 @@ export interface StarPlanInput {
   points?: number;
   /** 先點到的節點（例：戰士雙持），依序走最短路徑 */
   required?: string[];
+  /** 職業技能走哪條線（原支 `o`、分支 `branch`、戰士怒氣分支 `rage`）；省略為原支 */
+  line?: StarSkillLine;
   /** 最大 HP% 每 1% 的分數；省略為 0.5 */
   hpWeight?: number;
   /** 貪婪配點的起手候選數：依序以前 N 個最佳路徑起手各跑一次，取總分最高；省略為 1 */
@@ -89,11 +92,12 @@ function pathsFrom(graph: StarGraph, allocated: ReadonlySet<string>, level: numb
   return out;
 }
 
-/** 目標的終點節點：職業技能取最外側（第二個等級） */
-function targetNode(graph: StarGraph, className: ClassName, t: StarTarget): StarNode | null {
+/** 目標的終點節點：職業技能取指定線的最外側 */
+function targetNode(graph: StarGraph, className: ClassName, t: StarTarget, line: StarSkillLine): StarNode | null {
   const prefix = `skill:${t.skill}:`;
   const nodes = graph.nodes
     .filter(n => n.classId === className && n.effects.some(e => e.key.startsWith(prefix)))
+    .filter(n => (starSkillLineOf(n.id)?.line ?? line) === line)
     .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
   return nodes[nodes.length - 1] ?? null;
 }
@@ -132,7 +136,7 @@ export function simStarChart(input: StarPlanInput): string[] {
   }
 
   for (const t of orderedTargets(input.targets, input.policy ?? 'attack-first')) {
-    const end = targetNode(graph, className, t);
+    const end = targetNode(graph, className, t, input.line ?? 'o');
     if (!end) continue;
     const path = pathsFrom(graph, allocated, level).get(end.id) ?? [];
     for (const n of path.slice(0, Math.max(0, left()))) allocated.add(n);

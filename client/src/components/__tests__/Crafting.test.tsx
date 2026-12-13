@@ -219,14 +219,14 @@ describe('TownBlacksmith - Crafting', () => {
     expect(within(row).getByText('命中 5% 機率追加 5 傷害')).toBeDefined();
   });
 
-  it('選單列出共通池與本角色的職業池（§ 7S.6）', async () => {
+  it('選單列出該組的技能，不分職業（§ 7S.6）', async () => {
     render(<TownBlacksmith />);
     const row = (await findRecipeTitle('鋼心劍')).closest('.shop-item') as HTMLElement;
     const select = within(row).getByRole('combobox', { name: '隨機技能' });
-    const groups = Array.from(select.querySelectorAll('optgroup')).map(g => g.label);
-    expect(groups[0]).toBe('共通');
-    expect(groups).toHaveLength(2);
+    expect(select.querySelectorAll('optgroup')).toHaveLength(0);
+    expect(select.querySelectorAll('option')).toHaveLength(11);
     expect(within(select).getByText('追打傷害')).toBeDefined();
+    expect(within(select).getByText('蓄勢')).toBeDefined();
   });
 
   it('crafts item successfully when materials available', async () => {

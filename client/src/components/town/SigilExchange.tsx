@@ -25,9 +25,8 @@ function heldSigils(bagItems: Parameters<typeof getBagItemAmount>[0]): Record<Si
 }
 
 type Step = { label: string; delta: number | 'fill' };
-const MATERIAL_STEPS: Step[] = [{ label: '−', delta: -1 }, { label: '＋', delta: 1 }];
-/** § 13.13.2 手續費一整行：−10／−／數量／＋／＋10／填滿 */
-const FEE_STEPS: Step[] = [
+/** § 13.13.2 材料與手續費同一組，各佔一整行：−10／−／數量／＋／＋10／填滿 */
+const COUNT_STEPS: Step[] = [
   { label: '−10', delta: -10 }, { label: '−', delta: -1 },
   { label: '＋', delta: 1 }, { label: '＋10', delta: 10 }, { label: '填滿', delta: 'fill' },
 ];
@@ -47,23 +46,57 @@ function stepTitle(step: Step, name: string, required: number): string {
 export function SigilExchange() {
   const bagItems = useGameStore(s => s.bagItems);
   const [target, setTarget] = useState<SigilType>(SIGIL_EXCHANGE_TYPES[0]);
+  const [quantity, setQuantity] = useState(1);
   const [inputs, setInputs] = useState<SigilCounts>({});
   const [fee, setFee] = useState<SigilCounts>(() => getDefaultSigilExchangeFee(heldSigils(bagItems)));
   /** 上一次兌換的結果；任何選取變動就清掉，改顯示判定原因 */
   const [result, setResult] = useState<CraftResult | null>(null);
 
   const held = heldSigils(bagItems);
-  const check = checkSigilExchange(target, inputs, fee, held);
+  const check = checkSigilExchange(target, inputs, fee, held, quantity);
   const blocked = check.ok ? null : check.reason;
+  const inputRequired = SIGIL_EXCHANGE_INPUT_COUNT * quantity;
+  const feeRequired = SIGIL_EXCHANGE_FEE_COUNT * quantity;
+  /** § 46.13 依持有的材料與手續費，最多能換幾個（至少 1） */
+  const maxQuantity = Math.max(1, Math.min(
+    Math.floor(total(Object.fromEntries(SIGIL_EXCHANGE_TYPES.map(t => [t, held[t]]))) / SIGIL_EXCHANGE_INPUT_COUNT),
+    Math.floor(total(Object.fromEntries(SIGIL_EXCHANGE_FEE_TYPES.map(t => [t, held[t]]))) / SIGIL_EXCHANGE_FEE_COUNT),
+  ));
+
+  /** 改數量時手續費依新的合計重新自動填好 */
+  function changeQuantity(next: number) {
+    const q = Math.max(1, Math.min(next, maxQuantity));
+    setQuantity(q);
+    setFee(getDefaultSigilExchangeFee(held, q));
+    setResult(null);
+  }
 
   async function handleExchange() {
-    const settled = useGameStore.getState().exchangeSigils(target, inputs, fee);
+    const settled = useGameStore.getState().exchangeSigils(target, inputs, fee, quantity);
     const result = await settled;
     setResult(result);
     if (!result.ok) return;
     setInputs({});
-    setFee(getDefaultSigilExchangeFee(heldSigils(useGameStore.getState().bagItems)));
+    setFee(getDefaultSigilExchangeFee(heldSigils(useGameStore.getState().bagItems), quantity));
   }
+
+  const quantitySteps: { label: string; to: number; aria: string }[] = [
+    { label: '−10', to: quantity - 10, aria: '兌換數量減少 10' },
+    { label: '−', to: quantity - 1, aria: '兌換數量減少' },
+    { label: '＋', to: quantity + 1, aria: '兌換數量增加' },
+    { label: '＋10', to: quantity + 10, aria: '兌換數量增加 10' },
+    { label: '最大', to: maxQuantity, aria: '兌換數量最大' },
+  ];
+  const renderQuantityStep = (step: { label: string; to: number; aria: string }) => (
+    <button
+      key={step.label}
+      type="button"
+      className={step.label.length > 1 ? 'is-wide' : undefined}
+      aria-label={step.aria}
+      disabled={Math.max(1, Math.min(step.to, maxQuantity)) === quantity}
+      onClick={() => changeQuantity(step.to)}
+    >{step.label}</button>
+  );
 
   function renderCountGroup(
     title: string,
@@ -74,11 +107,10 @@ export function SigilExchange() {
     steps: Step[],
   ) {
     const sum = total(counts);
-    const wide = steps.length > MATERIAL_STEPS.length;
     return (
       <>
         <p className="sigil-section-title">{title}（已選 {sum} / {required}）</p>
-        <div className={`sigil-exchange-counts${wide ? ' is-full-row' : ''}`}>
+        <div className="sigil-exchange-counts is-full-row">
           {types.map(type => {
             const info = sigilDisplay(type);
             const n = counts[type] ?? 0;
@@ -144,11 +176,19 @@ export function SigilExchange() {
           })}
         </div>
 
-        {renderCountGroup('材料', SIGIL_EXCHANGE_TYPES, inputs, setInputs, SIGIL_EXCHANGE_INPUT_COUNT, MATERIAL_STEPS)}
-        {renderCountGroup('手續費', SIGIL_EXCHANGE_FEE_TYPES, fee, setFee, SIGIL_EXCHANGE_FEE_COUNT, FEE_STEPS)}
+        <p className="sigil-section-title">兌換數量（最多 {maxQuantity}）</p>
+        <div className="sigil-exchange-row sigil-exchange-quantity">
+          <span className="sigil-exchange-name">{sigilDisplay(target).name}</span>
+          {quantitySteps.slice(0, 2).map(renderQuantityStep)}
+          <span className="sigil-exchange-amount" data-testid="sigil-exchange-quantity">{quantity}</span>
+          {quantitySteps.slice(2).map(renderQuantityStep)}
+        </div>
+
+        {renderCountGroup('材料', SIGIL_EXCHANGE_TYPES, inputs, setInputs, inputRequired, COUNT_STEPS)}
+        {renderCountGroup('手續費', SIGIL_EXCHANGE_FEE_TYPES, fee, setFee, feeRequired, COUNT_STEPS)}
 
         <p className="sigil-cost">
-          消耗：材料 ×{SIGIL_EXCHANGE_INPUT_COUNT} ＋ 手續費 ×{SIGIL_EXCHANGE_FEE_COUNT}　獲得：{sigilDisplay(target).name} ×1
+          消耗：材料 ×{inputRequired} ＋ 手續費 ×{feeRequired}　獲得：{sigilDisplay(target).name} ×{quantity}
         </p>
       </div>
 

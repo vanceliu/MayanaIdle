@@ -13,7 +13,7 @@ describe('Wiki 數值區間黃色標示（`43-wiki-system.md` § 4.2.1）', () =
     const { container } = render(<MemoryRouter><AffixesPage /></MemoryRouter>);
     const marked = Array.from(container.querySelectorAll('.wiki-range')).map(e => e.textContent ?? '');
     expect(marked).toContain('10~25');
-    expect(marked).toContain('5~10%');
+    expect(marked).toContain('10~30%');
     // 預設武器分頁：攻擊力 P3 的 T1~T7（`07-affix.md` § 7.6）
     expect(marked).toContain('0.1~21.0%');
     expect(marked).not.toContain('—');

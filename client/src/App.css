@@ -3579,6 +3579,29 @@ button.active {
 .bs-crystal-mark { color: var(--accent-gold); }
 .bs-block-reason { color: var(--accent-danger); }
 .bs-swap-grid { display: grid; grid-template-columns: minmax(140px, 200px) 1fr; gap: 12px; align-items: start; }
+/* 刪除印記：可能被刪的詞綴加框（`46-sigil.md` § 46.14） */
+.sigil-affix-row.is-delete-candidate { outline: 1px dashed #94A3B8; outline-offset: -2px; }
+/* 腐化裝備名稱的 [腐] 與損毀標記（`46-sigil.md` § 46.15） */
+.gear-corrupted-suffix { color: var(--accent-danger); margin-left: 2px; }
+.gear-destroyed-tag {
+  margin-left: 6px; font-size: var(--fs-xs); color: var(--accent-danger);
+  border: var(--border-width) solid var(--accent-danger); border-radius: 3px; padding: 0 4px;
+}
+/* 裝備附著（`06-equipment-acquire.md` § 6A.3.2） */
+.bs-attach-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.bs-attach-grid .shop-item { width: 100%; text-align: left; }
+.bs-attach-source-tabs { margin-bottom: 6px; }
+.bs-attach-preview {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 12px;
+  background: var(--bg-card); border: var(--border-width) solid var(--outline-dark); border-radius: var(--radius-sm); padding: 8px 10px;
+}
+.bs-attach-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bs-attach-value { margin-left: 6px; opacity: 0.8; }
+.bs-attach-empty { color: var(--text-dim); border-style: dashed; }
+.bs-attach-candidate { outline: 1px dashed var(--accent-gold); outline-offset: 2px; border-radius: 3px; }
+.bs-attach-owned { opacity: 0.45; font-size: var(--fs-xs); }
+.sigil-footer .bs-craft-mat { margin-right: 8px; }
+@media (max-width: 600px) { .bs-attach-grid { grid-template-columns: 1fr; } }
 .bs-crystal-column { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; }
 .bs-crystal-group { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .bs-crystal-group-title { color: var(--accent-gold); font-size: var(--fs-sm); }
@@ -3589,7 +3612,6 @@ button.active {
 }
 .bs-crystal.selected { border-color: var(--accent-primary); }
 .bs-crystal-name { color: #86EFAC; font-weight: 700; }
-.bs-crystal-pool { color: var(--text-dim); }
 .bs-crystal-tooltip { max-width: 320px; font-size: var(--fs-sm); line-height: 1.6; }
 .bs-crystal-value { color: #EF4444; font-weight: 700; }
 
@@ -4699,6 +4721,8 @@ button.active {
 
 /* § 13.13.2 手續費每種一整行，放得下 ±10 與「填滿」 */
 .sigil-exchange-counts.is-full-row { grid-template-columns: 1fr; }
+/* § 13.13.2 兌換數量：一整行，按鈕同手續費列 */
+.sigil-exchange-quantity { margin-bottom: 4px; }
 .sigil-exchange-row button.is-wide { width: auto; min-width: 36px; padding: 0 6px; font-size: var(--fs-xs); }
 
 .sigil-exchange-amount { min-width: 2ch; text-align: center; font-family: var(--font-display); color: var(--sigil-color); }
@@ -5666,7 +5690,7 @@ button.active {
   line-height: 1.5;
 }
 
-/* § 7S.7 被職業池隨機技能改動的數字（只標數字） */
+/* 被星盤等級與技能延伸改動的數字（只標數字） */
 .stat-changed { color: #FACC15; font-weight: 700; }
 /* 裝備 tooltip 按住 Alt 的數值區間（34-ui-guidelines § 34.2） */
 .stat-range { color: #FACC15; font-weight: 700; }
@@ -10816,6 +10840,13 @@ button.active {
 .star-locked-note { color: var(--text-dim); }
 .star-panel-body { display: flex; gap: 8px; min-height: 0; }
 .star-panel-body .star-board { flex: 1 1 auto; height: 520px; }
+.star-tabs-wrap { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.star-tabs { display: flex; gap: 4px; border-bottom: var(--border-width) solid var(--outline-dark); }
+.star-tabs button {
+  background: var(--bg-inset); color: var(--text-dim); border: var(--border-width) solid var(--outline-dark); border-bottom: none;
+  border-radius: var(--radius-md) var(--radius-md) 0 0; padding: 4px 14px; font-size: var(--fs-sm); cursor: pointer;
+}
+.star-tabs button.is-active { color: var(--accent-gold); background: var(--bg-panel); }
 .star-summary {
   flex: 0 0 200px; max-height: 520px; overflow-y: auto;
   background: var(--bg-inset); border: var(--border-width) solid var(--outline-dark); border-radius: var(--radius-md); padding: 8px 10px;

@@ -38,7 +38,10 @@ import { ATTRIBUTE_KEYS } from './attributes';
 import type { ClassName } from './character';
 import { random } from '../core/rng';
 
-export type SigilType = 'chaos' | 'sting' | 'recarve' | 'temper' | 'enhance' | 'polish' | 'add' | 'seal';
+export type SigilType = 'chaos' | 'sting' | 'recarve' | 'temper' | 'enhance' | 'polish' | 'add' | 'seal' | 'delete' | 'corrupt';
+
+/** § 46.2 印記狀態：`active` 啟用；`retired` 停用（不掉落、不列入兌換與任務報酬、印記師不受理） */
+export type SigilStatus = 'active' | 'retired';
 
 export interface SigilDefinition {
   type: SigilType;
@@ -47,43 +50,52 @@ export interface SigilDefinition {
   name: string;
   /** § 46.2 的作用敘述。Wiki 直接引用，不另寫一份 */
   description: string;
-  /** `item` = 整件裝備（混沌／工藝／新增）；`affix` = 指定一條詞綴 */
+  /** `item` = 整件裝備（混沌／工藝／新增／刪除）；`affix` = 指定一條詞綴 */
   target: 'item' | 'affix';
+  status: SigilStatus;
 }
 
 /** § 46.2 印記清單 */
 export const SIGIL_DEFINITIONS: SigilDefinition[] = [
   {
-    type: 'chaos', itemId: 147, name: '混沌印記', target: 'item',
+    type: 'chaos', itemId: 147, name: '混沌印記', target: 'item', status: 'active',
     description: '重抽詞綴填滿所有詞綴洞（封印詞綴保留）；Tier T1~T5，Lv.31+ 每條約 1.27% 為 T6',
   },
   {
-    type: 'sting', itemId: 148, name: '刺針印記', target: 'affix',
-    description: '指定一條詞綴換成所屬分類詞綴池的另一條，Tier 不變',
+    type: 'sting', itemId: 148, name: '刺針印記', target: 'affix', status: 'retired',
+    description: '停用中。指定一條詞綴換成所屬分類詞綴池的另一條，Tier 不變',
   },
   {
-    type: 'recarve', itemId: 149, name: '重刻印記', target: 'affix',
+    type: 'recarve', itemId: 149, name: '重刻印記', target: 'affix', status: 'active',
     description: '指定一條詞綴的隨機數值全部重骰，種類與 Tier 不變',
   },
   {
-    type: 'temper', itemId: 10, name: '精鍊印記', target: 'affix',
+    type: 'temper', itemId: 10, name: '精鍊印記', target: 'affix', status: 'active',
     description: '指定一條詞綴 Tier +1，必定成功，最高到精鍊上限',
   },
   {
-    type: 'enhance', itemId: 150, name: '突破印記', target: 'affix',
+    type: 'enhance', itemId: 150, name: '突破印記', target: 'affix', status: 'active',
     description: '指定一條詞綴 T5→T6（10%）／T6→T7（2%），失敗掉回 T1',
   },
   {
-    type: 'polish', itemId: 9, name: '工藝印記', target: 'item',
+    type: 'polish', itemId: 9, name: '工藝印記', target: 'item', status: 'active',
     description: '整件裝備品質 +1%（上限 20%），必定成功，另收 5,000G',
   },
   {
-    type: 'add', itemId: 161, name: '新增印記', target: 'item',
+    type: 'add', itemId: 161, name: '新增印記', target: 'item', status: 'active',
     description: '在空洞新增一條詞綴，必定成功；Tier T1~T5，Lv.31+ 約 1.27% 為 T6',
   },
   {
-    type: 'seal', itemId: 162, name: '封印印記', target: 'affix',
+    type: 'seal', itemId: 162, name: '封印印記', target: 'affix', status: 'active',
     description: '指定一條詞綴：70% 變成 (封) 並空出洞，30% 連同詞綴洞毀壞；每件最多 1 條',
+  },
+  {
+    type: 'delete', itemId: 229, name: '刪除印記', target: 'item', status: 'active',
+    description: '隨機刪除一條佔洞的詞綴（封印詞綴除外），洞空出來',
+  },
+  {
+    type: 'corrupt', itemId: 228, name: '腐化印記', target: 'item', status: 'active',
+    description: '隨機一類腐化效果（數值極值／品質 10~40%／詞綴增減／Tier 變成 T7 或 T1／混沌／損毀），之後不能再用任何印記',
   },
 ];
 
@@ -102,21 +114,20 @@ export const SIGIL_USAGE_LABEL: Record<SigilType, string> = {
   polish: '印記師品質提升',
   add: '印記師新增詞綴',
   seal: '印記師封印詞綴',
+  delete: '印記師刪除詞綴',
+  corrupt: '印記師腐化裝備',
 };
 
 /**
- * 印記師面板的排列順序（`13-town.md` § 13.13）。面板是兩欄，一列兩個：
- * 精鍊／突破（Tier 升階，最常用的一組放第一排）、刺針／重刻（換與重骰）、
- * 混沌／工藝（整件裝備）。
- *
- * 與 `SIGIL_DEFINITIONS` 的順序分開 —— 那份是規格清單（§ 46.2），
- * 動它會連帶影響 Wiki 與掉落測試的敘述順序。
+ * 印記師面板的排列順序（`13-town.md` § 13.13.1）：精鍊／突破、重刻／混沌、工藝／新增、封印／刪除、腐化。
+ * 停用的刺針不列。與 `SIGIL_DEFINITIONS` 的順序分開 —— 那份是規格清單（§ 46.2）。
  */
 export const SIGIL_PANEL_ORDER: SigilType[] = [
   'temper', 'enhance',
-  'sting', 'recarve',
-  'chaos', 'polish',
-  'add', 'seal',
+  'recarve', 'chaos',
+  'polish', 'add',
+  'seal', 'delete',
+  'corrupt',
 ];
 
 /** 打開印記師時預設選中的印記：必定成功、最常用的精鍊 */
@@ -134,6 +145,11 @@ export function getSigilDefinition(type: SigilType): SigilDefinition {
 
 export function getSigilByItemId(itemId: number): SigilDefinition | undefined {
   return SIGIL_DEFINITIONS.find(d => d.itemId === itemId);
+}
+
+/** § 46.2 停用以外的印記：會掉落、列入兌換與任務報酬 */
+export function isSigilObtainable(type: SigilType): boolean {
+  return getSigilDefinition(type).status !== 'retired';
 }
 
 const SIGIL_ITEM_IDS = new Set(SIGIL_DEFINITIONS.map(d => d.itemId));
@@ -216,21 +232,24 @@ export interface SigilContext {
   isCraftedGear?: boolean;
   /** 獨特製作品（實例 `isUniqueCraftedGear`）—— 一律不可使用印記（§ 46.9） */
   isUniqueCraftedGear?: boolean;
-  /** 競技場擬態品（`55-arena.md` § 55.9）—— 一律不可使用印記 */
+  /** 競技場擬態品（`55-arena.md` § 55.9）—— 腐化印記以外不可使用印記 */
   isMimicGear?: boolean;
+  /** 腐化裝備（§ 46.15）—— 一律不可使用印記 */
+  isCorrupted?: boolean;
   /** 實例可用的詞綴洞數（`07-affix.md` § 7.1），未設＝4 */
   affixSlots?: number;
 }
 
 /** § 7.11.2 不在所屬分類池內的舊詞綴：精鍊／突破／重刻不受理的原因 */
 export function legacyAffixReason(category: AffixCategory): string {
-  return `已不在${getAffixCategoryName(category)}的詞綴池，只能用刺針或混沌換掉`;
+  return `已不在${getAffixCategoryName(category)}的詞綴池，只能用混沌換掉或刪除印記刪掉`;
 }
 
 /** 製作品不受理印記時顯示的原因 */
 export const CRAFTED_GEAR_SIGIL_REASON = '(鍛) 製作品不可使用任何印記';
 export const UNIQUE_CRAFTED_GEAR_SIGIL_REASON = '(獨) 製作品不可使用任何印記';
 export const MIMIC_GEAR_SIGIL_REASON = '(擬) 擬態品不可使用任何印記';
+export const CORRUPTED_GEAR_SIGIL_REASON = '腐化裝備不能使用任何印記';
 
 export interface SigilCheck {
   ok: boolean;
@@ -263,8 +282,17 @@ export function canUseSigil(
   type: SigilType,
   affixes: Affix[] | undefined,
   affixIndex: number | undefined,
-  ctx: Pick<SigilContext, 'category' | 'isStarterGear' | 'isCraftedGear' | 'isUniqueCraftedGear' | 'isMimicGear' | 'maxAffixTier' | 'quality' | 'affixSlots'>,
+  ctx: Pick<SigilContext, 'category' | 'isStarterGear' | 'isCraftedGear' | 'isUniqueCraftedGear' | 'isMimicGear' | 'isCorrupted' | 'maxAffixTier' | 'quality' | 'affixSlots'>,
 ): SigilCheck {
+  const { status, name } = getSigilDefinition(type);
+  if (status === 'retired') return { ok: false, reason: `${name}已停用` };
+  if (ctx.isCorrupted) return { ok: false, reason: CORRUPTED_GEAR_SIGIL_REASON };
+  // § 46.15 腐化印記：新手裝與商店裝以外都可用，(鍛)／(獨)／(擬) 也可以
+  if (type === 'corrupt') {
+    if (ctx.isStarterGear) return { ok: false, reason: '新手裝不能腐化' };
+    if (isShopGear(ctx.maxAffixTier)) return { ok: false, reason: '商店裝不能腐化' };
+    return { ok: true };
+  }
   if (ctx.isStarterGear) return { ok: false, reason: '新手裝沒有詞綴，無法使用印記' };
   if (ctx.isCraftedGear) return { ok: false, reason: CRAFTED_GEAR_SIGIL_REASON };
   if (ctx.isUniqueCraftedGear) return { ok: false, reason: UNIQUE_CRAFTED_GEAR_SIGIL_REASON };
@@ -283,6 +311,12 @@ export function canUseSigil(
   }
 
   if (!affixes || affixes.length === 0) return { ok: false, reason: '這件裝備沒有詞綴' };
+
+  // § 46.14 刪除印記隨機挑一條，不指定詞綴
+  if (type === 'delete') {
+    if (getDeletableAffixIndexes(affixes).length === 0) return { ok: false, reason: '沒有可以刪除的詞綴' };
+    return { ok: true };
+  }
 
   // § 46.8 工藝印記的對象是整件裝備，不指定詞綴
   if (type === 'polish') {
@@ -423,6 +457,24 @@ export function applySealSigil(
     affixSlots,
     success: false,
     message: `封印印記失敗… ${name} 連同詞綴洞一起毀壞（剩 ${affixSlots} 洞）`,
+  };
+}
+
+/** § 46.14 刪除印記可抽到的詞綴：佔洞的詞綴（含特殊、額外屬性；封印除外） */
+export function getDeletableAffixIndexes(affixes: readonly Affix[]): number[] {
+  return affixes.flatMap((a, i) => (a.sealed ? [] : [i]));
+}
+
+/** § 46.14 刪除印記：均等隨機刪除一條可刪的詞綴，洞保留成空洞（洞數不變） */
+export function applyDeleteSigil(affixes: Affix[]): SigilResult {
+  const candidates = getDeletableAffixIndexes(affixes);
+  if (candidates.length === 0) return { affixes, success: false, message: '沒有可以刪除的詞綴' };
+  const index = candidates[Math.floor(random() * candidates.length)];
+  const removed = affixes[index];
+  return {
+    affixes: affixes.filter((_, i) => i !== index),
+    success: true,
+    message: `刪除印記：刪除 ${formatAffixName(removed)}${isTierlessAffixType(removed.type) ? '' : ` T${removed.tier}`}，詞綴洞空出來了`,
   };
 }
 
@@ -604,21 +656,23 @@ export function applyPolishSigil(quality: number): { quality: number; success: b
   return { quality: next, success: true, message: `工藝印記：品質提升至 ${next}%` };
 }
 
-/** § 46.13 印記兌換：可當材料與目標的印記，順序同面板（去掉精鍊與工藝） */
-export const SIGIL_EXCHANGE_TYPES: SigilType[] = SIGIL_PANEL_ORDER.filter(t => t !== 'temper' && t !== 'polish');
 /** § 46.13 手續費只收這兩種 */
 export const SIGIL_EXCHANGE_FEE_TYPES: SigilType[] = ['temper', 'polish'];
-/** § 46.13 材料合計 */
+/** § 46.13 印記兌換：可當材料與目標的印記（停用的、精鍊與工藝除外），順序同 `SIGIL_DEFINITIONS` */
+export const SIGIL_EXCHANGE_TYPES: SigilType[] = SIGIL_DEFINITIONS
+  .map(d => d.type)
+  .filter(t => isSigilObtainable(t) && !SIGIL_EXCHANGE_FEE_TYPES.includes(t));
+/** § 46.13 每換 1 個的材料合計 */
 export const SIGIL_EXCHANGE_INPUT_COUNT = 5;
-/** § 46.13 手續費合計 */
-export const SIGIL_EXCHANGE_FEE_COUNT = 50;
+/** § 46.13 每換 1 個的手續費合計 */
+export const SIGIL_EXCHANGE_FEE_COUNT = 10;
 
 export type SigilCounts = Partial<Record<SigilType, number>>;
 
-/** `13-town.md` § 13.13.2 手續費預設：依 `SIGIL_EXCHANGE_FEE_TYPES` 順序（精鍊 → 工藝）填到合計 50 */
-export function getDefaultSigilExchangeFee(held: Partial<Record<SigilType, number>>): SigilCounts {
+/** `13-town.md` § 13.13.2 手續費預設：依 `SIGIL_EXCHANGE_FEE_TYPES` 順序（精鍊 → 工藝）填到合計 10 × 數量 */
+export function getDefaultSigilExchangeFee(held: Partial<Record<SigilType, number>>, quantity = 1): SigilCounts {
   const fee: SigilCounts = {};
-  let left = SIGIL_EXCHANGE_FEE_COUNT;
+  let left = SIGIL_EXCHANGE_FEE_COUNT * quantity;
   for (const type of SIGIL_EXCHANGE_FEE_TYPES) {
     const n = Math.min(left, held[type] ?? 0);
     if (n > 0) fee[type] = n;
@@ -628,7 +682,7 @@ export function getDefaultSigilExchangeFee(held: Partial<Record<SigilType, numbe
 }
 
 export type SigilExchangeCheck =
-  | { ok: true; target: SigilType; cost: SigilCounts }
+  | { ok: true; target: SigilType; quantity: number; cost: SigilCounts }
   | { ok: false; reason: string };
 
 /** 只認 `allowed` 內的鍵、非負整數；其餘（含 `__proto__`）一律不合法 */
@@ -649,32 +703,37 @@ function sumCounts(counts: SigilCounts): number {
 
 /**
  * § 46.13 兌換判定。UI 與 store 都走這裡；參數來自遠端 action，型別一律當未知值驗。
- * `held` 為各印記持有數。不合格原因依序：目標、材料合計、手續費合計、持有不足。
+ * `held` 為各印記持有數，`quantity` 為換出的個數。不合格原因依序：目標、數量、材料合計、手續費合計、持有不足。
  */
 export function checkSigilExchange(
   target: unknown,
   inputs: unknown,
   fee: unknown,
   held: Record<SigilType, number>,
+  quantity: unknown = 1,
 ): SigilExchangeCheck {
   if (!SIGIL_EXCHANGE_TYPES.includes(target as SigilType)) return { ok: false, reason: '不能兌換這種印記' };
+  if (!Number.isSafeInteger(quantity) || (quantity as number) < 1) return { ok: false, reason: '兌換數量不正確' };
+  const n = quantity as number;
+  const inputRequired = SIGIL_EXCHANGE_INPUT_COUNT * n;
+  const feeRequired = SIGIL_EXCHANGE_FEE_COUNT * n;
   const inputCounts = parseCounts(inputs, SIGIL_EXCHANGE_TYPES);
   if (!inputCounts) return { ok: false, reason: '材料不正確' };
   const feeCounts = parseCounts(fee, SIGIL_EXCHANGE_FEE_TYPES);
   if (!feeCounts) return { ok: false, reason: '手續費不正確' };
 
   const inputTotal = sumCounts(inputCounts);
-  if (inputTotal !== SIGIL_EXCHANGE_INPUT_COUNT) {
-    return { ok: false, reason: `材料需剛好 ${SIGIL_EXCHANGE_INPUT_COUNT} 個（目前 ${inputTotal}）` };
+  if (inputTotal !== inputRequired) {
+    return { ok: false, reason: `材料需剛好 ${inputRequired} 個（目前 ${inputTotal}）` };
   }
   const feeTotal = sumCounts(feeCounts);
-  if (feeTotal !== SIGIL_EXCHANGE_FEE_COUNT) {
-    return { ok: false, reason: `手續費需剛好 ${SIGIL_EXCHANGE_FEE_COUNT} 個（目前 ${feeTotal}）` };
+  if (feeTotal !== feeRequired) {
+    return { ok: false, reason: `手續費需剛好 ${feeRequired} 個（目前 ${feeTotal}）` };
   }
 
   const cost: SigilCounts = { ...inputCounts, ...feeCounts };
   for (const [type, n] of Object.entries(cost) as [SigilType, number][]) {
     if ((held[type] ?? 0) < n) return { ok: false, reason: `${getSigilDefinition(type).name}不足` };
   }
-  return { ok: true, target: target as SigilType, cost };
+  return { ok: true, target: target as SigilType, quantity: n, cost };
 }

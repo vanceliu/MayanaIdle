@@ -7,6 +7,7 @@ import {
   isStarEffectActive, type StarEffect, type StarNode,
 } from './starChart';
 import type { ClassName } from './character';
+import { isStarEffectPending } from './starExtension';
 
 export const STAR_NODE_RADIUS: Record<StarNode['kind'], number> = {
   start: 16, point: 7, constellation: 12, keystone: 16,
@@ -16,6 +17,11 @@ export const STAR_ROMAN = ['I', 'II', 'III'] as const;
 
 export const formatStarEffect = (e: Pick<StarEffect, 'value' | 'unit'>) => `${e.value > 0 ? '+' : ''}${e.value}${e.unit}`;
 export const starEffectText = (e: StarEffect) => e.text ?? `${e.label} ${formatStarEffect(e)}`;
+/** 效果尚未接進戰鬥時接在文字後（`starExtension.ts` 的 `isStarEffectPending`） */
+export const STAR_PENDING_SUFFIX = '（尚未生效）';
+/** 節點效果的顯示文字：尚未生效的加註 */
+export const starEffectDisplay = (e: StarEffect) =>
+  `${starEffectText(e)}${isStarEffectPending(e) ? STAR_PENDING_SUFFIX : ''}`;
 
 /** 節點顏色依屬性效果：單一屬性為該色，兩種屬性左右各半，其餘白色（§ 56.6） */
 const ATTR_COLOR_KEYS = ['str', 'agi', 'int', 'spi', 'vit'];
@@ -34,13 +40,13 @@ export function starNodeFill(n: StarNode): string {
 export const starMixPairs = (nodes: readonly StarNode[]): string[][] =>
   [...new Map(nodes.map(starNodeAttrs).filter(a => a.length === 2).map(a => [starMixId(a), a])).values()];
 
-export interface StarSummaryRow { key: string; label: string; value: number; unit: StarEffect['unit']; effective: boolean }
+export interface StarSummaryRow { key: string; label: string; value: number; unit: StarEffect['unit']; effective: boolean; pending: boolean }
 
 export interface StarSummary {
   attrs: StarSummaryRow[];
   stats: StarSummaryRow[];
   skills: StarSummaryRow[];
-  /** 機制型效果（只有文字，`56a-star-chart-1.0.0-draft.md` § 3）；命星的併入該命星 */
+  /** 機制型效果（只有文字，`56-star-chart.md` § 56.4）；命星的併入該命星 */
   rules: string[];
   keystones: { name: string; flags: string[] }[];
 }
@@ -71,7 +77,7 @@ export function summarizeStarChart(allocated: Iterable<string>, classId: ClassNa
     if (keystone) keystones.push(keystone);
     for (const e of node.effects) {
       if (isRuleEffect(e)) {
-        const text = isStarEffectActive(e, node, classId) ? e.text! : `${e.text}（不生效）`;
+        const text = isStarEffectActive(e, node, classId) ? starEffectDisplay(e) : `${e.text}（不生效）`;
         (keystone ? keystone.flags : rules).push(text);
         continue;
       }
@@ -79,7 +85,7 @@ export function summarizeStarChart(allocated: Iterable<string>, classId: ClassNa
       const key = `${e.key}|${effective}`;
       const row = rows.get(key);
       if (row) row.value += e.value;
-      else rows.set(key, { key, label: e.label, value: e.value, unit: e.unit, effective });
+      else rows.set(key, { key, label: e.label, value: e.value, unit: e.unit, effective, pending: effective && isStarEffectPending(e) });
     }
   }
   mergeSkillLevels(rows);

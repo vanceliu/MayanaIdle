@@ -20,6 +20,9 @@ export interface HotEffect {
   interval: number;
 }
 
+/** 沒有時間限制的效果的 `duration`（由觸發條件移除，例：星盤影返命中後消失）；狀態列不顯示倒數 */
+export const UNTIMED_EFFECT_MS = Number.MAX_SAFE_INTEGER;
+
 export interface ActiveEffect {
   id: string;
   sourceSkillId: string;
@@ -44,6 +47,8 @@ export interface ActiveEffect {
   immuneDebuff?: boolean;
   /** 護盾剩餘可吸收量（會隨受擊遞減，歸零時效果消失） */
   shieldRemaining?: number;
+  /** 護盾被打破時對自身周圍的怪造成傷害（星盤聖光反擊）：技能攻擊力、半徑、元素 */
+  shieldBreakBurst?: { power: number; radius: number; element: string };
   special?: string;
 
   startTime: number;

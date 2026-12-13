@@ -7,10 +7,10 @@ import { createRoot } from 'react-dom/client';
 import { StarChartBoard } from '../src/components/StarChartBoard';
 import type { StarNode } from '../src/models/starChart';
 import {
-  STAR_V2_CLASSES, STAR_V2_CLASS_NAMES_ZH, STAR_V2_UNLOCK_LEVEL, buildClassStarBoard, buildCommonStarBoard, starV2Points, starV2StartId, type StarV2Class,
+  STAR_V2_CLASSES, STAR_V2_UNLOCK_LEVEL, buildClassStarBoard, buildCommonStarBoard, starV2Points, starV2StartId, type StarV2Class,
 } from '../src/models/starBoardV2';
 import { buildCommonStarBoard as buildCommonStarBoardA } from './starBoardV2A';
-import type { ClassName } from '../src/models/character';
+import { CLASS_NAMES_ZH, type ClassName } from '../src/models/character';
 import { CLASS_SKILLS } from '../src/models/classSkills';
 import { simStarChart } from '../scripts/starAllocation.mts';
 import SEASON1_STAR_BOARD from '../../server/src/db/starBoards/season1.json';
@@ -45,7 +45,7 @@ function sampleChart(board: Board, cls: ClassName, season1: boolean): string[] {
 }
 
 type Route = { stat: 'STR' | 'AGI' | 'INT'; cap?: number };
-/** 路線上限（`56a-star-chart-1.0.0-draft.md` § 8）：有 cap 為主路線，無 cap 為副路線 */
+/** 路線上限：有 cap 為主路線，無 cap 為副路線 */
 const ROUTES: Record<ClassName, Route[]> = {
   knight: [{ stat: 'STR', cap: 18 }, { stat: 'INT' }],
   warrior: [{ stat: 'STR', cap: 20 }, { stat: 'INT' }],
@@ -122,7 +122,7 @@ function StarBoardV2Demo() {
           )}
           <div className="demo-actions" style={{ flexWrap: 'wrap' }}>
             {STAR_V2_CLASSES.map(c => (
-              <button key={c} className={c === cls ? 'btn-primary' : 'btn-secondary'} onClick={() => setCls(c)}>{STAR_V2_CLASS_NAMES_ZH[c]}</button>
+              <button key={c} className={c === cls ? 'btn-primary' : 'btn-secondary'} onClick={() => setCls(c)}>{CLASS_NAMES_ZH[c]}</button>
             ))}
           </div>
           {view !== 'class' && (
@@ -154,7 +154,7 @@ function StarBoardV2Demo() {
                 const ratio = route.cap === undefined ? Math.round((r.solo[i] / r.solo[0]) * 100) : null;
                 return (
                   <tr key={`${r.cls}-${route.stat}`}>
-                    <td>{i === 0 ? STAR_V2_CLASS_NAMES_ZH[r.cls] : ''}</td>
+                    <td>{i === 0 ? CLASS_NAMES_ZH[r.cls] : ''}</td>
                     <td>{STAT_ZH[route.stat]}</td>
                     <td>{route.cap ?? '副路線'}</td>
                     <td className={over || (ratio !== null && ratio < 80) ? 'demo-up' : 'demo-down'}>{r.solo[i]}{ratio !== null ? `（${ratio}%）` : ''}</td>

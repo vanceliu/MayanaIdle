@@ -72,7 +72,7 @@ export interface SkillTooltipLine {
 }
 
 /**
- * tooltip 的數值列，順序同遊戲。`shown` 是套用星盤等級與職業池隨機技能後的技能；
+ * tooltip 的數值列，順序同遊戲。`shown` 是套用星盤等級與技能延伸後的技能；
  * `references` 是另外比對的技能（未點星盤節點時的樣子）。
  * 冷卻顯示 `shown` 扣掉 `cooldownReduction` 後的有效冷卻，與 `base`、`references` 的表列冷卻比對。
  */

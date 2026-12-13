@@ -7,8 +7,8 @@ import {
 } from '../models/starChart';
 import { CLASS_NAMES_ZH, type ClassName } from '../models/character';
 import { LEVEL_CAP } from '../systems/levelUp';
-import { StarChartBoard } from './StarChartBoard';
-import { StarChartSummary } from './StarChartPanel';
+import { STAR_LINE_CONFLICT_MESSAGE, StarChartSummary, StarChartTabs } from './StarChartPanel';
+import { starLineConflicts } from '../models/starExtension';
 
 export function StarChartPlanner({ initialLevel = 75 }: { initialLevel?: number }) {
   const [classId, setClassId] = useState<ClassName>('knight');
@@ -33,6 +33,7 @@ export function StarChartPlanner({ initialLevel = 75 }: { initialLevel?: number 
       setMessage(`取消 ${removed.size} 點（遊戲內洗點費 ${(removed.size * costPerPoint).toLocaleString()} 金幣）`);
       return;
     }
+    if (starLineConflicts(id, allocated)) return setMessage(STAR_LINE_CONFLICT_MESSAGE);
     const path = starPathTo(id, allocated);
     if (!path) return setMessage('無法到達');
     if (path.length > remaining) return setMessage(`需要 ${path.length} 點，剩餘 ${Math.max(0, remaining)} 點`);
@@ -63,7 +64,7 @@ export function StarChartPlanner({ initialLevel = 75 }: { initialLevel?: number 
         {message && <span className="star-msg">{message}</span>}
       </div>
       <div className="star-panel-body">
-        <StarChartBoard classId={classId} allocated={allocated} remaining={remaining} costPerPoint={costPerPoint} onActivate={activate} />
+        <StarChartTabs classId={classId} allocated={allocated} remaining={remaining} costPerPoint={costPerPoint} onActivate={activate} />
         <StarChartSummary classId={classId} allocated={allocated} />
       </div>
     </div>
