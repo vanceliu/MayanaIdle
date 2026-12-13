@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiki 改版資訊 Demo — MayanaIdle</title>
+<!--
+  Wiki 新增「改版資訊」：首頁第一張卡片 → 版本列表 → 點版本看該版改動（Season 2）。
+  側欄沿用遊戲的 WikiLayout；正式版側欄在「首頁」後加「改版資訊」。
+
+  用 Vite dev server 開：`npm run dev` 後開
+  http://localhost:5173/MayanaIdle/demo/wiki-changes.html
+-->
+<link rel="stylesheet" href="../src/App.css">
+<link rel="stylesheet" href="../src/wiki/components/WikiTable.css">
+<style>
+body { margin: 0; background: var(--bg-deepest); color: var(--text-primary); font-family: var(--font-body); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="./wikiChangesDemo.tsx"></script>
+</body>
+</html>

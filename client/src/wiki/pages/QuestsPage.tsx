@@ -5,7 +5,8 @@ import {
 import { BOUNTY_COMPARE_CRITERIA, BOUNTY_COMPARE_LABELS } from '../../models/bountyCompare';
 import {
   AFFIX_SIGIL_UNIT_VALUE, BOSS_QUEST_POTION_REWARD_CAP, CRAFT_SIGIL_UNIT_VALUE, QUEST_CRAFTING_MATERIAL_REWARD_CAP,
-  QUEST_POTION_REWARD_CAP, QUEST_SIGIL_REWARD_CAP,
+  QUEST_POTION_REWARD_CAP, QUEST_SIGIL_REWARD_CAP, QUEST_AFFIX_SIGIL_REWARD_CAP,
+  QUEST_BUFF_POTION_REWARD_CAP, QUEST_UNIQUE_MATERIAL_REWARD_RANGE, UNIQUE_MATERIAL_REWARD_WEIGHT,
 } from '../../models/adventurerQuest';
 import { QUEST_GOLD_REWARD_CAP } from '../../systems/globalRates';
 
@@ -92,7 +93,7 @@ export function QuestsPage() {
             </thead>
             <tbody>
               <tr><td>D ~ A</td><td>—</td><td>—</td><td className="cell-number">8~12</td><td>金幣（印記賣價 × 數量 × 5）</td></tr>
-              <tr><td>S</td><td className="cell-number">45~60 : 1</td><td className="cell-number">2</td><td className="cell-number">45~120</td><td>突破印記</td></tr>
+              <tr><td>S</td><td className="cell-number">10~15 : 1</td><td className="cell-number">2</td><td className="cell-number">10~30</td><td>突破印記</td></tr>
             </tbody>
           </table>
         </div>
@@ -201,8 +202,10 @@ export function QuestsPage() {
               <tr><td>武器強化卷軸</td><td>1 張</td></tr>
               <tr><td>防具強化卷軸</td><td>1 張</td></tr>
               <tr><td>製作素材</td><td>基準值 ÷ (素材售價 × 3)（1～{QUEST_CRAFTING_MATERIAL_REWARD_CAP} 個）</td></tr>
-              <tr><td>詞綴印記（混沌/重刻/新增/封印/腐化/刪除隨機）</td><td>基準值 ÷ {AFFIX_SIGIL_UNIT_VALUE.toLocaleString()}（1～{QUEST_SIGIL_REWARD_CAP} 個）</td></tr>
+              <tr><td>詞綴印記（混沌/重刻/新增/封印/腐化/刪除隨機）</td><td>基準值 ÷ {AFFIX_SIGIL_UNIT_VALUE.toLocaleString()}（1～{QUEST_AFFIX_SIGIL_REWARD_CAP} 個）</td></tr>
               <tr><td>突破印記</td><td>1 個</td></tr>
+              <tr><td>增益藥水（回魔/爆擊/回血/慎重隨機）</td><td>基準值 ÷ 藥水價格（1～{QUEST_BUFF_POTION_REWARD_CAP} 瓶）</td></tr>
+              <tr><td>獨特材料（目標獨特魔物的）</td><td>{QUEST_UNIQUE_MATERIAL_REWARD_RANGE.min}～{QUEST_UNIQUE_MATERIAL_REWARD_RANGE.max} 個</td></tr>
             </tbody>
           </table>
         </div>
@@ -219,7 +222,7 @@ export function QuestsPage() {
             </thead>
             <tbody>
               <tr><td>F ~ C</td><td>金幣、藥水</td></tr>
-              <tr><td>B</td><td>+ 防具強化卷軸、製作素材</td></tr>
+              <tr><td>B</td><td>+ 防具強化卷軸、製作素材、增益藥水</td></tr>
               <tr><td>A</td><td>+ 武器強化卷軸、工藝印記、精鍊印記</td></tr>
               <tr><td>S ~ SS</td><td>卷軸權重提高、+ 詞綴印記、突破印記</td></tr>
               <tr><td>US</td><td>與 S ~ SS 相同（等階只影響獎勵種類權重，不給數量倍率）</td></tr>
@@ -239,17 +242,20 @@ export function QuestsPage() {
         <div className="wiki-table-wrap">
           <table className="wiki-table">
             <thead>
-              <tr><th>等階</th><th>金幣</th><th>藥水</th><th>工藝印記</th><th>精鍊印記</th><th>防具卷軸</th><th>武器卷軸</th><th>製作素材</th><th>詞綴印記</th><th>突破印記</th></tr>
+              <tr><th>等階</th><th>金幣</th><th>藥水</th><th>工藝印記</th><th>精鍊印記</th><th>防具卷軸</th><th>武器卷軸</th><th>製作素材</th><th>詞綴印記</th><th>突破印記</th><th>增益藥水</th></tr>
             </thead>
             <tbody>
-              <tr><td>F ~ D</td><td className="cell-number">40</td><td className="cell-number">30</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
-              <tr><td>C</td><td className="cell-number">35</td><td className="cell-number">25</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
-              <tr><td>B</td><td className="cell-number">25</td><td className="cell-number">20</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">15</td><td className="cell-number">—</td><td className="cell-number">10</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
-              <tr><td>A</td><td className="cell-number">20</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">13</td><td className="cell-number">10</td><td className="cell-number">12</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
-              <tr><td>S ~ US</td><td className="cell-number">17</td><td className="cell-number">13</td><td className="cell-number">13</td><td className="cell-number">13</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">14</td><td className="cell-number">10</td><td className="cell-number">5</td></tr>
+              <tr><td>F ~ D</td><td className="cell-number">40</td><td className="cell-number">30</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
+              <tr><td>C</td><td className="cell-number">35</td><td className="cell-number">25</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
+              <tr><td>B</td><td className="cell-number">25</td><td className="cell-number">20</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">15</td><td className="cell-number">—</td><td className="cell-number">10</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">10</td></tr>
+              <tr><td>A</td><td className="cell-number">20</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">13</td><td className="cell-number">10</td><td className="cell-number">12</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">10</td></tr>
+              <tr><td>S ~ US</td><td className="cell-number">17</td><td className="cell-number">13</td><td className="cell-number">13</td><td className="cell-number">13</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">14</td><td className="cell-number">10</td><td className="cell-number">5</td><td className="cell-number">10</td></tr>
             </tbody>
           </table>
         </div>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', marginTop: 8 }}>
+          目標是獨特魔物的 BOSS 任務，權重表另加「獨特材料」權重 {UNIQUE_MATERIAL_REWARD_WEIGHT}（該獨特魔物的獨特材料）。
+        </p>
       </section>
 
       <section style={{ marginBottom: 32 }}>

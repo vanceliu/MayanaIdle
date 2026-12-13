@@ -203,20 +203,20 @@ describe('LogDock 分頁', () => {
 
   const tab = (name: string) => screen.getByRole('tab', { name: new RegExp(name) });
 
-  it('線上有兩個分頁，預設停在戰鬥紀錄', () => {
+  it('線上有兩個分頁，預設停在聊天', () => {
     render(<LogDock />);
     expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['戰鬥紀錄', '聊天']);
-    expect(tab('戰鬥紀錄').getAttribute('aria-selected')).toBe('true');
-    expect(screen.queryByLabelText('聊天輸入')).toBeNull();
-  });
-
-  it('切到聊天分頁換內容，輸入列跟著出現', () => {
-    render(<LogDock />);
-    fireEvent.click(tab('聊天'));
-
     expect(tab('聊天').getAttribute('aria-selected')).toBe('true');
     expect(screen.getByLabelText('聊天輸入')).toBeTruthy();
-    expect(screen.queryByText('目前沒有戰鬥紀錄')).toBeNull();
+  });
+
+  it('切到戰鬥紀錄分頁換內容，輸入列跟著消失', () => {
+    render(<LogDock />);
+    fireEvent.click(tab('戰鬥紀錄'));
+
+    expect(tab('戰鬥紀錄').getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByLabelText('聊天輸入')).toBeNull();
+    expect(screen.getByText('目前沒有戰鬥紀錄')).toBeTruthy();
   });
 
   it('沒連 server 就沒有聊天分頁，標題列退回單純的標題', () => {
@@ -240,6 +240,7 @@ describe('LogDock 分頁', () => {
 
   it('只有一般頻道未讀時是灰點、不給數字，切過去歸零', () => {
     render(<LogDock />);
+    fireEvent.click(tab('戰鬥紀錄'));
     act(() => {
       useChatStore.getState().receive({ id: 1, channel: 'world', from: { characterId: 2, name: 'A' }, text: '嗨', at: 1 }, 1);
       useChatStore.getState().receive({ id: 2, channel: 'world', from: { characterId: 2, name: 'A' }, text: '在嗎', at: 2 }, 1);
@@ -255,6 +256,7 @@ describe('LogDock 分頁', () => {
 
   it('有未讀密語時徽章顯示密語則數並呼吸，一般頻道不算進數字', () => {
     render(<LogDock />);
+    fireEvent.click(tab('戰鬥紀錄'));
     act(() => {
       useChatStore.getState().receive({ id: 1, channel: 'world', from: { characterId: 2, name: 'A' }, text: '嗨', at: 1 }, 1);
       useChatStore.getState().receive({ id: 2, channel: 'whisper', from: { characterId: 2, name: 'A' }, to: { characterId: 1, name: '我' }, text: '在嗎', at: 2 }, 1);
@@ -271,7 +273,6 @@ describe('LogDock 分頁', () => {
 
   it('人在聊天分頁時不累加未讀', () => {
     render(<LogDock />);
-    fireEvent.click(tab('聊天'));
     act(() => {
       useChatStore.getState().receive({ id: 3, channel: 'world', from: { characterId: 2, name: 'A' }, text: '嗨', at: 3 });
     });

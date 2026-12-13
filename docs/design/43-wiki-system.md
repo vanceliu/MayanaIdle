@@ -47,6 +47,7 @@ client/src/wiki/
 
 | Wiki 頁面 | 資料來源 |
 |-----------|---------|
+| 改版資訊 | 改動條列為硬編碼文字；Season 2 的星盤點數、命星上限、技能等級數、怒氣、裝備附著費用、新隨機技能名稱讀 model 常數 |
 | 新手開始 | `CLASS_BASE_ATTRIBUTES`／`getAvailablePoints`（`models/character`）、`getRegionsByZone`／`ZONES`（`models/mapData`）、預設天賦（`models/scriptEngine`）等 model 常數；說明文字硬編碼 |
 | 職業 | `CLASS_BASE_ATTRIBUTES`、`CLASS_HP_MP_FORMULA`、`CLASS_BASE_DODGE`、`CLASS_MAGIC_RESTRICTIONS`／`getBasicMagicLearnText`、`CLASS_SKILLS`、`EQUIPMENT_SEEDS`；定位與特性文字在 `data/classGuide.ts` |
 | 武器 | `EQUIPMENT_SEEDS`（`isWeaponEquipment(slot, type)`） |
@@ -275,6 +276,12 @@ client/src/wiki/
 - 數值取 `models/arena.ts`、`systems/arenaBox.ts` 常數；規則敘述為硬編碼文字
 - 入場金幣由隊長支付，取自身上金幣與帳號倉庫金幣合計、先扣身上（`55-arena.md` § 55.1）
 
+### 4.15 改版資訊 (ChangesPage)
+- Wiki 首頁第一張卡片；左側選單排在「首頁」之後，標籤「改版資訊」
+- 列表頁 `/wiki/changes`：版本、名稱、摘要，新版本加在最前面；點名稱進該版本詳細頁 `/wiki/changes/:version`，未知版本回列表
+- 詳細頁：與上一季相比的玩家可見改動（規則、數值、系統），依分類條列，寫「上一季 → 本季」數值，各分類附對應 Wiki 頁連結；不列賽季期間的平衡調整
+- Season 2（`season2`）：與 Season 1 最後版本 0.9.18 相比；設計需求與實作不一致時以實作為準
+
 ### 4.14 素材來源 (CreditsPage)
 - 列出版庫中收錄的**第三方素材**：用途、素材名稱、作者、授權、來源 URL、版庫路徑
 - 授權與來源皆為可點擊外部連結（`target="_blank"` + `rel="noopener noreferrer"`）
@@ -294,6 +301,8 @@ Wiki 路由掛載於主應用 Router 下：
 
 ```
 /wiki              → WikiHome
+/wiki/changes      → ChangesPage (list)
+/wiki/changes/:version → ChangeLogPage (detail)
 /wiki/start        → StartPage
 /wiki/weapons      → WeaponsPage (list)
 /wiki/weapons/:name → WeaponsPage (detail)
@@ -332,6 +341,7 @@ Wiki 頁面直接 import seed 常數與 model 定義，**不存在複製資料**
 
 | 頁面 | 硬編碼內容 | 對應實作 |
 |------|-----------|---------|
+| ChangesPage | 各版本改動條列、上一季數值 | 各版本對應的設計文件 |
 | ClassesPage | 職業特性句型（數值讀常數） | `wiki/data/classGuide.ts`、`04-character.md` § 4.4～§ 4.8、§ 4.13 |
 | StartPage | 職業定位與主屬性、屬性作用、負面狀態解法、裝備階級來源、各章說明文字 | `04-character.md`、`20-attributes.md`、`24-buff-debuff.md`、`06-equipment-acquire.md` |
 | AttributesPage | 屬性效果公式描述、初始屬性表 | `models/character.ts`、`systems/combat.ts` |

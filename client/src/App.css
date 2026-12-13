@@ -3590,6 +3590,7 @@ button.active {
 /* 裝備附著（`06-equipment-acquire.md` § 6A.3.2） */
 .bs-attach-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
 .bs-attach-grid .shop-item { width: 100%; text-align: left; }
+.bs-attach-grid .shop-items { max-height: min(320px, 36vh); overflow-y: auto; }
 .bs-attach-source-tabs { margin-bottom: 6px; }
 .bs-attach-preview {
   display: flex; flex-direction: column; gap: 8px; margin-top: 12px;

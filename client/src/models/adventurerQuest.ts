@@ -28,7 +28,11 @@ export type RewardType =
   /** 混沌／重刻／新增／封印／腐化／刪除印記，發放時隨機取一種（§ 36.5.1） */
   | 'affix-sigil'
   /** 突破印記，固定 1 個（§ 36.5.1） */
-  | 'breakthrough-sigil';
+  | 'breakthrough-sigil'
+  /** 增益藥水（回魔／爆擊／回血／慎重），發放時隨機取一種（§ 36.5.1） */
+  | 'buff-potion'
+  /** 目標獨特魔物的獨特材料，只在目標是獨特魔物時加入權重表（§ 36.5.2） */
+  | 'unique-material';
 
 export interface QuestReward {
   type: RewardType;
@@ -169,7 +173,7 @@ export const SIGIL_DELIVER_ITEM_IDS = [9, 10];
 /** § 36.5.1：報酬用的詞綴印記（混沌、重刻、新增、封印、腐化、刪除），發放時隨機一種 */
 export const AFFIX_SIGIL_ITEM_IDS = [147, 149, 161, 162, 228, 229];
 /** § 36.5.1：工藝／精鍊印記獎勵的換算單價（金/個） */
-export const CRAFT_SIGIL_UNIT_VALUE = 1000;
+export const CRAFT_SIGIL_UNIT_VALUE = 2000;
 /** § 36.5.1：詞綴印記獎勵的換算單價（金/個） */
 export const AFFIX_SIGIL_UNIT_VALUE = 10000;
 /** § 36.5.1：任務獎勵數量上限（金幣上限見 `systems/globalRates.ts`） */
@@ -177,6 +181,12 @@ export const QUEST_POTION_REWARD_CAP = 100;
 export const BOSS_QUEST_POTION_REWARD_CAP = 150;
 export const QUEST_CRAFTING_MATERIAL_REWARD_CAP = 50;
 export const QUEST_SIGIL_REWARD_CAP = 5;
+export const QUEST_AFFIX_SIGIL_REWARD_CAP = 2;
+export const QUEST_BUFF_POTION_REWARD_CAP = 10;
+/** § 36.5.1：獨特材料獎勵數量（不換算） */
+export const QUEST_UNIQUE_MATERIAL_REWARD_RANGE = { min: 1, max: 5 } as const;
+/** § 36.5.2：目標是獨特魔物時加入權重表的獨特材料權重 */
+export const UNIQUE_MATERIAL_REWARD_WEIGHT = 15;
 /** § 36.2.7：突破印記 */
 export const BREAKTHROUGH_SIGIL_ITEM_ID = 150;
 
@@ -197,7 +207,7 @@ export const SIGIL_QUEST_TABLE: Record<BaseQuestDifficulty, {
   C: { deliverCount: { min: 8, max: 12 }, goldMultiplier: 5 },
   B: { deliverCount: { min: 8, max: 12 }, goldMultiplier: 5 },
   A: { deliverCount: { min: 8, max: 12 }, goldMultiplier: 5 },
-  S: { exchangeRate: { min: 45, max: 60 }, rewardCount: { min: 1, max: 2 }, rewardType: 'breakthrough-sigil' },
+  S: { exchangeRate: { min: 10, max: 15 }, rewardCount: { min: 1, max: 2 }, rewardType: 'breakthrough-sigil' },
 };
 
 export interface AreaPoolEntry {
@@ -638,6 +648,7 @@ export const REWARD_WEIGHTS: Record<GuildRank, { type: RewardType; weight: numbe
     { type: 'potion', weight: 20 },
     { type: 'armor-scroll', weight: 15 },
     { type: 'crafting-material', weight: 10 },
+    { type: 'buff-potion', weight: 10 },
   ],
   A: [
     { type: 'gold', weight: 20 },
@@ -647,6 +658,7 @@ export const REWARD_WEIGHTS: Record<GuildRank, { type: RewardType; weight: numbe
     { type: 'armor-scroll', weight: 13 },
     { type: 'weapon-scroll', weight: 10 },
     { type: 'crafting-material', weight: 12 },
+    { type: 'buff-potion', weight: 10 },
   ],
   S: [
     { type: 'gold', weight: 17 },
@@ -658,6 +670,7 @@ export const REWARD_WEIGHTS: Record<GuildRank, { type: RewardType; weight: numbe
     { type: 'crafting-material', weight: 14 },
     { type: 'affix-sigil', weight: 10 },
     { type: 'breakthrough-sigil', weight: 5 },
+    { type: 'buff-potion', weight: 10 },
   ],
   SS: [
     { type: 'gold', weight: 17 },
@@ -669,6 +682,7 @@ export const REWARD_WEIGHTS: Record<GuildRank, { type: RewardType; weight: numbe
     { type: 'crafting-material', weight: 14 },
     { type: 'affix-sigil', weight: 10 },
     { type: 'breakthrough-sigil', weight: 5 },
+    { type: 'buff-potion', weight: 10 },
   ],
   US: [
     { type: 'gold', weight: 17 },
@@ -680,6 +694,7 @@ export const REWARD_WEIGHTS: Record<GuildRank, { type: RewardType; weight: numbe
     { type: 'crafting-material', weight: 14 },
     { type: 'affix-sigil', weight: 10 },
     { type: 'breakthrough-sigil', weight: 5 },
+    { type: 'buff-potion', weight: 10 },
   ],
 };
 

@@ -105,7 +105,7 @@ describe('印記掉落（§ 27.8）', () => {
       expect(def!.category, name).toBe('scroll');
       // § 30.2：印記一律不計重，全區域掉落的這兩種只有賣價不同
       expect(def!.weight, name).toBe(0);
-      expect(def!.sellPrice, name).toBe(50);
+      expect(def!.sellPrice, name).toBe(100);
       const drops = DROP_TABLE_SEEDS.filter(d => d.itemTemplateId === def!.id);
       for (const low of LOW_LEVEL_AREAS) {
         expect(drops.map(d => d.area), `${name} 應該掉在 ${low}`).toContain(low);

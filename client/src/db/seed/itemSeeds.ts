@@ -60,8 +60,8 @@ export const ITEM_DEFINITIONS: ItemDefinition[] = [
   { id: 229, name: '刪除印記', category: 'scroll', description: '隨機刪除一條詞綴（封印除外），洞空出來', weight: 0, sellPrice: 500, icon: 'items/millenium-key', iconColor: '#94A3B8' },
   // 精鍊與工藝走全區域掉落（§ 30.2 印記），故賣價 50G 與其他印記不同；
   // 十種印記重量一律 0（不計負重），圖示同為 millenium-key，只用顏色區分
-  { id: 9, name: '工藝印記', category: 'scroll', description: '整件裝備品質 +1%（上限 20%），另收 5,000G', weight: 0, sellPrice: 50, icon: 'items/millenium-key', iconColor: '#FACC15' },
-  { id: 10, name: '精鍊印記', category: 'scroll', description: '一條詞綴 Tier +1，必定成功，最高 T5（商店裝 T3）', weight: 0, sellPrice: 50, icon: 'items/millenium-key', iconColor: '#F1F5F9' },
+  { id: 9, name: '工藝印記', category: 'scroll', description: '整件裝備品質 +1%（上限 20%），另收 5,000G', weight: 0, sellPrice: 100, icon: 'items/millenium-key', iconColor: '#FACC15' },
+  { id: 10, name: '精鍊印記', category: 'scroll', description: '一條詞綴 Tier +1，必定成功，最高 T5（商店裝 T3）', weight: 0, sellPrice: 100, icon: 'items/millenium-key', iconColor: '#F1F5F9' },
 
   // === 製作用素材 ===
   { id: 11, name: '銀礦石', category: 'material', description: '銀材質裝備製作素材', weight: 5, sellPrice: 50, iconType: 'ore', iconTier: 2 },

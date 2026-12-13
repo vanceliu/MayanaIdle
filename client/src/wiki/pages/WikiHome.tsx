@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import './WikiHome.css';
 
 const CATEGORIES = [
+  { path: '/wiki/changes', label: '改版資訊', desc: '各版本（換季）的改動內容' },
   { path: '/wiki/start', label: '新手開始', desc: '選職業、出城、任務、製作、換地圖與遊戲機制，依遊玩順序介紹' },
   { path: '/wiki/classes', label: '職業', desc: '各職業定位、HP／MP、基礎迴避、基礎魔法、可用武器與職業特性' },
   { path: '/wiki/weapons', label: '武器', desc: '所有武器模板、材質、安定值、強化資訊' },

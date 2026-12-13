@@ -2,6 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { AdventurerQuest, BossPoolEntry, GuildProgress, QuestTownId } from '../../models/adventurerQuest';
 import {
   generateQuestList,
+  uniqueMaterialOf,
   generateSingleQuest,
   acceptQuest,
   abandonQuest,
@@ -34,6 +35,10 @@ import {
   BOSS_QUEST_POTION_REWARD_CAP,
   QUEST_CRAFTING_MATERIAL_REWARD_CAP,
   QUEST_SIGIL_REWARD_CAP,
+  QUEST_AFFIX_SIGIL_REWARD_CAP,
+  QUEST_BUFF_POTION_REWARD_CAP,
+  QUEST_UNIQUE_MATERIAL_REWARD_RANGE,
+  UNIQUE_MATERIAL_REWARD_WEIGHT,
   isBossDifficulty,
   BREAKTHROUGH_SIGIL_ITEM_ID,
   BOSS_POOLS,
@@ -49,6 +54,8 @@ import { getAreaDisplayName } from '../../wiki/hooks/useWikiData';
 import { QUEST_GOLD_REWARD_CAP } from '../globalRates';
 import { makeBagItem } from '../../models/bagItem';
 import { MONSTER_SEEDS } from '../../db/seed/monsterSeeds';
+import { ITEM_DEFINITIONS } from '../../db/seed/itemSeeds';
+import { BUFF_POTION_CONFIG } from '../../models/buffPotion';
 
 function makeQuest(overrides: Partial<AdventurerQuest> = {}): AdventurerQuest {
   return {
@@ -814,7 +821,7 @@ describe('adventurerQuestSystem', () => {
           if (q.type !== 'collectboss' || q.reward.type !== 'affix-sigil') continue;
           const boss = BOSS_POOLS['S+'].find(b => b.name === q.targetMonster && b.area === q.targetArea)!;
           const base = boss.avgGold * (q.targetCount / BOSS_COLLECT_DROP_RATE) * 3;
-          expect(q.reward.amount).toBe(Math.min(QUEST_SIGIL_REWARD_CAP, Math.max(1, Math.floor(base / AFFIX_SIGIL_UNIT_VALUE))));
+          expect(q.reward.amount).toBe(Math.min(QUEST_AFFIX_SIGIL_REWARD_CAP, Math.max(1, Math.floor(base / AFFIX_SIGIL_UNIT_VALUE))));
           checked++;
         }
       }
@@ -858,7 +865,7 @@ describe('adventurerQuestSystem', () => {
       expect(Math.max(...us.map(q => q.base))).toBeLessThanOrEqual(MAX_NORMAL_BASE);
     });
 
-    it('US 等階的 BOSS 任務金幣 = min(100,000, BOSS 金幣 × 期望擊殺數 × 3 × 2)，無 BOSS ×2', () => {
+    it('US 等階的 BOSS 任務金幣 = min(50,000, BOSS 金幣 × 期望擊殺數 × 3 × 2)，無 BOSS ×2', () => {
       // B+ 的 BOSS 殲滅金幣都在上限以下，驗得出有沒有多乘 ×2
       let uncapped = 0;
       for (let i = 0; i < 400; i++) {
@@ -877,39 +884,40 @@ describe('adventurerQuestSystem', () => {
   });
 
   describe('印記獎勵換算（§ 36.5.1）', () => {
+    const sigilCap = (type: string) => (type === 'affix-sigil' ? QUEST_AFFIX_SIGIL_REWARD_CAP : QUEST_SIGIL_REWARD_CAP);
     const SIGIL_UNIT: Partial<Record<string, number>> = {
       'quality-stone': CRAFT_SIGIL_UNIT_VALUE,
       'enhancement-stone': CRAFT_SIGIL_UNIT_VALUE,
       'affix-sigil': AFFIX_SIGIL_UNIT_VALUE,
     };
 
-    it('換算單價：工藝／精鍊 1,000 金/個、詞綴 10,000 金/個', () => {
-      expect(CRAFT_SIGIL_UNIT_VALUE).toBe(1000);
+    it('換算單價：工藝／精鍊 2,000 金/個、詞綴 10,000 金/個', () => {
+      expect(CRAFT_SIGIL_UNIT_VALUE).toBe(2000);
       expect(AFFIX_SIGIL_UNIT_VALUE).toBe(10000);
     });
 
-    it('一般殲滅：數量 = min(5, max(1, floor(區域平均金幣 × 數量 ÷ 單價)))', () => {
+    it('一般殲滅：數量 = min(上限, max(1, floor(區域平均金幣 × 數量 ÷ 單價)))', () => {
       const seen = new Set<string>();
       for (let i = 0; i < 400; i++) {
         for (const q of generateQuestList('S', 'S')) {
           const unit = SIGIL_UNIT[q.reward.type];
           if (q.type !== 'errand' || unit === undefined) continue;
           const area = AREA_POOLS.S.find(a => a.areaId === q.targetArea)!;
-          expect(q.reward.amount).toBe(Math.min(QUEST_SIGIL_REWARD_CAP, Math.max(1, Math.floor(area.avgGold * q.targetCount / unit))));
+          expect(q.reward.amount).toBe(Math.min(sigilCap(q.reward.type), Math.max(1, Math.floor(area.avgGold * q.targetCount / unit))));
           seen.add(q.reward.type);
         }
       }
       expect([...seen].sort()).toEqual(['affix-sigil', 'enhancement-stone', 'quality-stone']);
     });
 
-    it('BOSS 殲滅：數量 = min(5, max(1, floor(BOSS 金幣 × 數量 × 3 ÷ 單價)))，無 BOSS ×2', () => {
+    it('BOSS 殲滅：數量 = min(上限, max(1, floor(BOSS 金幣 × 數量 × 3 ÷ 單價)))，無 BOSS ×2', () => {
       const seen = new Set<string>();
       for (let i = 0; i < 400; i++) {
         for (const q of generateQuestList('S+', 'S')) {
           const unit = SIGIL_UNIT[q.reward.type];
           if (q.type !== 'errandboss' || unit === undefined) continue;
           const boss = BOSS_POOLS['S+'].find(b => b.name === q.targetMonster && b.area === q.targetArea)!;
-          expect(q.reward.amount).toBe(Math.min(QUEST_SIGIL_REWARD_CAP, Math.max(1, Math.floor(boss.avgGold * q.targetCount * 3 / unit))));
+          expect(q.reward.amount).toBe(Math.min(sigilCap(q.reward.type), Math.max(1, Math.floor(boss.avgGold * q.targetCount * 3 / unit))));
           seen.add(q.reward.type);
         }
       }
@@ -937,13 +945,59 @@ describe('adventurerQuestSystem', () => {
       return max;
     }
 
-    it('上限值：金幣 100,000、藥水 100／BOSS 150、製作素材 50、印記 5', () => {
-      expect(QUEST_GOLD_REWARD_CAP).toBe(100000);
+    it('上限值：金幣 50,000、藥水 100／BOSS 150、製作素材 50、工藝／精鍊 5、詞綴印記 2', () => {
+      expect(QUEST_GOLD_REWARD_CAP).toBe(50000);
       expect(QUEST_POTION_REWARD_CAP).toBe(100);
       expect(BOSS_QUEST_POTION_REWARD_CAP).toBe(150);
       expect(QUEST_CRAFTING_MATERIAL_REWARD_CAP).toBe(50);
       expect(QUEST_SIGIL_REWARD_CAP).toBe(5);
+      expect(QUEST_AFFIX_SIGIL_REWARD_CAP).toBe(2);
+      expect(QUEST_BUFF_POTION_REWARD_CAP).toBe(10);
     });
+
+    it('增益藥水：B～US 權重 10，C 以下沒有；數量 = min(10, max(1, floor(基準值 ÷ 藥水價格)))', () => {
+      for (const rank of ['B', 'A', 'S', 'SS', 'US'] as const) {
+        expect(REWARD_WEIGHTS[rank].find(w => w.type === 'buff-potion')?.weight).toBe(10);
+      }
+      for (const rank of ['F', 'E', 'D', 'C'] as const) {
+        expect(REWARD_WEIGHTS[rank].some(w => w.type === 'buff-potion')).toBe(false);
+      }
+      const buffIds = Object.values(BUFF_POTION_CONFIG).map(c => c.itemId);
+      let checked = 0;
+      for (let i = 0; i < 400; i++) {
+        for (const q of generateQuestList('S', 'S')) {
+          if (q.type !== 'errand' || q.reward.type !== 'buff-potion') continue;
+          const area = AREA_POOLS.S.find(a => a.areaId === q.targetArea)!;
+          const price = ITEM_DEFINITIONS.find(d => d.id === q.reward.itemId)!.buyPrice!;
+          expect(buffIds).toContain(q.reward.itemId);
+          expect(q.reward.amount).toBe(Math.min(QUEST_BUFF_POTION_REWARD_CAP, Math.max(1, Math.floor(area.avgGold * q.targetCount / price))));
+          checked++;
+        }
+      }
+      expect(checked).toBeGreaterThan(0);
+    });
+
+    it('獨特材料：只在目標是有獨特材料的獨特魔物時出現，給該魔物的獨特材料 1～5 個', () => {
+      const seen = new Set<number>();
+      for (let i = 0; i < 600; i++) {
+        for (const tab of ['B+', 'A+', 'S+'] as const) {
+          for (const q of generateQuestList(tab, 'B')) {
+            if (q.reward.type !== 'unique-material') continue;
+            expect(q.reward.itemId).toBe(uniqueMaterialOf(q.targetMonster));
+            expect(q.reward.amount).toBeGreaterThanOrEqual(QUEST_UNIQUE_MATERIAL_REWARD_RANGE.min);
+            expect(q.reward.amount).toBeLessThanOrEqual(QUEST_UNIQUE_MATERIAL_REWARD_RANGE.max);
+            seen.add(q.reward.amount);
+          }
+          for (const q of generateQuestList(tab.replace('+', '') as 'B' | 'A' | 'S', 'B')) {
+            expect(q.reward.type).not.toBe('unique-material');
+          }
+        }
+      }
+      expect([...seen].sort()).toEqual([1, 2, 3, 4, 5]);
+      expect(uniqueMaterialOf(BOSS_POOLS['B+'].find(b => b.rank === 'boss')?.name)).toBeUndefined();
+      expect(UNIQUE_MATERIAL_REWARD_WEIGHT).toBe(15);
+    });
+
 
     it('各類獎勵的最大值剛好等於上限（換算值超過上限的任務必定存在）', () => {
       const max = maxAmounts();
@@ -1080,7 +1134,7 @@ describe('adventurerQuestSystem', () => {
         expect(q.reward.type).toBe('gold');
         expect(q.targetCount).toBeGreaterThanOrEqual(8);
         expect(q.targetCount).toBeLessThanOrEqual(12);
-        expect(q.reward.amount).toBe(50 * q.targetCount * 5);
+        expect(q.reward.amount).toBe(100 * q.targetCount * 5);
       }
     });
 
@@ -1115,7 +1169,7 @@ describe('adventurerQuestSystem', () => {
       }
     });
 
-    it('S 是 45~60 換 1 個突破印記，一張最多 2 個', () => {
+    it('S 是 10~15 換 1 個突破印記，一張最多 2 個', () => {
       const quests = sigilQuests('S');
       expect(quests.length).toBeGreaterThan(0);
       for (const q of quests) {
@@ -1124,8 +1178,8 @@ describe('adventurerQuestSystem', () => {
         expect(q.reward.amount).toBeGreaterThanOrEqual(1);
         expect(q.reward.amount).toBeLessThanOrEqual(2);
         const rate = q.targetCount / q.reward.amount;
-        expect(rate).toBeGreaterThanOrEqual(45);
-        expect(rate).toBeLessThanOrEqual(60);
+        expect(rate).toBeGreaterThanOrEqual(10);
+        expect(rate).toBeLessThanOrEqual(15);
       }
     });
   });

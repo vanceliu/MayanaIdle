@@ -273,6 +273,7 @@
 | 雲端全域架構（保留備查，不採用） | `98-online-architecture.md` | § 2 tick 對齊、§ 10 頻寬、§ 13 模板 |
 | Pixi 渲染（分層／theme palette／RenderTexture） | `40-pixijs-migration.md` | 全文 |
 | In-App Wiki 系統（架構／頁面清單／資料來源／路由） | `43-wiki-system.md` | 全文 |
+| **Wiki 改版資訊（版本列表、各季改動）** | `43-wiki-system.md` | § 4.15 |
 | **Wiki 新手開始頁（章節、推薦職業）** | `43-wiki-system.md` | § 4.0 |
 | **Wiki 職業頁（總覽、職業特性、可用武器）** | `43-wiki-system.md` | § 4.0.1 |
 | **Wiki 詳細頁返回連結（站內返回上一頁／直接開啟連列表）** | `43-wiki-system.md` | § 4 |

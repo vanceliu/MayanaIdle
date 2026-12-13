@@ -30,7 +30,7 @@ export function LogDock() {
   const unread = useChatStore(s => s.unread);
   const whisperUnread = useChatStore(s => s.whisperUnread);
   const setPanelOpen = useChatStore(s => s.setPanelOpen);
-  const [tab, setTab] = useState<LogTab>('combat');
+  const [tab, setTab] = useState<LogTab>('chat');
   // 單機沒有聊天分頁；線上斷線時退回戰鬥分頁，才不會停在一個空白的分頁上
   const hasChat = online && authed;
   const active: LogTab = hasChat ? tab : 'combat';

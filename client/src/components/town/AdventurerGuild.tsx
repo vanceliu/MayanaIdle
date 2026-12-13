@@ -44,7 +44,10 @@ function RewardPreview({ quest }: { quest: AdventurerQuest }) {
     case 'armor-scroll':
       return <span className="quest-reward">📜 {rewardItemName(reward)} ×{reward.amount}</span>;
     case 'crafting-material':
+    case 'unique-material':
       return <span className="quest-reward">🔧 {rewardItemName(reward)} ×{reward.amount}</span>;
+    case 'buff-potion':
+      return <span className="quest-reward">🧪 {rewardItemName(reward)} ×{reward.amount}</span>;
     case 'affix-sigil':
     case 'breakthrough-sigil':
       return <span className="quest-reward">🗝️ {rewardItemName(reward)} ×{reward.amount}</span>;

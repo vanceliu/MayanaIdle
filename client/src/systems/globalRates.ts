@@ -16,9 +16,9 @@ export function settleGoldDrop(baseGold: number, affixMultiplier: number, global
 }
 
 /** `36-quest-system.md` § 36.5.1：任務金幣獎勵上限，在全域倍率之前套用 */
-export const QUEST_GOLD_REWARD_CAP = 100000;
+export const QUEST_GOLD_REWARD_CAP = 50000;
 
-/** `36-quest-system.md` § 36.3：min(任務金幣, 100,000) × 全域金幣倍率 */
+/** `36-quest-system.md` § 36.3：min(任務金幣, 50,000) × 全域金幣倍率 */
 export function settleQuestGold(amount: number, globalRate = rates.gold): number {
   return Math.floor(Math.min(amount, QUEST_GOLD_REWARD_CAP) * globalRate);
 }

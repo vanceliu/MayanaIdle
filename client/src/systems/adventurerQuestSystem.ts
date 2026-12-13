@@ -35,6 +35,10 @@ import {
   BOSS_QUEST_POTION_REWARD_CAP,
   QUEST_CRAFTING_MATERIAL_REWARD_CAP,
   QUEST_SIGIL_REWARD_CAP,
+  QUEST_AFFIX_SIGIL_REWARD_CAP,
+  QUEST_BUFF_POTION_REWARD_CAP,
+  QUEST_UNIQUE_MATERIAL_REWARD_RANGE,
+  UNIQUE_MATERIAL_REWARD_WEIGHT,
   BREAKTHROUGH_SIGIL_ITEM_ID,
   SIGIL_QUEST_TABLE,
   MATERIAL_POOLS,
@@ -60,6 +64,8 @@ import {
 import type { BagItem } from '../models/bagItem';
 import { hasBagItem } from '../models/bagItem';
 import { ITEM_DEFINITIONS } from '../db/seed/itemSeeds';
+import { UNIQUE_MONSTER_DROPS } from '../db/seed/dropSeeds';
+import { BUFF_POTION_CONFIG } from '../models/buffPotion';
 import { QUEST_TITLE_TEMPLATES, QUEST_DESCRIPTION_TEMPLATES } from '../db/seed/questTemplateSeeds';
 import { getAreaDisplayName } from '../wiki/hooks/useWikiData';
 import { settleQuestGold } from './globalRates';
@@ -163,10 +169,16 @@ function convertAmount(baseValue: number, unitValue: number, cap: number): numbe
   return Math.min(cap, Math.max(1, Math.floor(baseValue / unitValue)));
 }
 
+/** 獨特魔物的獨特材料 id；不是獨特魔物或沒有獨特材料時回 undefined */
+export function uniqueMaterialOf(monsterName: string | undefined): number | undefined {
+  return UNIQUE_MONSTER_DROPS.find(d => d.monster === monsterName)?.materialItemId;
+}
+
 function calculateReward(
   type: RewardType,
   baseValue: number,
   difficulty: AdventurerQuestDifficulty = 'D',
+  targetMonster?: string,
 ): QuestReward {
   switch (type) {
     case 'gold':
@@ -201,11 +213,21 @@ function calculateReward(
     }
     case 'affix-sigil': {
       const item = getItem(pickRandom(AFFIX_SIGIL_ITEM_IDS));
-      return { type: 'affix-sigil', itemId: item.id, amount: convertAmount(baseValue, AFFIX_SIGIL_UNIT_VALUE, QUEST_SIGIL_REWARD_CAP) };
+      return { type: 'affix-sigil', itemId: item.id, amount: convertAmount(baseValue, AFFIX_SIGIL_UNIT_VALUE, QUEST_AFFIX_SIGIL_REWARD_CAP) };
     }
     case 'breakthrough-sigil':
       // § 36.5.1：固定 1 個。掉率 0.1%，換算數量會讓它變成大宗貨
       return { type: 'breakthrough-sigil', itemId: BREAKTHROUGH_SIGIL_ITEM_ID, amount: 1 };
+    case 'buff-potion': {
+      const item = getItem(pickRandom(Object.values(BUFF_POTION_CONFIG)).itemId);
+      return { type: 'buff-potion', itemId: item.id, amount: convertAmount(baseValue, item.buyPrice!, QUEST_BUFF_POTION_REWARD_CAP) };
+    }
+    case 'unique-material':
+      return {
+        type: 'unique-material',
+        itemId: uniqueMaterialOf(targetMonster)!,
+        amount: randomInt(QUEST_UNIQUE_MATERIAL_REWARD_RANGE.min, QUEST_UNIQUE_MATERIAL_REWARD_RANGE.max),
+      };
   }
 }
 
@@ -376,10 +398,15 @@ function buildQuest(
     ?? (isBossQuest ? avgGold * killEquivalent * 3 : avgGold * killEquivalent);
   // 等階只影響獎勵「種類」的權重（§ 36.5.2），不影響數量倍率。
   // 獎勵固定的型別（交付印記）連抽都不抽，抽了只是白轉一次 RNG
+  // § 36.5.2：目標是有獨特材料的獨特魔物時，權重表加入獨特材料
+  const rewardWeights = isBossQuest && uniqueMaterialOf(targetMonster) !== undefined
+    ? [...REWARD_WEIGHTS[guildRank], { type: 'unique-material' as const, weight: UNIQUE_MATERIAL_REWARD_WEIGHT }]
+    : REWARD_WEIGHTS[guildRank];
   const reward = extra.fixedReward ?? calculateReward(
-    weightedPick(REWARD_WEIGHTS[guildRank]).type,
+    weightedPick(rewardWeights).type,
     baseValue,
     difficulty,
+    targetMonster,
   );
   // § 36.4.2：BOSS 分頁與一般分頁各有一張基底貢獻表
   const baseContribution = isBossQuest

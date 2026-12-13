@@ -3,6 +3,7 @@ import './WikiLayout.css';
 
 const NAV_ITEMS = [
   { path: '/wiki', label: '首頁', end: true },
+  { path: '/wiki/changes', label: '改版資訊' },
   { path: '/wiki/start', label: '開始' },
   { path: '/wiki/classes', label: '職業' },
   { path: '/wiki/weapons', label: '武器' },
