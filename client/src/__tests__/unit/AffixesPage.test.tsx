@@ -9,16 +9,17 @@ import { CORRUPTED_GEAR_SUFFIX, DESTROYED_GEAR_SELL_PRICE } from '../../models/e
 import {
   AFFIX_CATEGORIES,
   AFFIX_DEFINITIONS,
-  AFFIX_POOLS,
   AFFIX_TIER_TABLES,
   SHARED_AFFIX_TYPES,
   SPECIAL_AFFIX_DEFINITIONS,
+  affixUnit,
   formatAffixBound,
   formatAffixTierSpan,
   getAffixPoolForSlot,
   getAffixTierTable,
+  getWarriorOnlyAffixes,
+  isAffixInPool,
   isAttributeAffixType,
-  isFlatAffixType,
   type AffixCategory,
 } from '../../models/affix';
 import {
@@ -59,7 +60,9 @@ describe('詞綴 wiki 頁', () => {
     for (const c of AFFIX_CATEGORIES) {
       openTab(c.key);
       const rows = listRows().filter(r => r.classList.contains('affix-cat-row'));
-      const pool = getAffixPoolForSlot(c.key);
+      const basePool = getAffixPoolForSlot(c.key);
+      // 戰士專屬詞綴（§ 7.6）另列在「戰士專屬」組
+      const pool = [...basePool, ...getWarriorOnlyAffixes(c.key)];
       // 依 § 7.4 分組顯示，組內照定義順序
       const groups = [...new Set(AFFIX_DEFINITIONS.map(d => d.group))];
       const expected = groups.flatMap(g => pool.filter(d => d.group === g));
@@ -67,13 +70,16 @@ describe('詞綴 wiki 頁', () => {
       for (const def of expected) {
         const cells = [...rowFor(def.name)!.querySelectorAll('td')].map(td => td.textContent ?? '');
         // 描述裡的【標籤】畫成色塊（`components/SkillTagList.tsx`），文字不含括號
-        expect(cells[1], `${c.key} ${def.name} 效果`).toBe(def.description.replace(/【([^】]+)】/g, '$1'));
+        const untag = (t: string) => t.replace(/【([^】]+)】/g, '$1');
+        // 效果欄＝效果短句＋下方的詞綴敘述（§ 7.4）
+        expect(cells[1], `${c.key} ${def.name} 效果`).toBe(untag(def.description) + untag(def.detail));
+        expect(rowFor(def.name)!.querySelector('.affix-cat-detail')?.textContent, `${c.key} ${def.name} 敘述`).toBe(untag(def.detail));
         const range = isAttributeAffixType(def.type) ? '固定 +1 · 無 Tier' : formatAffixTierSpan(def.type, c.key);
         expect(cells[2], `${c.key} ${def.name} 區間`).toBe(range);
         const shared = c.key !== 'weapon' && SHARED_AFFIX_TYPES.includes(def.type);
         expect(!!rowFor(def.name)!.querySelector('.affix-cat-shared'), `${c.key} ${def.name} 共用`).toBe(shared);
       }
-      expect(screen.getByTestId('affix-list').textContent).toContain(`一般詞綴 ${pool.length} 種`);
+      expect(screen.getByTestId('affix-list').textContent).toContain(`一般詞綴 ${basePool.length} 種`);
     }
   });
 
@@ -106,11 +112,11 @@ describe('詞綴 wiki 頁', () => {
       const row = rows.find(r => r.querySelector('td')?.textContent === def.name)!;
       const cells = [...row.querySelectorAll('td')].slice(1).map(td => td.textContent);
       AFFIX_CATEGORIES.forEach((c, i) => {
-        const expected = !(def.type in AFFIX_POOLS[c.key])
+        const expected = !isAffixInPool(def.type, c.key)
           ? '—'
           : isAttributeAffixType(def.type)
             ? '+1'
-            : `${formatAffixBound(def.type, getAffixTierTable(def.type, c.key)[6].max)}${isFlatAffixType(def.type) ? '' : '%'}`;
+            : `${formatAffixBound(def.type, getAffixTierTable(def.type, c.key)[6].max)}${affixUnit(def.type)}`;
         expect(cells[i], `${def.name} / ${c.key}`).toBe(expected);
       });
     }
@@ -130,7 +136,7 @@ describe('詞綴 wiki 頁', () => {
     expect(container.querySelectorAll('#affix-tiers thead th').length).toBe(7);
     keys.forEach((key, i) => {
       const cells = [...rows[i].querySelectorAll('td')].map(td => td.textContent);
-      const percent = !['N2', 'N4', 'evasion', 'hpMp', 'hpMpWeapon'].includes(key);
+      const percent = !['N1', 'N2', 'N4', 'evasion', 'hpMp', 'hpMpWeapon'].includes(key);
       expect(cells, key).toEqual(AFFIX_TIER_TABLES[key].map(t =>
         percent ? `${t.min.toFixed(1)}~${t.max.toFixed(1)}%` : `${t.min}~${t.max}`));
     });

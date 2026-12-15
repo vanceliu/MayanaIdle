@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { defaultSession, type Session } from './session';
+import type { FollowMode } from '../models/scriptEngine';
 
 /**
  * 手動介入指令佇列（`03-combat.md` § 3.6）。
@@ -39,8 +40,9 @@ export interface CombatCommandState {
 }
 
 export interface PendingMove {
-  kind: 'keep_distance' | 'close_in';
+  kind: 'keep_distance' | 'close_in' | 'follow_leader';
   distance?: number;
+  followMode?: FollowMode;
 }
 
 export function createCombatCommandStore(_session: Session) {

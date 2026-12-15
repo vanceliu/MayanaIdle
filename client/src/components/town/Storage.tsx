@@ -259,8 +259,8 @@ export function Storage() {
 
       {hasGold && (
         <div className="storage-gold-section">
-          <span className="storage-gold-label">倉庫金幣：{warehouseGold} G</span>
-          <span className="storage-gold-label">身上金幣：{character?.gold ?? 0} G</span>
+          <span className="storage-gold-label">倉庫金幣：{warehouseGold.toLocaleString()} G</span>
+          <span className="storage-gold-label">身上金幣：{(character?.gold ?? 0).toLocaleString()} G</span>
           <div className="storage-gold-controls">
             <input
               type="number"

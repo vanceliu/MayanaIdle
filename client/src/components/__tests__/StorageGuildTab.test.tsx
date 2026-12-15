@@ -96,7 +96,7 @@ describe('倉庫分頁', () => {
     render(<Storage />);
     fireEvent.click(tab('公會倉庫'));
     expect(screen.getByText('已用 1 / 200 格')).toBeTruthy();
-    expect(screen.getByText('倉庫金幣：1200 G')).toBeTruthy();
+    expect(screen.getByText('倉庫金幣：1,200 G')).toBeTruthy();
 
     fireEvent.change(screen.getByPlaceholderText('金額'), { target: { value: '100' } });
     fireEvent.click(screen.getAllByRole('button', { name: '存入' })[0]);

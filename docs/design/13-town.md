@@ -361,7 +361,7 @@ MayanaIdle 不需要城鎮建設。
 | 新手雙刀 | dualBlade（雙手） | rightHand | 3 | 3 | 3 | 0 | — | — | — | 力量+1 | 6 | 19 |
 | 新手弓 | bow（雙手） | rightHand | 6 | 5 | 1 | 1 | — | — | — | — | 6 | 20 |
 | 新手法杖 | staff | rightHand | 4 | 4 | 2 | 0 | — | — | 1.6 | 智力+1 | 6 | 16 |
-| 新手鐵鎚 | mace | rightHand | 3 | 6 | 1 | 1 | — | — | — | — | 6 | 36 |
+| 新手鐵鎚 | mace | rightHand | 3 | 6 | 1 | 1 | — | — | — | 補血效果+2% | 6 | 36 |
 | 新手盾 | shield | leftHand | — | — | — | — | 1 | 6 | — | — | 4 | 40 |
 | 新手魔導書 | magicBook | leftHand | — | — | — | — | 1 | — | 1 | 智力+1 | 4 | 12 |
 | 新手鐵盔 | armor/helmet | helmet | — | — | — | — | 1 | — | — | — | 4 | 12 |

@@ -9,6 +9,7 @@ import '../components/WikiTable.css';
 import { getAcquireLabel } from '../acquireLabel';
 import { UniqueAffixSection } from '../components/UniqueAffixTable';
 import { AbilitySection } from '../components/AbilityTable';
+import { CLASS_NAMES_ZH } from '../../models/character';
 
 const TYPE_LABELS: Record<string, string> = {
   sword: '單手劍',
@@ -34,13 +35,7 @@ const MATERIAL_LABELS: Record<string, string> = {
   orichalcum: '奧利哈鋼',
 };
 
-const CLASS_LABELS: Record<string, string> = {
-  knight: '騎士',
-  elf: '妖精',
-  thief: '盜賊',
-  elementalist: '元素師',
-  priest: '牧師',
-};
+const CLASS_LABELS: Record<string, string> = CLASS_NAMES_ZH;
 
 export function WeaponsPage() {
   const { name } = useParams();
@@ -171,6 +166,7 @@ function WeaponEffects({ weapon: w }: { weapon: ReturnType<typeof useWeaponList>
   if (w.hpRegen) effects.push(`回血+${w.hpRegen}`);
   if (w.mpRegen) effects.push(`回魔+${w.mpRegen}`);
   if (w.magicAttack) effects.push(`魔攻+${formatMagicAttack(w.magicAttack)}`);
+  if (w.healEffect) effects.push(`補血效果+${w.healEffect}%`);
   if (w.bonusStats) effects.push(w.bonusStats);
   if (!effects.length) return <span>-</span>;
   return <span style={{ color: '#fff' }}>{effects.join(', ')}</span>;

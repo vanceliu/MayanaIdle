@@ -753,13 +753,17 @@ export function isUniqueAffixMergedIntoBonuses(type: UniqueAffixType): boolean {
   return UNIQUE_AFFIX_BONUS_STATS.some(([, unique]) => unique === type);
 }
 
-/** 一般詞綴與 T7 獨有詞綴的合計。傳入的裝備須已過 `getEffectiveGear()`（凍結與同類去重） */
+/**
+ * 一般詞綴與 T7 獨有詞綴的合計，另併入裝備本體的補血效果%（鈍器 `healEffect`）。
+ * 傳入的裝備須已過 `getEffectiveGear()`（凍結與同類去重）
+ */
 export function getAffixBonusesFromGear(equippedGear: (EquipmentInstance | null)[]): AffixBonuses {
   const validGear = equippedGear.filter((g): g is EquipmentInstance => g != null);
   const bonuses = collectAffixBonuses(validGear);
   for (const [stat, unique] of UNIQUE_AFFIX_BONUS_STATS) {
     bonuses[stat] += sumUniqueAffix(validGear, unique);
   }
+  for (const g of validGear) bonuses.heal_effect += g.healEffect ?? 0;
   return bonuses;
 }
 
@@ -865,8 +869,12 @@ export function getTotalMagicResist(
   return getMagicResist(attrs.SPI) + getGearMagicResist(equippedGear) + getBuffMagicResist(activeEffects);
 }
 
-const BASE_ATTACK_INTERVAL_MS = 1200;
-const MIN_ATTACK_INTERVAL_MS = 300;
+export const BASE_ATTACK_INTERVAL_MS = 1200;
+export const MIN_ATTACK_INTERVAL_MS = 300;
+
+/** § 21.8 基礎爆擊率與爆擊率上限 */
+export const BASE_CRIT_RATE = 5;
+export const CRIT_RATE_CAP = 75;
 
 /**
  * 攻速百分比合計：裝備詞綴 + 加速 buff + 減速 debuff。
@@ -1099,7 +1107,7 @@ export function calculatePlayerAttack(
   const hasElement = !!attackElement;
   const elementDown = getElementDownPercent(activeEffects, targetId, attackElement);
   const starPct = starHitPct(char, equippedGear, { kind: 'normal', element: attackElement, monster, targetId, activeEffects });
-  const critRate = Math.min(75, 5 + bonuses.crit_rate);
+  const critRate = Math.min(CRIT_RATE_CAP, BASE_CRIT_RATE + bonuses.crit_rate);
   const defDebuffPercent = monsterDebuff(activeEffects, targetIdx, targetId, 'defense');
   const effectiveMonsterDef = Math.max(0, Math.floor(monster.defense * (100 + defDebuffPercent) / 100));
   // 普攻無視防禦 buff（星盤破甲射擊）
@@ -1230,7 +1238,7 @@ export function calculatePhysicalSkillHit(
   damage = Math.floor(damage * physicalScale);
 
   // Critical check
-  const critRate = Math.min(75, 5 + bonuses.crit_rate);
+  const critRate = Math.min(CRIT_RATE_CAP, BASE_CRIT_RATE + bonuses.crit_rate);
   const isCritical = rollStarCrit(char, critRate, true, hasNextAttackCrit(activeEffects));
   if (isCritical) {
     damage = Math.floor(damage * starCritMultiplier(char, bonuses.crit_damage));
@@ -1321,7 +1329,7 @@ export function calculatePhysicalSnapshotSkill(
   let damage = getBaseMagicAttack(char, skillPower, skillElement, monster, equippedGear, activeEffects, starPct)
     + Math.floor(calculateBasePhysicalDamage(char, weapon, equippedGear, activeEffects, false, starPct) * physicalScale);
 
-  const critRate = Math.min(75, 5 + bonuses.crit_rate);
+  const critRate = Math.min(CRIT_RATE_CAP, BASE_CRIT_RATE + bonuses.crit_rate);
   const isCritical = rollStarCrit(char, critRate, true, guaranteedCrit || hasNextAttackCrit(activeEffects));
   if (isCritical) {
     damage = Math.floor(damage * starCritMultiplier(char, bonuses.crit_damage));
@@ -1361,7 +1369,7 @@ export function calculateSkillAttack(
 
   damage = applySkillElementZone(damage, skillElement, bonuses.skill_elemental, activeEffects, targetId);
 
-  const isCritical = rollStarCrit(char, Math.min(75, 5 + bonuses.crit_rate), canCrit, hasNextAttackCrit(activeEffects));
+  const isCritical = rollStarCrit(char, Math.min(CRIT_RATE_CAP, BASE_CRIT_RATE + bonuses.crit_rate), canCrit, hasNextAttackCrit(activeEffects));
   if (isCritical) {
     damage = Math.floor(damage * starCritMultiplier(char, bonuses.crit_damage));
   }

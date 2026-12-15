@@ -208,6 +208,8 @@ export interface EquipmentTemplate {
   attackSuccess?: number;
   extraAttack?: number;
   magicAttack?: number;
+  /** 補血效果%（單手鈍器本體，`06-equipment-requirement.md`「鈍器補血效果」），併入治癒效果% 乘區；不受強化影響 */
+  healEffect?: number;
   bonusHp?: number;
   bonusMp?: number;
   hpRegen?: number;
@@ -275,6 +277,8 @@ export interface EquipmentInstance {
   attackSuccess?: number;
   extraAttack?: number;
   magicAttack?: number;
+  /** 補血效果%（單手鈍器本體，`06-equipment-requirement.md`「鈍器補血效果」），併入治癒效果% 乘區；不受強化影響 */
+  healEffect?: number;
   bonusHp?: number;
   bonusMp?: number;
   hpRegen?: number;

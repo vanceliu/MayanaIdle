@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { STAR_EXTENSION_ABILITIES } from '../starExtension';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -79,6 +80,14 @@ describe('技能圖示完整性', () => {
       .map(s => `${s.id}（${s.name}）→ category ${s.buffCategory ?? s.id}`);
     expect(generic, `以下 buff 還在通用圖示上，請到 EFFECT_ICON_MAP 配一顆：\n${generic.join('\n')}`)
       .toEqual([]);
+  });
+
+  it('星盤持續治癒的 HoT buff 沿用該治癒技能的圖示', () => {
+    const hotSkills = Object.entries(STAR_EXTENSION_ABILITIES)
+      .filter(([, ext]) => Object.values(ext).some(e => e?.type === 'heal_over_time'))
+      .map(([id]) => id);
+    expect(hotSkills.length).toBeGreaterThan(0);
+    for (const id of hotSkills) expect(getEffectIcon(`${id}-hot`), id).toBe(SKILL_ID_ICON_MAP[id]);
   });
 
   it('對應表不含已被刪除的技能 id', () => {

@@ -42,6 +42,14 @@ describe('ChangesPage', () => {
     expect(screen.getByText(new RegExp(`Lv30 → Lv${STAR_CHART_UNLOCK_LEVEL}；Lv100 共 71 → ${starPoints(100)} 點`))).toBeTruthy();
   });
 
+  it('本季的鈍器補血效果、戰吼全隊、跟隨隊長讀常數', () => {
+    renderAt('/wiki/changes/season2');
+    expect(screen.getByText(/單手鈍器本體新增補血效果 \+2%～\+10%/)).toBeTruthy();
+    expect(screen.getByText(/戰吼為全隊技能.*80% 的效果/)).toBeTruthy();
+    expect(screen.getByText(/跟隨隊長.*走回隊長 2 格內.*「純跟隨」或「邊走邊打」/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '介面' })).toBeTruthy();
+  });
+
   it('未知版本回列表', () => {
     renderAt('/wiki/changes/season9');
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('改版資訊');

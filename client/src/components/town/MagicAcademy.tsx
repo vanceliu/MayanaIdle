@@ -54,7 +54,7 @@ export function MagicAcademy() {
   return (
     <div className="academy-panel">
       <p className="shop-greeting">「想學什麼魔法？」</p>
-      <div className="shop-gold">持有金幣: {char.gold}G</div>
+      <div className="shop-gold">持有金幣: {char.gold.toLocaleString()}G</div>
       <div className="academy-restriction">
         <span>職業: {CLASS_NAMES_ZH[char.className]}</span>
         <span>可學上限: {restriction.maxLevel} 級（{restriction.maxSkills} 個）</span>
@@ -91,7 +91,7 @@ export function MagicAcademy() {
                 <div className="shop-item-info">
                   <span className="shop-item-name">{skill.name} (Lv.{level})</span>
                   <span className="shop-item-desc">MP:{skill.mpCost} / {skill.type === 'attack' ? `威力:${skill.power}` : skill.type}{formatSkillRange(skill) && ` / 射程:${formatSkillRange(skill)}`}{formatBuffDuration(skill) && ` / 持續:${formatBuffDuration(skill)}`}</span>
-                  <span className="shop-item-price">{price}G</span>
+                  <span className="shop-item-price">{price.toLocaleString()}G</span>
                 </div>
                 <div className="shop-item-actions">
                   <button onClick={() => learnBasicMagic(skill.id)} disabled={char.gold < price}>學習</button>

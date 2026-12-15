@@ -17,7 +17,7 @@ export function Inn() {
   return (
     <div className="inn-panel">
       <p className="shop-greeting">「要休息一下嗎？」</p>
-      <div className="shop-gold">持有金幣: {char.gold}G</div>
+      <div className="shop-gold">持有金幣: {char.gold.toLocaleString()}G</div>
       {/* 只有內容會捲動，問候語與金幣固定在上方 */}
       <div className="panel-scroll">
       <div className="inn-status">
@@ -30,21 +30,21 @@ export function Inn() {
           onClick={() => restAtInn('full')}
           disabled={char.gold < INN_PRICES.full || !needsFullRest(char, effMaxHp, effMaxMp, activeEffects)}
         >
-          完全休息（HP + MP 全滿、解除負面狀態）— {INN_PRICES.full}G
+          完全休息（HP + MP 全滿、解除負面狀態）— {INN_PRICES.full.toLocaleString()}G
         </button>
         <button
           className="inn-btn"
           onClick={() => restAtInn('hp')}
           disabled={char.gold < INN_PRICES.hpOnly || hpFull}
         >
-          回復 HP — {INN_PRICES.hpOnly}G
+          回復 HP — {INN_PRICES.hpOnly.toLocaleString()}G
         </button>
         <button
           className="inn-btn"
           onClick={() => restAtInn('mp')}
           disabled={char.gold < INN_PRICES.mpOnly || mpFull}
         >
-          回復 MP — {INN_PRICES.mpOnly}G
+          回復 MP — {INN_PRICES.mpOnly.toLocaleString()}G
         </button>
       </div>
       </div>

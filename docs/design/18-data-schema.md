@@ -274,6 +274,7 @@ server 端維持同一設計：單一資料表 + 型別欄位，不做 polymorph
 | line | enum? | 防具路線：robe / light / heavy（防具必填，決定素質需求看哪個屬性） |
 | requiredAttributes | Partial\<Attributes\>? | 素質需求（防具用）。未滿足時可裝備但詞綴凍結，見 `06-equipment.md` § 6A.8.8 |
 | magicAttack | number? | 魔法攻擊（法杖/魔導書用） |
+| healEffect | number? | 補血效果%（單手鈍器用），併入治癒效果%，不受強化影響 |
 | attackSuccess | number? | 攻擊成功（命中加成） |
 | extraAttack | number? | 額外攻擊力 |
 | hpRegen | number? | 回血量。**防具不再使用**（改走「回血」詞綴），飾品與腰帶仍用 |

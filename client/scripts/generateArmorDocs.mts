@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { EQUIPMENT_SEEDS } from '../src/db/seed/equipmentSeeds';
 import { getTierGroup } from '../src/models/equipmentTier';
 import { getItemById } from '../src/models/items';
-import { ATTRIBUTE_KEYS, ATTRIBUTE_NAMES_ZH } from '../src/models/character';
+import { ATTRIBUTE_KEYS, ATTRIBUTE_NAMES_ZH, CLASS_NAMES_ZH } from '../src/models/character';
 import { ARMOR_LINE_ATTRIBUTES } from '../src/models/equipment';
 import type { EquipmentTemplate, EquipmentTier } from '../src/models/equipment';
 
@@ -23,9 +23,7 @@ const SLOT_ZH: Record<string, string> = {
   helmet: '頭盔', chest: '胸甲', shirt: '上衣', cloak: '斗篷', gloves: '手套', boots: '鞋子',
   leftHand: '左手（盾牌／魔導書／臂甲）', belt: '腰帶', necklace: '項鍊', ring1: '戒指',
 };
-const CLASS_ZH: Record<string, string> = {
-  knight: '騎士', elf: '妖精', elementalist: '元素師', priest: '牧師', thief: '盜賊',
-};
+const CLASS_ZH: Record<string, string> = CLASS_NAMES_ZH;
 const MATERIAL_ZH: Record<string, string> = {
   wood: '木', iron: '鐵', silver: '銀', mithril: '米索利', dragon: '龍', orichalcum: '奧里哈魯根',
 };

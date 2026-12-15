@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * 裝備附著（`06-equipment-acquire.md` § 6A.3.2、`13-town.md` § 13.5）——
- * store 扣 1,000G、材料銷毀、詞綴原樣補進目標空洞；目標在身上也可以；材料可取自倉庫；不受理時什麼都不動；
+ * store 扣附著費、材料銷毀、詞綴原樣補進目標空洞；目標在身上也可以；材料可取自倉庫；不受理時什麼都不動；
  * 鐵匠鋪分頁：材料只列可用的、倉庫分頁、確認訊息。
  */
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
@@ -14,6 +14,8 @@ import { EQUIPMENT_SEEDS } from '../../db/seed/equipmentSeeds';
 import type { EquipmentInstance } from '../../models/equipment';
 import type { Affix } from '../../models/affix';
 import { EQUIP_ATTACH_BLOCK_TEXT, EQUIP_ATTACH_GOLD_COST } from '../../models/equipAttach';
+
+const START_GOLD = EQUIP_ATTACH_GOLD_COST * 5;
 
 vi.mock('../../components/GameIcon', () => ({
   GameIcon: ({ name }: { name: string }) => <span data-testid={`icon-${name}`}>icon</span>,
@@ -56,14 +58,14 @@ beforeEach(async () => {
 });
 
 describe('裝備附著（store）', () => {
-  it('材料銷毀、扣 1,000G、補進一條目標沒有的詞綴（Tier 與數值不變）', () => {
+  it('材料銷毀、扣附著費、補進一條目標沒有的詞綴（Tier 與數值不變）', () => {
     useGameStore.setState({
-      character: character(5000), equippedGear: {}, bagItems: [],
+      character: character(START_GOLD), equippedGear: {}, bagItems: [],
       inventory: [gear(1, [OWN]), gear(2, MATERIAL_AFFIXES)],
     });
     const res = attach(1, 2);
     expect(res.ok).toBe(true);
-    expect(state().character!.gold).toBe(5000 - EQUIP_ATTACH_GOLD_COST);
+    expect(state().character!.gold).toBe(START_GOLD - EQUIP_ATTACH_GOLD_COST);
     expect(state().inventory.map(i => i.id)).toEqual([1]);
     // 目標 3 個空洞、材料可抽 3 條（扣掉已有的最大 HP）→ 全部補上
     const [own, ...added] = state().inventory[0].affixes;
@@ -76,7 +78,7 @@ describe('裝備附著（store）', () => {
   it('材料可取自個人倉庫與帳號倉庫，用掉後從該倉庫移除', () => {
     for (const key of ['personalStoredEquipment', 'storedEquipment'] as const) {
       useGameStore.setState({
-        character: character(5000), equippedGear: {}, bagItems: [],
+        character: character(START_GOLD), equippedGear: {}, bagItems: [],
         inventory: [gear(1, [OWN])], personalStoredEquipment: [], storedEquipment: [],
         [key]: [gear(2, MATERIAL_AFFIXES, GLOVES, { inStorage: true })],
       });
@@ -89,7 +91,7 @@ describe('裝備附著（store）', () => {
   it('目標在身上也可以；身上的裝備不能當材料', () => {
     const worn = gear(1, [OWN], GLOVES, { equipped: true });
     useGameStore.setState({
-      character: character(5000), bagItems: [],
+      character: character(START_GOLD), bagItems: [],
       equippedGear: { gloves: worn }, inventory: [gear(2, MATERIAL_AFFIXES)],
     });
     expect(attach(1, 2).ok).toBe(true);
@@ -97,7 +99,7 @@ describe('裝備附著（store）', () => {
     expect(state().inventory).toEqual([]);
 
     useGameStore.setState({
-      character: character(5000), bagItems: [],
+      character: character(START_GOLD), bagItems: [],
       equippedGear: { gloves: gear(2, MATERIAL_AFFIXES, GLOVES, { equipped: true }) }, inventory: [gear(1, [OWN])],
     });
     expect(attach(1, 2)).toEqual({ ok: false, message: '沒有材料裝備' });
@@ -105,9 +107,9 @@ describe('裝備附著（store）', () => {
 
   it.each([
     ['金幣不足', 999, gear(2, MATERIAL_AFFIXES), '金幣不足'],
-    ['不同部位', 5000, gear(2, MATERIAL_AFFIXES, BOOTS), EQUIP_ATTACH_BLOCK_TEXT.notSameClass],
-    ['材料只有 3 條', 5000, gear(2, MATERIAL_AFFIXES.slice(0, 3)), EQUIP_ATTACH_BLOCK_TEXT.materialAffixCount],
-    ['材料腐化', 5000, gear(2, MATERIAL_AFFIXES, GLOVES, { isCorrupted: true }), EQUIP_ATTACH_BLOCK_TEXT.corrupted],
+    ['不同部位', START_GOLD, gear(2, MATERIAL_AFFIXES, BOOTS), EQUIP_ATTACH_BLOCK_TEXT.notSameClass],
+    ['材料只有 3 條', START_GOLD, gear(2, MATERIAL_AFFIXES.slice(0, 3)), EQUIP_ATTACH_BLOCK_TEXT.materialAffixCount],
+    ['材料腐化', START_GOLD, gear(2, MATERIAL_AFFIXES, GLOVES, { isCorrupted: true }), EQUIP_ATTACH_BLOCK_TEXT.corrupted],
   ])('%s：不受理、不扣金幣、材料與目標不變', (_label, gold, material, message) => {
     useGameStore.setState({ character: character(gold), equippedGear: {}, bagItems: [], inventory: [gear(1, [OWN]), material] });
     expect(attach(1, 2)).toEqual({ ok: false, message });
@@ -122,7 +124,7 @@ describe('鐵匠鋪「裝備附著」分頁', () => {
 
   function open(over: Record<string, unknown>) {
     useGameStore.setState({
-      character: character(5000), equippedGear: {}, bagItems: [], craftQuests: [], abilityCrystals: [],
+      character: character(START_GOLD), equippedGear: {}, bagItems: [], craftQuests: [], abilityCrystals: [],
       personalStoredMaterials: [], personalStoredEquipment: [], storedMaterials: [], storedEquipment: [],
       ...over,
     });
@@ -155,7 +157,7 @@ describe('鐵匠鋪「裝備附著」分頁', () => {
     expect(confirm.mock.calls[0][0]).toContain('從以下 3 條隨機抽 3 條');
     await waitFor(() => expect(state().storedEquipment).toEqual([]));
     expect(state().inventory[0].affixes).toHaveLength(4);
-    expect(state().character!.gold).toBe(5000 - EQUIP_ATTACH_GOLD_COST);
+    expect(state().character!.gold).toBe(START_GOLD - EQUIP_ATTACH_GOLD_COST);
   });
 
   it('確認訊息按取消：不附著、不扣金幣', () => {
@@ -164,6 +166,6 @@ describe('鐵匠鋪「裝備附著」分頁', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     fireEvent.click(applyBtn());
     expect(state().inventory.map(i => i.id)).toEqual([1, 2]);
-    expect(state().character!.gold).toBe(5000);
+    expect(state().character!.gold).toBe(START_GOLD);
   });
 });

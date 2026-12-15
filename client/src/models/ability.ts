@@ -92,6 +92,9 @@ export const ABILITY_LOW_RESOURCE_PERCENT = 50;
 const ms = (key: string, minSec: number, maxSec: number, stepSec: number): AbilityParamDef =>
   ({ key, min: minSec * 1000, max: maxSec * 1000, step: stepSec * 1000, unit: 's' });
 
+/** 隨機技能的敘述（`07-affix-ability.md` § 7S.3），裝備說明框 Ctrl+Alt 用 */
+export const ABILITY_DETAIL = '同種類的隨機技能裝備多件時，只有一件生效';
+
 export const ABILITY_DEFINITIONS: AbilityDefinition[] = [
   { type: 'bonus_damage', name: '追加傷害', group: 'weapon',
     params: [

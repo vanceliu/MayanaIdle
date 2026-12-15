@@ -67,6 +67,7 @@ export function equipmentStatRows(item: EquipmentInstance, compact = false): Det
   if (isWeapon && (item.extraAttack ?? 0) > 0) add('extraAttack', `額外攻擊: +${item.extraAttack}`);
   /* 法杖：基底魔攻＋強化加成（§ 6.9）；其他裝備只有基底 */
   if (totalMagicAttack > 0) add('magicAttack', `魔法攻擊: +${formatMagicAttack(totalMagicAttack)}`);
+  if ((item.healEffect ?? 0) > 0) add('healEffect', `補血效果+${item.healEffect}%`);
   if ((item.bonusHp ?? 0) > 0) add('bonusHp', `HP+${item.bonusHp}`);
   if ((item.bonusMp ?? 0) > 0) add('bonusMp', `MP+${item.bonusMp}`);
   if ((item.hpRegen ?? 0) > 0) add('hpRegen', `回血+${item.hpRegen}`);

@@ -33,6 +33,8 @@ interface Spec {
   weight: number;
   /** 法杖：魔攻錨點（T1~T7，null＝該階沒有）與依走向的普攻倍率（`06-equipment-requirement.md`「法杖魔攻」） */
   magic?: { anchor: (number | null)[]; dmg: Record<StaffRole, number>; dmgScale?: { factor: number; maxTier: number } };
+  /** 鈍器：補血效果%，T1~T7 各階依同階順序逐把列出（`06-equipment-requirement.md`「鈍器補血效果」） */
+  healEffect?: number[][];
 }
 
 /** 法杖的走向排序，魔攻由高到低：攻擊型／智力型 → 第 4 把 → 輔助型 → 物理型 */
@@ -86,7 +88,8 @@ export const WEAPON_SPEC: Spec[] = [
     anchor: { t2: [5, 4, 2], t7: [20, 19, 5] }, twoHanded: false, weight: 34 },
   { type: 'mace', counts: [1, 1, 1, 2, 1, 1, 1], variants: ['attack', 'support'],
     caps: { knight: 7, elf: 5, thief: 5, elementalist: 5, priest: 7 },
-    anchor: { t2: [3, 6, 2], t7: [14, 19, 5] }, twoHanded: false, weight: 36 },
+    anchor: { t2: [3, 6, 2], t7: [14, 19, 5] }, twoHanded: false, weight: 36,
+    healEffect: [[2], [3], [4], [5, 6], [7], [8], [10]] },
   { type: 'staff', counts: [1, 2, 3, 4, 4, 3, 3], variants: ['int', 'spi', 'str'],
     caps: { knight: 6, elf: 6, thief: 6, elementalist: 7, priest: 7 },
     anchor: { t2: [4, 4, 1], t7: [19, 19, 5] }, twoHanded: false, weight: 16,
@@ -256,6 +259,7 @@ export function buildWeaponSeeds(existing: readonly EquipmentTemplate[]): Equipm
           attackSuccess: Math.max(0, Math.round(tier / 2) + mod.hit + (sp.hitBonus ?? 0)),
           extraAttack: Math.max(0, lerpLin(x2, x7, tier)),
           ...(staffStats && { magicAttack: staffStats[i].magicAttack }),
+          ...(sp.healEffect && { healEffect: sp.healEffect[tier - 1][i] }),
           ...(mod.stat && {
             bonusStats: `${mod.stat[1]}+${statAmount}`,
             bonusAttributes: { [mod.stat[0]]: statAmount },

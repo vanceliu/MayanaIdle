@@ -58,7 +58,8 @@ describe('戰鬥動作閘門', () => {
       const action = { type: def.ruleId as CombatActionType, skillId };
       const result = evaluateCombatScript(
         [{ id: 'r', enabled: true, conditions: [], action } as CombatRule],
-        ctx({ skills }),
+        // 跟隨隊長要有可跟的隊長
+        ctx({ skills, party: { teammateTargetHpPercents: [], leaderDistance: 10 } }),
       );
       expect(result, `${def.ruleId} 閘門不認得`).not.toBeNull();
     }

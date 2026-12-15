@@ -24,7 +24,7 @@ import {
 } from './monsterCombatFSM';
 import { resolveActionTargets } from './targeting';
 import type { MonsterAttackType } from '../models/monster';
-import { evaluateCombatScript, isDashExecutable, skillMeetsWeaponRequirement, type CombatScriptContext, type ScriptMonsterView, type HpSample } from './scriptRunner';
+import { evaluateCombatScript, isDashExecutable, skillMeetsWeaponRequirement, type CombatScriptContext, type ScriptMonsterView, type HpSample, type PartyScriptView } from './scriptRunner';
 import { pickTargetBy, type TargetPickCandidate, type TargetStrategy } from './targeting';
 import { isNonAttackAction } from '../models/scriptEngine';
 import { canUseSkill, isSkillHpBlocked } from '../models/skill';
@@ -131,6 +131,8 @@ export interface ArpgTickInput {
   skipMonsters?: boolean;
   /** 排除自己之後的佔位表（`x,y`），突進落點用（`41-arpg-combat.md` § 3.6） */
   occupied?: Set<string>;
+  /** 隊伍條件與跟隨隊長用（`51-auto-talent.md` § 51.4.5）。未提供＝沒有隊伍 */
+  party?: PartyScriptView;
 }
 
 export interface PlayerAttackEvent {
@@ -166,6 +168,8 @@ export interface MoveToEvent {
   exact?: boolean;
   /** true ＝ 依突進判定找落腳格（§ 3.6） */
   dash?: boolean;
+  /** true ＝ `target` 是隊長位置（跟隨隊長），不是攻擊對象 */
+  follow?: boolean;
 }
 
 /**
@@ -239,6 +243,7 @@ export function tickArpgEngine(
       hpHistory,
       map,
       occupied: input.occupied,
+      party: input.party,
     };
     // 突進可施放判定與天賦選招共用（§ 3.6）：射程內沒有落點就視同不可用，交給天賦
     if (manualSkill?.dash && !isDashExecutable(manualSkill, scriptCtx)) manualSkill = null;
@@ -307,6 +312,7 @@ export function tickArpgEngine(
       range: playerResult.moveRange,
       exact: playerResult.moveExact,
       dash: playerResult.moveDash,
+      follow: playerResult.moveFollow,
     });
   }
 
@@ -330,6 +336,7 @@ export function tickArpgEngine(
       hpHistory,
       map,
       occupied: input.occupied,
+      party: input.party,
     };
 
     /*
@@ -686,8 +693,8 @@ function applyNonAttackAction(
   }
 
   // 走位：只設意圖，實際移動由 FSM 在下一幀處理
-  if (action.type === 'keep_distance' || action.type === 'close_in') {
-    engine.playerCtx.moveIntent = { kind: action.type, distance: action.distance };
+  if (action.type === 'keep_distance' || action.type === 'close_in' || action.type === 'follow_leader') {
+    engine.playerCtx.moveIntent = { kind: action.type, distance: action.distance, followMode: action.followMode };
   }
 }
 

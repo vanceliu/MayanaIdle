@@ -37,7 +37,7 @@ export function Inventory() {
       <div className="inventory-items">
         <div className="bag-row">
           <span className="bag-label">金幣</span>
-          <span className="bag-value">{character?.gold ?? 0}</span>
+          <span className="bag-value">{(character?.gold ?? 0).toLocaleString()}</span>
         </div>
         {bagItems.map(item => (
           <div key={item.name} className="bag-row">

@@ -79,6 +79,8 @@ export interface SpecialAffixDefinition {
   type: SpecialAffixType;
   name: string;
   description: string;
+  /** § 7.10.1 的詞綴敘述，用法同 `AffixDefinition.detail` */
+  detail: string;
   category: AffixCategory[];
   /** 最低可掉落區域等級（§ 7.10.1） */
   minAreaLevel: number;
@@ -90,9 +92,9 @@ export interface SpecialAffixDefinition {
  * 詛咒／虛弱／減速／沉默改由魔抗機率抵抗（§ 24.4.2），刻意不設免疫詞綴。
  */
 export const SPECIAL_AFFIX_DEFINITIONS: SpecialAffixDefinition[] = [
-  { type: 'immune_poison', name: '毒免疫', description: '免疫中毒（100%）', category: ['shirtCloak', 'belt'], minAreaLevel: 31 },
-  { type: 'immune_bleed', name: '流血免疫', description: '免疫流血（100%）', category: ['shirtCloak', 'belt'], minAreaLevel: 31 },
-  { type: 'resist_stun', name: '暈眩抵抗', description: '暈眩時間 -50%', category: ['shirtCloak', 'belt'], minAreaLevel: 41 },
+  { type: 'immune_poison', name: '毒免疫', description: '免疫中毒（100%）', detail: '完全免疫中毒；多件不疊加', category: ['shirtCloak', 'belt'], minAreaLevel: 31 },
+  { type: 'immune_bleed', name: '流血免疫', description: '免疫流血（100%）', detail: '完全免疫流血；多件不疊加', category: ['shirtCloak', 'belt'], minAreaLevel: 31 },
+  { type: 'resist_stun', name: '暈眩抵抗', description: '暈眩時間 -50%', detail: '受到的暈眩時間減半', category: ['shirtCloak', 'belt'], minAreaLevel: 41 },
 ];
 
 const SPECIAL_AFFIX_TYPE_SET = new Set<string>(SPECIAL_AFFIX_DEFINITIONS.map(d => d.type));
@@ -103,6 +105,13 @@ export function isSpecialAffixType(type: AnyAffixType): type is SpecialAffixType
 
 export function getSpecialAffixDefinition(type: AnyAffixType): SpecialAffixDefinition | undefined {
   return SPECIAL_AFFIX_DEFINITIONS.find(d => d.type === type);
+}
+
+/** 詞綴敘述（§ 7.4／§ 7.10.1），一般與特殊詞綴共用；查不到為 undefined */
+export function getAffixDetail(type: AnyAffixType): string | undefined {
+  return isSpecialAffixType(type)
+    ? getSpecialAffixDefinition(type)?.detail
+    : AFFIX_DEFINITIONS.find(d => d.type === type)?.detail;
 }
 
 export function getSpecialAffixPoolForSlot(category: AffixCategory, areaLevel: number): SpecialAffixDefinition[] {
@@ -146,6 +155,8 @@ export interface AffixDefinition {
   group: AffixGroup;
   /** § 7.4 的效果敘述，X 代表詞綴滾出的數值 */
   description: string;
+  /** § 7.4 的詞綴敘述（規則說明，不含數值）：Wiki 效果欄與裝備說明框 Ctrl+Alt 共用 */
+  detail: string;
 }
 
 /** 受擊回復的回復比例範圍（§ 7.9）：回血 2.0~4.0%、回魔 2.0~5.0%，依觸發率換算 */
@@ -190,42 +201,42 @@ const restoreRange = (type: 'on_hit_hp' | 'on_hit_mp') =>
 
 /** § 7.4 詞綴種類；順序即各分組內的顯示順序 */
 export const AFFIX_DEFINITIONS: AffixDefinition[] = [
-  { type: 'attack_power', name: '攻擊力', group: '攻擊類', description: '攻擊力 +X%' },
-  { type: 'element_brand', name: '元素刻印', group: '攻擊類', description: '賦予武器一個元素（火／冰／風／地／光／闇），並使普攻傷害 +X%' },
-  { type: 'element_erosion', name: '元素侵蝕', group: '攻擊類', description: 'X% 是觸發率：命中後有 X% 機率讓目標中侵蝕，每秒固定傷害、持續 5 秒' },
-  { type: 'attack_splash', name: '普攻擴散', group: '攻擊類', description: `【單體普攻】命中時，主目標 ${ATTACK_SPLASH_RADIUS} 格內的其他怪受到主目標該下傷害 × X%` },
-  { type: 'skill_elemental', name: '技能元素傷害', group: '攻擊類', description: '【技能元素】傷害 +X%' },
-  { type: 'crit_rate', name: '爆擊率', group: '攻擊類', description: '爆擊率 +X%' },
-  { type: 'crit_damage', name: '爆擊傷害', group: '攻擊類', description: '爆擊傷害 +X%' },
-  { type: 'attack_speed', name: '攻擊速度', group: '攻擊類', description: '攻擊速度 +X%' },
-  { type: 'cooldown_reduction', name: '減少冷卻時間', group: '攻擊類', description: '技能冷卻時間 -X%' },
-  { type: 'hit_down', name: '命中下降', group: '攻擊類', description: `命中後 ${AFFIX_DEBUFF_CHANCE}% 機率使敵方命中下降 X%，持續 ${AFFIX_DEBUFF_DURATION_MS / 1000} 秒` },
-  { type: 'defense_down', name: '防禦下降', group: '攻擊類', description: `命中後 ${AFFIX_DEBUFF_CHANCE}% 機率使敵方防禦下降 X%，持續 ${AFFIX_DEBUFF_DURATION_MS / 1000} 秒` },
-  { type: 'element_down', name: '元素下降', group: '攻擊類', description: `命中後 ${AFFIX_DEBUFF_CHANCE}% 機率使敵方的一種元素下降 ${AFFIX_DEBUFF_DURATION_MS / 1000} 秒：該元素的攻擊對牠的元素乘區 +X%` },
-  { type: 'attack_lifesteal', name: '普攻回血', group: '攻擊類', description: '【普攻】每下命中回復該下最終傷害 × X% 的 HP' },
-  { type: 'skill_lifesteal', name: '技能回血', group: '攻擊類', description: '【技能】每下命中回復該下最終傷害 × X% 的 HP' },
-  { type: 'defense', name: '防禦力', group: '防禦類', description: '防禦力 +X%' },
-  { type: 'max_hp', name: '最大 HP', group: '防禦類', description: '最大 HP +X（固定值）' },
-  { type: 'max_mp', name: '最大 MP', group: '防禦類', description: '最大 MP +X（固定值）' },
-  { type: 'hp_regen', name: '回血', group: '防禦類', description: '每次自然回血 +X（固定值）' },
-  { type: 'mp_regen', name: '回魔', group: '防禦類', description: '每次自然回魔 +X（固定值）' },
-  { type: 'bonus_attribute', name: '額外屬性', group: '防禦類', description: '六大屬性之一 +1，roll 時均等決定是哪一個。無 Tier' },
-  { type: 'evasion', name: '迴避', group: '防禦類', description: '迴避值 +X' },
-  { type: 'on_hit_hp', name: '受擊回血', group: '防禦類', description: `受到傷害時 X% 機率回復最大 HP 的 ${restoreRange('on_hit_hp')}` },
-  { type: 'on_hit_mp', name: '受擊回魔', group: '防禦類', description: `受到傷害時 X% 機率回復最大 MP 的 ${restoreRange('on_hit_mp')}` },
-  { type: 'block_rate', name: '格擋率', group: '防禦類', description: '格擋率 +X%' },
-  { type: 'magic_resist', name: '魔法抗性', group: '防禦類', description: '魔法抗性 +X%，並降低怪物施加詛咒／虛弱／減速／沉默的機率' },
-  { type: 'thorns', name: '荊棘傷害', group: '防禦類', description: '被命中時，對攻擊者造成實際受到的傷害 × X%' },
-  { type: 'heal_effect', name: '補血效果', group: '補給類', description: '技能補血效果 +X%' },
-  { type: 'potion_effect', name: '補藥效果', group: '補給類', description: '補藥效果 +X%' },
-  { type: 'drop_rate', name: '掉寶率', group: '掉落類', description: '掉寶率 +X%（影響一般怪與 Boss 主掉落表；工會任務收集物不受影響）' },
-  { type: 'gold_rate', name: '金幣獲得率', group: '掉落類', description: '金幣獲得率 +X%' },
-  { type: 'move_speed', name: '跑速', group: '移動類', description: '移動速度 +X%' },
-  { type: 'rage_cost_reduction', name: '減少怒氣消耗', group: '戰士專屬', description: '職業魔法怒氣消耗 -X%' },
-  { type: 'rage_attack', name: '怒氣攻擊', group: '戰士專屬', description: '怒氣超過上限一半時，攻擊力 +X%' },
-  { type: 'rage_max', name: '怒氣上限', group: '戰士專屬', description: '怒氣上限 +X' },
-  { type: 'dodge_rage', name: '迴避怒氣', group: '戰士專屬', description: '迴避成功時怒氣 +X' },
-  { type: 'rage_full_speed', name: '怒氣跑速', group: '戰士專屬', description: '怒氣滿時，移動速度 +X%' },
+  { type: 'attack_power', name: '攻擊力', group: '攻擊類', description: '攻擊力 +X%', detail: '提高普攻與物理技能的攻擊力，近戰、遠程都有效；不影響魔法攻擊力' },
+  { type: 'element_brand', name: '元素刻印', group: '攻擊類', description: '賦予武器一個元素（火／冰／風／地／光／闇），並使普攻傷害 +X%', detail: '武器元素的唯一來源：普攻改為該元素並提高普攻傷害；只作用於普攻，不影響魔法' },
+  { type: 'element_erosion', name: '元素侵蝕', group: '攻擊類', description: 'X% 是觸發率：命中後有 X% 機率讓目標中侵蝕，每秒固定傷害、持續 5 秒', detail: '詞綴數值是觸發率：普攻與魔法命中時有機率讓目標中侵蝕，每秒固定傷害、持續 5 秒，不吃怪物防禦、存續期間不可刷新；每跳傷害在取得時決定，不隨強化成長' },
+  { type: 'attack_splash', name: '普攻擴散', group: '攻擊類', description: `【單體普攻】命中時，主目標 ${ATTACK_SPLASH_RADIUS} 格內的其他怪受到主目標該下傷害 × X%`, detail: `【單體普攻】命中時，主目標 ${ATTACK_SPLASH_RADIUS} 格內其他怪依主目標該下最終傷害（含爆擊）的比例受到傷害；必定命中、不爆擊、不扣防禦，也不觸發命中類效果` },
+  { type: 'skill_elemental', name: '技能元素傷害', group: '攻擊類', description: '【技能元素】傷害 +X%', detail: '提高帶【技能元素】的技能傷害；無屬性技能不適用' },
+  { type: 'crit_rate', name: '爆擊率', group: '攻擊類', description: '爆擊率 +X%', detail: '只有普攻、三連射與物理快照技能會爆擊；魔法技能、治癒、持續傷害不會。爆擊率上限 75%' },
+  { type: 'crit_damage', name: '爆擊傷害', group: '攻擊類', description: '爆擊傷害 +X%', detail: '提高爆擊時的傷害倍率（基礎 200%）；適用範圍同爆擊率' },
+  { type: 'attack_speed', name: '攻擊速度', group: '攻擊類', description: '攻擊速度 +X%', detail: '提高攻擊速度，攻擊間隔縮短' },
+  { type: 'cooldown_reduction', name: '減少冷卻時間', group: '攻擊類', description: '技能冷卻時間 -X%', detail: '縮短所有技能（基礎魔法與職業魔法）的冷卻；與 buff、星盤、智力的冷卻縮減加總，上限 50%' },
+  { type: 'hit_down', name: '命中下降', group: '攻擊類', description: `命中後 ${AFFIX_DEBUFF_CHANCE}% 機率使敵方命中下降 X%，持續 ${AFFIX_DEBUFF_DURATION_MS / 1000} 秒`, detail: `普攻與魔法命中時 ${AFFIX_DEBUFF_CHANCE}% 機率觸發，持續 ${AFFIX_DEBUFF_DURATION_MS / 1000} 秒：該怪攻擊你與隊友時，迴避率另加詞綴數值的百分點（不受 35% 迴避上限）；同一隻怪後施放的覆蓋並刷新時間` },
+  { type: 'defense_down', name: '防禦下降', group: '攻擊類', description: `命中後 ${AFFIX_DEBUFF_CHANCE}% 機率使敵方防禦下降 X%，持續 ${AFFIX_DEBUFF_DURATION_MS / 1000} 秒`, detail: `普攻與魔法命中時 ${AFFIX_DEBUFF_CHANCE}% 機率觸發，持續 ${AFFIX_DEBUFF_DURATION_MS / 1000} 秒：該怪防禦降低，全隊打牠都有效，與技能的防禦下降加算；同一隻怪後施放的覆蓋並刷新時間` },
+  { type: 'element_down', name: '元素下降', group: '攻擊類', description: `命中後 ${AFFIX_DEBUFF_CHANCE}% 機率使敵方的一種元素下降 ${AFFIX_DEBUFF_DURATION_MS / 1000} 秒：該元素的攻擊對牠的元素乘區 +X%`, detail: `普攻與魔法命中時 ${AFFIX_DEBUFF_CHANCE}% 機率觸發，持續 ${AFFIX_DEBUFF_DURATION_MS / 1000} 秒：該怪的一種元素（取得時決定）下降，全隊用該元素打牠時元素乘區提高；不同元素可並存，同元素後施放的覆蓋並刷新時間。無屬性攻擊與持續傷害不受影響` },
+  { type: 'attack_lifesteal', name: '普攻回血', group: '攻擊類', description: '【普攻】每下命中回復該下最終傷害 × X% 的 HP', detail: '【普攻】每下命中依該下最終傷害的比例回復 HP；雙刀／鋼爪打兩下、擴散逐目標各算一次。未命中、持續傷害、荊棘不算' },
+  { type: 'skill_lifesteal', name: '技能回血', group: '攻擊類', description: '【技能】每下命中回復該下最終傷害 × X% 的 HP', detail: '【技能】每下命中依該下最終傷害的比例回復 HP；多段技能逐發、範圍技能逐目標各算一次。未命中、持續傷害、荊棘不算' },
+  { type: 'defense', name: '防禦力', group: '防禦類', description: '防禦力 +X%', detail: '提高防禦力，乘在裝備防禦合計（含強化）上' },
+  { type: 'max_hp', name: '最大 HP', group: '防禦類', description: '最大 HP +X（固定值）', detail: '固定值，直接加在最大 HP 上' },
+  { type: 'max_mp', name: '最大 MP', group: '防禦類', description: '最大 MP +X（固定值）', detail: '固定值，直接加在最大 MP 上' },
+  { type: 'hp_regen', name: '回血', group: '防禦類', description: '每次自然回血 +X（固定值）', detail: '每次自然回血（每 5 秒）增加固定量；戰鬥中與其他回血一起減半' },
+  { type: 'mp_regen', name: '回魔', group: '防禦類', description: '每次自然回魔 +X（固定值）', detail: '每次自然回魔增加固定量；戰鬥中與其他回魔一起減半' },
+  { type: 'bonus_attribute', name: '額外屬性', group: '防禦類', description: '六大屬性之一 +1，roll 時均等決定是哪一個。無 Tier', detail: '不受 35 點屬性上限限制，也不影響升級時的 HP／MP 成長' },
+  { type: 'evasion', name: '迴避', group: '防禦類', description: '迴避值 +X', detail: '每 100 點迴避值提高 1% 迴避率；迴避率上限 35%' },
+  { type: 'on_hit_hp', name: '受擊回血', group: '防禦類', description: `受到傷害時 X% 機率回復最大 HP 的 ${restoreRange('on_hit_hp')}`, detail: '受到傷害時（被迴避不算）依詞綴機率回復最大 HP 的一定比例，觸發率越高回復越多；多件裝備各自判定' },
+  { type: 'on_hit_mp', name: '受擊回魔', group: '防禦類', description: `受到傷害時 X% 機率回復最大 MP 的 ${restoreRange('on_hit_mp')}`, detail: '受到傷害時（被迴避不算）依詞綴機率回復最大 MP 的一定比例，觸發率越高回復越多；多件裝備各自判定' },
+  { type: 'block_rate', name: '格擋率', group: '防禦類', description: '格擋率 +X%', detail: '受到攻擊且未迴避時有機率格擋，傷害減半；與副手基礎格擋率加總，上限 50%' },
+  { type: 'magic_resist', name: '魔法抗性', group: '防禦類', description: '魔法抗性 +X%，並降低怪物施加詛咒／虛弱／減速／沉默的機率', detail: '降低怪物魔法攻擊的傷害（與防禦換算的減傷加總，上限 75%），並降低怪物施加詛咒／虛弱／減速／沉默的機率' },
+  { type: 'thorns', name: '荊棘傷害', group: '防禦類', description: '被命中時，對攻擊者造成實際受到的傷害 × X%', detail: '被命中時，依實際受到傷害的比例反彈給攻擊者；不扣怪物防禦、不爆擊，與隨機技能「荊棘反彈」合併成一次' },
+  { type: 'heal_effect', name: '補血效果', group: '補給類', description: '技能補血效果 +X%', detail: '提高自己施放的治癒技能回復量；群體治癒補到的隊友也套用施放者的加成。被別人治癒時不加成；藥水、自然回血、普攻／技能回血、聖域的持續回復都不受影響' },
+  { type: 'potion_effect', name: '補藥效果', group: '補給類', description: '補藥效果 +X%', detail: '提高紅／橙／白色藥水的回復量；增益、加速藥水不受影響' },
+  { type: 'drop_rate', name: '掉寶率', group: '掉落類', description: '掉寶率 +X%（影響一般怪與 Boss 主掉落表；冒險任務收集物不受影響）', detail: '每件物品的掉落機率依掉寶率等比提高；一般怪、Boss、獨特魔物的主掉落表與印記都適用，天賦格與冒險任務收集物不受影響' },
+  { type: 'gold_rate', name: '金幣獲得率', group: '掉落類', description: '金幣獲得率 +X%', detail: '提高金幣獲得率' },
+  { type: 'move_speed', name: '跑速', group: '移動類', description: '移動速度 +X%', detail: '提高移動速度，乘在基礎移動速度上' },
+  { type: 'rage_cost_reduction', name: '減少怒氣消耗', group: '戰士專屬', description: '職業魔法怒氣消耗 -X%', detail: '降低職業魔法的怒氣消耗；與狂暴的減免相加，上限 100%' },
+  { type: 'rage_attack', name: '怒氣攻擊', group: '戰士專屬', description: '怒氣超過上限一半時，攻擊力 +X%', detail: '怒氣超過上限一半時提高攻擊力' },
+  { type: 'rage_max', name: '怒氣上限', group: '戰士專屬', description: '怒氣上限 +X', detail: '提高怒氣上限（固定值）' },
+  { type: 'dodge_rage', name: '迴避怒氣', group: '戰士專屬', description: '迴避成功時怒氣 +X', detail: '迴避成功時獲得怒氣' },
+  { type: 'rage_full_speed', name: '怒氣跑速', group: '戰士專屬', description: '怒氣滿時，移動速度 +X%', detail: '怒氣滿時提高移動速度' },
 ];
 
 /** 對這個職業無效的詞綴（§ 7.6）：戰士的 MP 類、其他職業的戰士專屬 */
@@ -464,6 +475,12 @@ export function getAffixPoolForSlot(category: AffixCategory, ownerClass?: ClassN
   if (!ownerClass || !usesRage(ownerClass)) return AFFIX_DEFINITIONS.filter(d => d.type in AFFIX_POOLS[category]);
   const warrior = WARRIOR_AFFIX_POOLS[category] ?? {};
   return AFFIX_DEFINITIONS.filter(d => (d.type in AFFIX_POOLS[category] && !MP_AFFIX_TYPES.includes(d.type)) || d.type in warrior);
+}
+
+/** 該分類只有戰士取得時才會出現的詞綴（§ 7.6 戰士專屬類），Wiki 用 */
+export function getWarriorOnlyAffixes(category: AffixCategory): AffixDefinition[] {
+  const warrior = WARRIOR_AFFIX_POOLS[category] ?? {};
+  return AFFIX_DEFINITIONS.filter(d => d.type in warrior);
 }
 
 /** 這種詞綴是否在該分類的詞綴池內（§ 7.6；特殊詞綴看 § 7.10.1） */

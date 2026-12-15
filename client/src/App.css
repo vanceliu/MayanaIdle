@@ -5389,6 +5389,20 @@ button.active {
   contain: inline-size;
   align-self: stretch;
 }
+/* Ctrl+Alt 的詞綴敘述：詞綴下方灰色小字，不撐寬說明框，框寬至少 36 字 */
+.bag-tooltip:has(.equip-detail-affix-detail),
+.tooltip-popup:has(.equip-detail-affix-detail) {
+  min-width: min(calc(var(--fs-xs) * 36), calc(100vw - 16px));
+}
+.equip-detail-affix-detail {
+  contain: inline-size;
+  align-self: stretch;
+  margin: 0 0 2px calc(4px + var(--fs-xs));
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  white-space: normal;
+}
 /* 「；」之後整段放得下才接在同一行；inline-block 擋住刪除線傳遞，劃線要補上 */
 .equip-detail-affix-tail { display: inline-block; text-indent: 0; }
 .equip-detail-affix.suppressed .equip-detail-affix-tail,

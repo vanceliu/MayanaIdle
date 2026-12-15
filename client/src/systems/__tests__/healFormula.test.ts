@@ -5,6 +5,7 @@ import { CLASS_SKILLS } from '../../models/classSkills';
 import type { Character } from '../../models/character';
 import type { EquipmentInstance } from '../../models/equipment';
 import type { MonsterInstance } from '../../models/monster';
+import { EQUIPMENT_SEEDS } from '../../db/seed/equipmentSeeds';
 
 /**
  * 治癒公式（`21-combat-formula.md` § 21.4c）。
@@ -92,6 +93,43 @@ describe('治癒與傷害共用技能側計算', () => {
     // 魔攻 15 → 技能攻擊力那一段 ×1.375；INT 加成不吃乘區，所以總量不會剛好 ×1.375
     expect(withBook).toBeGreaterThan(without);
     expect(withBook - without).toBe(Math.floor(p * 1.375) - p);
+  });
+});
+
+/** 只帶補血效果% 的鈍器 */
+function mace(healEffect: number, overrides: Partial<EquipmentInstance> = {}): EquipmentInstance {
+  return {
+    templateId: 1, name: '測試鈍器', type: 'mace', slot: 'rightHand', isTwoHanded: false,
+    smallMonsterDamage: 1, largeMonsterDamage: 1, healEffect,
+    quality: 0, enhancement: 0, affixes: [], ownerId: 1, equipped: true, ...overrides,
+  } as EquipmentInstance;
+}
+
+describe('鈍器補血效果（`06-equipment-requirement.md`「鈍器補血效果」）', () => {
+  const p = powerOf('full-heal');
+
+  it('併入治癒效果% 乘區', () => {
+    expect(calculateHealAmount(char(18), p, [mace(10)])).toBe(Math.floor(148 * 1.10));
+  });
+
+  it('與補血效果詞綴相加', () => {
+    const withAffix = mace(10, { affixes: [{ type: 'heal_effect', tier: 3, value: 15 }] });
+    expect(calculateHealAmount(char(18), p, [withAffix])).toBe(Math.floor(148 * 1.25));
+  });
+
+  it('不受強化影響', () => {
+    expect(calculateHealAmount(char(18), p, [mace(10, { enhancement: 9 })]))
+      .toBe(calculateHealAmount(char(18), p, [mace(10)]));
+  });
+
+  it('seed 的 8 把鈍器依階級帶補血效果，其他武器沒有', () => {
+    const maces = EQUIPMENT_SEEDS.filter(e => e.type === 'mace')
+      .map(e => [e.name, e.healEffect]);
+    expect(maces).toEqual([
+      ['新手鐵鎚', 2], ['木槌', 3], ['鐵槌', 4], ['星辰鎚', 5], ['祈禱之鎚', 6],
+      ['審判鎚', 7], ['聖裁鎚', 8], ['神罰之鎚', 10],
+    ]);
+    expect(EQUIPMENT_SEEDS.filter(e => e.type !== 'mace' && e.healEffect != null)).toEqual([]);
   });
 });
 

@@ -114,7 +114,7 @@ export const CLASS_SKILLS: ClassSkillDef[] = [
   // 戰士：消耗怒氣、不消耗 MP（`23-class-magic.md` § 23.9）
   { id: 'battle-shout', name: '戰吼', className: 'warrior', classLevel: 1, requiredLevel: 10,
     skill: { id: 'battle-shout', name: '戰吼', level: 1, element: 'none', type: 'buff', target: 'single', power: 0, mpCost: 0, rageGain: 30, cooldown: 20000, range: 0,
-      buffEffect: '施放時怒氣 +30，攻擊力 +10%，回血 +30', buffDuration: 20000, buffModifiers: [{ stat: 'attack_power', value: 10, isPercent: true }, { stat: 'hp_regen', value: 30, isPercent: false }], buffCategory: 'battle-shout' } },
+      buffEffect: '施放時怒氣 +30，攻擊力 +10%，回血 +30', buffDuration: 20000, buffModifiers: [{ stat: 'attack_power', value: 10, isPercent: true }, { stat: 'hp_regen', value: 30, isPercent: false }], buffCategory: 'battle-shout', party: true, partyScale: 0.8 } },
   { id: 'rage-strike', name: '怒擊', className: 'warrior', classLevel: 2, requiredLevel: 20,
     skill: { id: 'rage-strike', name: '怒擊', level: 2, element: 'none', type: 'attack', target: 'single', power: 30, physicalSnapshot: true, mpCost: 0, rageGain: 20, cooldown: 5000, range: 1.5,
       description: '命中時怒氣 +20' } },

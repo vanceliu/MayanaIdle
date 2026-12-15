@@ -99,7 +99,7 @@ interface HotEffect {
 | `defense-down` | 護甲崩壞（基礎 7，-15%/15s）、極冰封印（基礎 10，-20%/10s）—— 同 category 互蓋 |
 | `vengeance` | 復仇之刃（騎士 7，依殘血給自身攻擊力加成） |
 | `backstab` | 背刺（盜賊 5，自身攻擊力 +50%） |
-| `battle-shout` | 戰吼（戰士 1，攻擊力 +10%、回血最多 +30） |
+| `battle-shout` | 戰吼（戰士 1，攻擊力 +10%、回血最多 +30；全隊，隊友效果 80%，`23-class-magic.md` § 23.9） |
 | `bloodthirst` | 嗜血（戰士 4，普攻回血 +10%） |
 | `berserk` | 狂暴（戰士 7，每消耗 1 點怒氣攻擊力 +0.5%、職業魔法怒氣消耗減半） |
 | `invincible` | 絕對屏障（基礎 10，無敵 10s） |

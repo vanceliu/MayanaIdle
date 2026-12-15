@@ -1,9 +1,14 @@
 import '../components/WikiTable.css';
 import { COOLDOWN_REDUCTION_CAP, INT_SKILL_DAMAGE_PERCENT_PER_2 } from '../../systems/combat';
 import { CLASS_HP_MP_FORMULA } from '../../systems/maxHpMp';
-import { CLASS_NAMES_ZH, type ClassName } from '../../models/character';
+import {
+  CLASS_BASE_ATTRIBUTES, CLASS_NAMES_ZH, CLASS_TOTAL_POINTS, CREATION_ATTRIBUTE_CAP, getAvailablePoints, type ClassName,
+} from '../../models/character';
+import { ATTRIBUTE_KEYS } from '../../models/attributes';
+import { WIKI_CLASS_ORDER } from '../data/classGuide';
+import { usesRage } from '../../models/rage';
 
-const HP_MP_CLASS_ORDER: ClassName[] = ['knight', 'elf', 'thief', 'elementalist', 'priest'];
+const HP_MP_CLASS_ORDER: ClassName[] = WIKI_CLASS_ORDER;
 
 export function AttributesPage() {
   return (
@@ -47,7 +52,7 @@ export function AttributesPage() {
                 <td>精神</td>
                 <td>SPI</td>
                 <td className="cell-number">floor(SPI / 2) × 2</td>
-                <td>最大 MP（原始值，見下方公式）；回魔：有效SPI / 2；魔法抗性：有效SPI / 2</td>
+                <td>最大 MP（原始值，見下方公式）；回魔：有效SPI / 2；魔法抗性：有效SPI / 2（戰士沒有 MP，只有魔法抗性）</td>
               </tr>
               <tr>
                 <td>智力</td>
@@ -73,7 +78,8 @@ export function AttributesPage() {
         <p style={{ color: 'var(--text-secondary)', marginBottom: 8 }}>
           最大 HP ＝（等級 × VIT × 職業 HP 比值 ＋ 職業 HP 加成 ＋ 裝備固定 HP）×（1 ＋ 星盤最大 HP%）<br />
           最大 MP ＝（等級 × SPI × 職業 MP 比值 ＋ 職業 MP 加成 ＋ 裝備固定 MP）×（1 ＋ 星盤最大 MP%）<br />
-          VIT／SPI 取原始值，含建角配點、星盤與裝備，不含 buff；升級時 HP／MP 回滿。
+          VIT／SPI 取原始值，含建角配點、星盤與裝備，不含 buff；升級時 HP／MP 回滿。<br />
+          戰士沒有 MP；星盤的「最大 MP%」節點對戰士改為怒氣獲得%。
         </p>
         <div className="wiki-table-wrap">
           <table className="wiki-table">
@@ -88,8 +94,8 @@ export function AttributesPage() {
                     <td>{CLASS_NAMES_ZH[c]}</td>
                     <td className="cell-number">{f.hpRatio}</td>
                     <td className="cell-number">{f.hpBonus}</td>
-                    <td className="cell-number">{f.mpRatio}</td>
-                    <td className="cell-number">{f.mpBonus}</td>
+                    <td className="cell-number">{usesRage(c) ? '—' : f.mpRatio}</td>
+                    <td className="cell-number">{usesRage(c) ? '—' : f.mpBonus}</td>
                   </tr>
                 );
               })}
@@ -107,26 +113,23 @@ export function AttributesPage() {
             <thead>
               <tr>
                 <th>職業</th>
-                <th>STR</th>
-                <th>AGI</th>
-                <th>VIT</th>
-                <th>SPI</th>
-                <th>INT</th>
-                <th>CHA</th>
+                {ATTRIBUTE_KEYS.map(k => <th key={k}>{k}</th>)}
                 <th>可分配點數</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td>騎士</td><td className="cell-number">14</td><td className="cell-number">14</td><td className="cell-number">16</td><td className="cell-number">10</td><td className="cell-number">10</td><td className="cell-number">12</td><td className="cell-number">4</td></tr>
-              <tr><td>妖精</td><td className="cell-number">14</td><td className="cell-number">14</td><td className="cell-number">14</td><td className="cell-number">12</td><td className="cell-number">10</td><td className="cell-number">10</td><td className="cell-number">6</td></tr>
-              <tr><td>盜賊</td><td className="cell-number">12</td><td className="cell-number">14</td><td className="cell-number">10</td><td className="cell-number">10</td><td className="cell-number">12</td><td className="cell-number">10</td><td className="cell-number">12</td></tr>
-              <tr><td>元素師</td><td className="cell-number">8</td><td className="cell-number">8</td><td className="cell-number">10</td><td className="cell-number">14</td><td className="cell-number">14</td><td className="cell-number">12</td><td className="cell-number">14</td></tr>
-              <tr><td>牧師</td><td className="cell-number">6</td><td className="cell-number">8</td><td className="cell-number">10</td><td className="cell-number">12</td><td className="cell-number">18</td><td className="cell-number">15</td><td className="cell-number">11</td></tr>
+              {WIKI_CLASS_ORDER.map(c => (
+                <tr key={c}>
+                  <td>{CLASS_NAMES_ZH[c]}</td>
+                  {ATTRIBUTE_KEYS.map(k => <td key={k} className="cell-number">{CLASS_BASE_ATTRIBUTES[c][k]}</td>)}
+                  <td className="cell-number">{getAvailablePoints(c)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
         <p style={{ color: 'var(--text-secondary)', marginTop: 8, fontSize: 'var(--fs-sm)' }}>
-          建角屬性上限：18 | 總配點上限：80 | 建角後屬性來自星盤、裝備與 buff，沒有上限
+          建角屬性上限：{CREATION_ATTRIBUTE_CAP} | 總配點上限：{CLASS_TOTAL_POINTS} | 建角後屬性來自星盤、裝備與 buff，沒有上限
         </p>
       </section>
 

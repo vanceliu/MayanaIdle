@@ -1,7 +1,7 @@
 import type { TalentRuleDef, TalentSlotEntry, TalentType } from '../../models/talent';
 
 /**
- * 條件與動作的定義（`51-auto-talent.md` § 51.4.5~51.4.11）。共 95 筆，**全部內建**。
+ * 條件與動作的定義（`51-auto-talent.md` § 51.4.5~51.4.11）。共 99 筆，**全部內建**。
  *
  * **`ruleId` 是唯一的鍵**（§ 99.1 第 3、7 條）：天賦格存的就是它，不可用名稱查。
  * 能力階梯塌成完整版之後 `ruleId` 不再重複（§ 51.4.1）——
@@ -52,6 +52,11 @@ export const TALENT_RULE_DEFS: TalentRuleDef[] = [
   { ruleId: 'area_dwell_gte', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'surroundings' },
   // 三類型共用：不同區域回不同城，補給也用得到
   { ruleId: 'current_area_is', kind: 'condition', appliesTo: ['combat', 'persistent', 'supply'], group: 'location' },
+
+  // === 隊伍條件（戰鬥 ∪ 常駐，§ 51.4.5）：3 筆 ===
+  { ruleId: 'party_target_hp_below', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'party' },
+  { ruleId: 'party_target_hp_above', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'party' },
+  { ruleId: 'leader_distance_gt', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'party' },
 
   // === 目標與場上條件（戰鬥 ∪ 常駐，§ 51.4.6）：21 筆 ===
   { ruleId: 'monster_hp_below', kind: 'condition', appliesTo: COMBAT_PERSISTENT, group: 'target_hp' },
@@ -106,6 +111,7 @@ export const TALENT_RULE_DEFS: TalentRuleDef[] = [
   { ruleId: 'skill', kind: 'action', appliesTo: COMBAT, group: 'attack' },
   { ruleId: 'keep_distance', kind: 'action', appliesTo: COMBAT_PERSISTENT, group: 'movement' },
   { ruleId: 'close_in', kind: 'action', appliesTo: COMBAT_PERSISTENT, group: 'movement' },
+  { ruleId: 'follow_leader', kind: 'action', appliesTo: COMBAT_PERSISTENT, group: 'movement' },
   { ruleId: 'switch_target_lowest_hp', kind: 'action', appliesTo: COMBAT, group: 'targeting' },
   { ruleId: 'switch_target_highest_hp', kind: 'action', appliesTo: COMBAT, group: 'targeting' },
   { ruleId: 'switch_target_farthest', kind: 'action', appliesTo: COMBAT, group: 'targeting' },

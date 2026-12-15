@@ -1,11 +1,21 @@
-import { COMBAT_CONDITION_HINTS, DEFAULT_NEAR_SELF_RADIUS, SCRIPT_DEBUFF_LABELS, TARGET_CONDITION_TYPES, FIELD_CONDITION_TYPES } from '../models/scriptEngine';
+import { COMBAT_CONDITION_HINTS, DEFAULT_NEAR_SELF_RADIUS, FOLLOW_LEADER_STOP_DISTANCE, SCRIPT_DEBUFF_LABELS, TARGET_CONDITION_TYPES, FIELD_CONDITION_TYPES } from '../models/scriptEngine';
 import type { TalentRuleDef } from '../models/talent';
 
 /**
  * 條件與動作的功能說明（`43-wiki-system.md` § 4.12）。鍵是 `ruleId`。
  */
 
+/** 隊伍條件（§ 51.4.5）：戰鬥與常駐同一份說明 */
+const PARTY_CONDITION_DESC: Record<string, string> = {
+  party_target_hp_below: '同地圖存活隊友中，任一位的當前目標 HP 百分比低於指定值（不含自己的目標）。沒有隊伍時不成立',
+  party_target_hp_above: '同地圖存活隊友中，任一位的當前目標 HP 百分比高於指定值（不含自己的目標）。沒有隊伍時不成立',
+  leader_distance_gt: '與隊長的距離超過指定格數。自己是隊長、沒有隊伍、隊長不在同一張地圖或已死亡時不成立',
+};
+
+const FOLLOW_LEADER_DESC = `走回隊長 ${FOLLOW_LEADER_STOP_DISTANCE} 格內，到了才恢復一般打怪。純跟隨：途中不出手；邊走邊打：射程內有怪就打，但不追怪、不偏離路線。隊長離開地圖或死亡時停止`;
+
 export const COMBAT_CONDITION_DESC: Record<string, string> = {
+  ...PARTY_CONDITION_DESC,
   field_has_race: '場上有活著的怪符合指定種族或元素',
   field_avg_hp_below: '場上所有活著的怪，HP 百分比的平均值',
   buff_not_active: '指定 buff 效果不存在或已過期。可選 buff 技能或藥水（增益藥水、加速藥水）',
@@ -21,7 +31,7 @@ export const COMBAT_CONDITION_DESC: Record<string, string> = {
   mp_below: '角色 MP 百分比',
   rage_above: '戰士的怒氣點數（上限含詞綴）；其他職業視為 0',
   rage_below: '戰士的怒氣點數（上限含詞綴）；其他職業視為 0',
-  skill_ready: '指定攻擊技能冷卻完成、MP 足夠、武器符合需求',
+  skill_ready: '指定攻擊技能冷卻完成、MP（戰士為怒氣）足夠、武器符合需求',
   hp_below: '自身 HP 百分比',
   hp_above: '自身 HP 百分比',
   weapon_type_is: '手持武器的類型。換武器時不必重寫整份配置',
@@ -64,6 +74,7 @@ export const COMBAT_ACTION_DESC: Record<string, string> = {
   lock_target: '釘住當前目標，牠死掉、離場或走不到之前不再改挑最近的。消耗這次出手機會',
   keep_distance: '退到指定距離外。留空時退到武器射程邊緣',
   close_in: '貼近目標到指定距離',
+  follow_leader: FOLLOW_LEADER_DESC,
 };
 
 /** 常駐的目標條件（§ 51.4.6）：只看交戰中的當前目標，不取最近的一隻 */
@@ -83,7 +94,7 @@ export const PERSISTENT_CONDITION_DESC: Record<string, string> = {
   rage_above: '自身怒氣點數（戰士）',
   buff_not_active: '指定 buff 效果不存在或已過期。可選 buff 技能或藥水（增益藥水、加速藥水）',
   speed_not_active: '沒有任何加速效果（藥水與加速術互斥，共用同一格）',
-  skill_ready: '指定技能冷卻完成且 MP 足夠',
+  skill_ready: '指定技能冷卻完成且 MP（戰士為怒氣）足夠',
   debuff_active: `身上有指定狀態：${Object.values(SCRIPT_DEBUFF_LABELS).join('／')}。暈眩不列入，暈眩中無法使用任何道具`,
   monsters_near_self_gte: COMBAT_CONDITION_DESC.monsters_near_self_gte,
   weapon_type_is: '手持武器的類型',
@@ -96,12 +107,14 @@ export const PERSISTENT_CONDITION_DESC: Record<string, string> = {
   buff_remaining_below: '指定 buff 的剩餘秒數，可選 buff 技能或藥水。用來提前續，而不是等它掉光',
   potion_cooldown_ready: '指定藥水的冷卻已經走完',
   party_hp_below: '同地圖存活隊友中，至少 N 位 HP 低於指定百分比（不含自己）。沒有隊伍時不成立',
+  ...PARTY_CONDITION_DESC,
   hp_dropped_recently: '指定秒數內 HP 掉了幾個百分點。用來偵測爆發傷害',
 };
 
 export const PERSISTENT_ACTION_DESC: Record<string, string> = {
   keep_distance: '退到指定距離外。留空時退到武器射程邊緣',
   close_in: '貼近目標到指定距離',
+  follow_leader: FOLLOW_LEADER_DESC,
   use_town_scroll: '使用背包裡的回城卷軸傳送回城鎮，辦完事會被送回掛機點',
   use_consumable: '使用指定的消耗品。依道具種類走各自的使用路徑',
   refill_to_percent: '每次判定喝一瓶，直到 HP 達到指定百分比。受藥水冷卻限制',

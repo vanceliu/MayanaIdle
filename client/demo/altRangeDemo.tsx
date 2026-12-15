@@ -3,13 +3,13 @@
  */
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { formatAffixDisplayParts, getAffixTierTable, shouldBoldAffix, isSpecialAffixType, isDecimalAffixType, type Affix, type AffixType, type DisplayPart } from '../src/models/affix';
-import { useAltHeld } from '../src/hooks/useAltHeld';
+import { formatAffixDisplayParts, getAffixTierTable, shouldBoldAffix, isSpecialAffixType, isDecimalAffixType, type Affix, type AffixCategory, type AffixType, type DisplayPart } from '../src/models/affix';
+import { useTooltipKeyMode } from '../src/hooks/useTooltipKeyMode';
 import { formatAbilityDisplayParts, type Ability, type AbilityTemplate } from '../src/models/ability';
 
 // ── 假資料 ────────────────────────────────────────────────────────────
-const mid = (type: AffixType, tier: number): number => {
-  const t = getAffixTierTable(type)[tier - 1];
+const mid = (type: AffixType, tier: number, category: AffixCategory): number => {
+  const t = getAffixTierTable(type, category)[tier - 1];
   const v = (t.min + t.max) / 2;
   return isDecimalAffixType(type) ? Math.round(v * 10) / 10 : Math.round(v);
 };
@@ -18,6 +18,7 @@ interface DemoItem {
   name: string;
   color: string;
   quality: number;
+  category: AffixCategory;
   template: AbilityTemplate;
   ability?: Ability;
   affixes: Affix[];
@@ -25,23 +26,23 @@ interface DemoItem {
 
 const ITEMS: DemoItem[] = [
   {
-    name: '破曉之刃 +6', color: '#EF4444', quality: 10,
+    name: '破曉之刃 +6', color: '#EF4444', quality: 10, category: 'weapon',
     template: { slot: 'rightHand', tier: 6, smallMonsterDamage: 24, largeMonsterDamage: 20 },
     ability: { type: 'bonus_damage', params: { chance: 8, damage: 15 } },
     affixes: [
-      { type: 'attack_power', tier: 4, value: mid('attack_power', 4) },
-      { type: 'crit_rate', tier: 6, value: getAffixTierTable('crit_rate')[5].max },
-      { type: 'hit_down', tier: 3, value: mid('hit_down', 3) },
-      { type: 'crit_damage', tier: 2, value: mid('crit_damage', 2), sealed: true },
+      { type: 'attack_power', tier: 4, value: mid('attack_power', 4, 'weapon') },
+      { type: 'crit_damage', tier: 6, value: getAffixTierTable('crit_damage', 'weapon')[5].max },
+      { type: 'hit_down', tier: 3, value: mid('hit_down', 3, 'weapon') },
+      { type: 'attack_lifesteal', tier: 2, value: mid('attack_lifesteal', 2, 'weapon'), sealed: true },
     ],
   },
   {
-    name: '守護者戒指', color: '#FB923C', quality: 0,
+    name: '守護者戒指', color: '#FB923C', quality: 0, category: 'ring',
     template: { slot: 'ring1', tier: 5 },
     ability: { type: 'rage', params: { decay: 9 } },
     affixes: [
       { type: 'max_hp', tier: 7, value: 95 },
-      { type: 'on_hit_hp', tier: 3, value: mid('on_hit_hp', 3) },
+      { type: 'on_hit_hp', tier: 3, value: mid('on_hit_hp', 3, 'ring') },
       { type: 'bonus_attribute', tier: 1, value: 1, attribute: 'STR' },
       { type: 'immune_poison', tier: 1, value: 0 },
     ],
@@ -78,9 +79,9 @@ function DemoTooltip({ item, showRange }: { item: DemoItem; showRange: boolean }
               key={i}
               className={isSpecialAffixType(a.type)
                 ? `equip-detail-affix special${a.sealed ? ' sealed' : ''}`
-                : `equip-detail-affix tier-${a.tier}${shouldBoldAffix(a) ? ' max-roll' : ''}${a.sealed ? ' sealed' : ''}`}
+                : `equip-detail-affix tier-${a.tier}${shouldBoldAffix(a, item.category) ? ' max-roll' : ''}${a.sealed ? ' sealed' : ''}`}
             >
-              <Parts parts={formatAffixDisplayParts(a, isSpecialAffixType(a.type) ? 0 : item.quality)} showRange={showRange} />
+              <Parts parts={formatAffixDisplayParts(a, isSpecialAffixType(a.type) ? 0 : item.quality, undefined, item.category)} showRange={showRange} />
             </div>
           ))}
         </div>
@@ -90,7 +91,7 @@ function DemoTooltip({ item, showRange }: { item: DemoItem; showRange: boolean }
 }
 
 function App() {
-  const held = useAltHeld();
+  const held = useTooltipKeyMode() === 'range';
   useEffect(() => {
     const el = document.getElementById('state')!;
     el.textContent = held ? '按住 Alt' : '未按 Alt';

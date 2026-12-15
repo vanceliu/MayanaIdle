@@ -13,6 +13,7 @@ import { getAcquireLabel } from '../acquireLabel';
 import { UniqueAffixSection } from '../components/UniqueAffixTable';
 import { AbilitySection } from '../components/AbilityTable';
 import { requirementText } from '../requirementText'
+import { CLASS_NAMES_ZH } from '../../models/character';
 
 const SLOT_LABELS: Record<string, string> = {
   helmet: '頭盔',
@@ -40,13 +41,7 @@ const MATERIAL_LABELS: Record<string, string> = {
   orichalcum: '奧利哈鋼',
 };
 
-const CLASS_LABELS: Record<string, string> = {
-  knight: '騎士',
-  elf: '妖精',
-  thief: '盜賊',
-  elementalist: '元素師',
-  priest: '牧師',
-};
+const CLASS_LABELS: Record<string, string> = CLASS_NAMES_ZH;
 
 /** 副手防具以武器 type 當部位分類，其餘用 slot */
 function getCategoryKey(a: Pick<EquipmentTemplate, 'slot' | 'type'>): string {

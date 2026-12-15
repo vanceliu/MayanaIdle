@@ -170,7 +170,7 @@ export function ArenaPage() {
               <tr><td>詞綴階級</td><td colSpan={2}>依野外 Boss 掉落的機率，可出 T7</td></tr>
               <tr><td>封印詞綴</td><td>必定帶</td><td>{percent(ARENA_SEALED_CHANCE)}</td></tr>
               <tr><td>隨機技能</td><td>武器、項鍊、戒指必定帶，數值最低</td><td>依 Boss 掉落 {ABILITY_CHANCE}%</td></tr>
-              <tr><td>限制</td><td>不可使用印記、不可拆解、不可套用技能結晶；可販售</td><td>—</td></tr>
+              <tr><td>限制</td><td>除腐化印記外不可使用印記、不可拆解、不可套用技能結晶；可販售</td><td>—</td></tr>
             </tbody>
           </table>
         </div>

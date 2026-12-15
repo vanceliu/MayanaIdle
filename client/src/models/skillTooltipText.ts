@@ -139,11 +139,11 @@ export function skillTooltipTagRows(base: SkillLike, shown: SkillLike, basicAtta
 }
 
 /** 戰士職業魔法：說明列顯示怒氣，取代 MP（`23-class-magic.md` § 23.9） */
-function usesRageCost(s: SkillLike): boolean {
+export function usesRageCost(s: SkillLike): boolean {
   return s.rageCost !== undefined || s.rageGain !== undefined || !!s.rageCostAll;
 }
 
-function rageCostText(s: SkillLike): string {
+export function rageCostText(s: SkillLike): string {
   if (s.rageCostAll) return `全部（至少 ${s.rageMin ?? 0}）`;
   const gain = s.rageGain ? `，${s.type === 'attack' ? '命中獲得' : '獲得'} ${s.rageGain}` : '';
   return `${s.rageCost ?? 0}${gain}`;

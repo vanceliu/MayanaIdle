@@ -49,7 +49,7 @@ export function isTemplateCacheReady(): boolean {
 const TEMPLATE_FIELDS = [
   'name', 'type', 'isTwoHanded',
   'smallMonsterDamage', 'largeMonsterDamage', 'defense',
-  'attackSuccess', 'extraAttack', 'magicAttack',
+  'attackSuccess', 'extraAttack', 'magicAttack', 'healEffect',
   'bonusHp', 'bonusMp', 'hpRegen', 'mpRegen',
   'bonusWeight', 'bonusBagSlots', 'bonusStats', 'bonusAttributes', 'blockRate', 'weight',
   'material', 'requiredClass', 'line', 'requiredAttributes',

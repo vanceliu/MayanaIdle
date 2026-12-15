@@ -1,7 +1,7 @@
 import type { DiscardScope, DismantleCrystalMode, WarehouseKind } from '../villageScript';
 import { describe, it, expect } from 'vitest';
 import { TALENT_PARAM_FIELDS, defaultParams, getParamFields } from '../talentParams';
-import { MONSTER_DEBUFF_TAG_LABELS, SCRIPT_DEBUFF_LABELS } from '../scriptEngine';
+import { MONSTER_DEBUFF_TAG_LABELS, SCRIPT_DEBUFF_LABELS, type FollowMode } from '../scriptEngine';
 import { ELEMENT_LABELS, RACE_LABELS } from '../monster';
 import { REGIONS } from '../mapData';
 import { SKILL_CATALOG } from '../skill';
@@ -82,6 +82,8 @@ const VALUE_DOMAINS: Record<string, Set<string> | null> = {
   // 拆解遇到會出結晶的裝備（`49-village-script.md` § 49.4.1）
   'dismantle_equipment.crystalMode': new Set<DismantleCrystalMode>(['improve', 'always', 'never']),
   'discard_equipment.discardScope': new Set<DiscardScope>(['unsellable', 'sellable', 'all']),
+  // 跟隨隊長的模式（`51-auto-talent.md` § 51.4.9）
+  'follow_leader.followMode': new Set<FollowMode>(['pure', 'fight']),
 };
 
 describe('鑲材參數的選項值域', () => {
@@ -193,9 +195,9 @@ describe('技能選單的範圍', () => {
 });
 
 describe('走位動作', () => {
-  it('只有保持距離與進逼（`15-excluded.md` § 15.6）', () => {
+  it('只有保持距離、進逼與跟隨隊長（`15-excluded.md` § 15.6）', () => {
     const movement = TALENT_RULE_DEFS.filter(d => d.group === 'movement').map(d => d.ruleId);
-    expect(movement).toEqual(['keep_distance', 'close_in']);
+    expect(movement).toEqual(['keep_distance', 'close_in', 'follow_leader']);
   });
 
   it('保持距離的距離留空，由引擎補成武器射程', () => {

@@ -1,12 +1,13 @@
+import { Fragment } from 'react';
 import { formatMagicAttack, getWeaponRange, isRangedWeapon, SLOT_NAMES } from '../models/equipment';
 import type { EquipmentInstance, EquipmentTemplate } from '../models/equipment';
-import { isAffixVoidFor, formatAffixDisplay, formatAffixDisplayParts, getAffixCategoryOf, getWeaponBaseDamage, isSpecialAffixType, isTierlessAffixType, shouldBoldAffix, AFFIX_SOCKETS, getAffixSockets, countSocketedAffixes, type Affix, type DisplayPart } from '../models/affix';
-import { formatUniqueAffixDisplay } from '../models/uniqueAffix';
-import { formatAbilityDisplayParts } from '../models/ability';
+import { isAffixVoidFor, formatAffixDisplay, formatAffixDisplayParts, getAffixDetail, getAffixCategoryOf, getWeaponBaseDamage, isSpecialAffixType, isTierlessAffixType, shouldBoldAffix, AFFIX_SOCKETS, getAffixSockets, countSocketedAffixes, type Affix, type DisplayPart } from '../models/affix';
+import { formatUniqueAffixDisplay, UNIQUE_AFFIX_DETAIL } from '../models/uniqueAffix';
+import { formatAbilityDisplayParts, ABILITY_DETAIL } from '../models/ability';
 import { ATTRIBUTE_NAMES_ZH } from '../models/attributes';
 import { useGameStore } from '../stores/gameStore';
 import { CLASS_NAMES_ZH } from '../models/character';
-import { useAltHeld } from '../hooks/useAltHeld';
+import { useTooltipKeyMode } from '../hooks/useTooltipKeyMode';
 import { getEffectiveGearArray, getUnmetAttributes, isAbilitySuppressed, isUniqueAffixSuppressed } from '../systems/gear';
 import { AttributeRequirement } from './AttributeRequirement';
 import { GameIcon } from './GameIcon';
@@ -58,6 +59,11 @@ function useAbilitySuppressed(item: EquipmentInstance): boolean {
   const activeEffects = useGameStore(s => s.activeEffects);
   if (!item.ability || !character) return false;
   return isAbilitySuppressed(character, activeEffects, equippedGear, item);
+}
+
+/** 按住 Ctrl+Alt 時詞綴下方的敘述（`34-ui-guidelines.md` § 34.2「Ctrl+Alt 顯示詞綴敘述」） */
+function AffixDetailLine({ text }: { text: string | undefined }) {
+  return text ? <div className="equip-detail-affix-detail">{text}</div> : null;
 }
 
 /** 顯示片段；區間（`.stat-range`）只在按住 Alt 時印出（`34-ui-guidelines.md` § 34.2） */
@@ -115,7 +121,9 @@ export function EquipmentDetail({ item, hint, compact, templates }: EquipmentDet
   const classMismatch = useClassMismatch(item.requiredClass);
   const uniqueSuppressed = useUniqueAffixSuppressed(item);
   const abilitySuppressed = useAbilitySuppressed(item);
-  const showRange = useAltHeld();
+  const keyMode = useTooltipKeyMode();
+  const showRange = keyMode === 'range';
+  const showDetail = keyMode === 'detail';
   const weaponBaseDamage = isWeapon ? getWeaponBaseDamage(item) : undefined;
   const affixCategory = getAffixCategoryOf(item);
   // § 7.1 詞綴洞：新手裝沒有詞綴也不開洞，不列空洞
@@ -125,15 +133,20 @@ export function EquipmentDetail({ item, hint, compact, templates }: EquipmentDet
   const socketed = (item.affixes ?? []).filter(a => !a.sealed);
   const sealedAffixes = (item.affixes ?? []).filter(a => a.sealed);
   const renderAffix = (affix: Affix, key: string) => (
+    <Fragment key={key}>
+      {renderAffixRow(affix)}
+      {showDetail && <AffixDetailLine text={getAffixDetail(affix.type)} />}
+    </Fragment>
+  );
+  const renderAffixRow = (affix: Affix) => (
     // § 7.10.5 特殊詞綴：金色顯示、標記 [特殊]、無 Tier，且不吃品質加成
     isSpecialAffixType(affix.type) ? (
-      <div key={key} className={`equip-detail-affix special${affix.sealed ? ' sealed' : ''}`} title="特殊詞綴，無法強化">
+      <div className={`equip-detail-affix special${affix.sealed ? ' sealed' : ''}`} title="特殊詞綴，無法強化">
         {formatAffixDisplay(affix)}
       </div>
     ) : (
       // § 7.3.2 滾到該 Tier 上限的詞綴以粗體標示；額外屬性無 Tier，一律粗體
       <div
-        key={key}
         className={`equip-detail-affix tier-${affix.tier}${shouldBoldAffix(affix, affixCategory) ? ' max-roll' : ''}${affix.sealed ? ' sealed' : ''}${isAffixVoidFor(affix.type, viewerClass) ? ' void' : ''}`}
         title={isTierlessAffixType(affix.type) ? '印記只能重骰，不能升階' : undefined}
       >
@@ -182,6 +195,7 @@ export function EquipmentDetail({ item, hint, compact, templates }: EquipmentDet
           >
             <SemicolonParts parts={formatAbilityDisplayParts(item.ability, item)} showRange={showRange} />
           </div>
+          {showDetail && <AffixDetailLine text={ABILITY_DETAIL} />}
         </div>
       )}
       {/* § 7T.7 T7 獨有詞綴：紫色、下方分隔線；同類去重落敗時劃線 */}
@@ -193,6 +207,7 @@ export function EquipmentDetail({ item, hint, compact, templates }: EquipmentDet
           >
             <SemicolonParts parts={[{ text: formatUniqueAffixDisplay(item.uniqueAffix) }]} showRange={false} />
           </div>
+          {showDetail && <AffixDetailLine text={UNIQUE_AFFIX_DETAIL} />}
         </div>
       )}
       {!compact && (affixCount > 0 || emptySockets > 0 || brokenSockets > 0) && (
@@ -259,6 +274,9 @@ export function EquipmentTemplateDetail({ template, hint }: EquipmentTemplateDet
       )}
       {(template.magicAttack ?? 0) > 0 && (
         <div className="equip-detail-stat">魔法攻擊: +{formatMagicAttack(template.magicAttack!)}</div>
+      )}
+      {(template.healEffect ?? 0) > 0 && (
+        <div className="equip-detail-stat">補血效果+{template.healEffect}%</div>
       )}
       {(template.bonusHp ?? 0) > 0 && (
         <div className="equip-detail-stat">HP+{template.bonusHp}</div>

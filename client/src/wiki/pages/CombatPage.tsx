@@ -1,5 +1,12 @@
 import {
+  BASE_ATTACK_INTERVAL_MS,
   BASE_CHARACTER_DEFENSE,
+  BASE_CRIT_RATE,
+  BLOCK_RATE_CAP,
+  CRIT_RATE_CAP,
+  DODGE_RATE_CAP,
+  DUAL_WIELD_ATTACK_SPEED_PERCENT,
+  MIN_ATTACK_INTERVAL_MS,
   CLASS_BASE_DODGE,
   DAMAGE_REDUCTION_CAP,
   ELEMENT_COUNTER,
@@ -14,14 +21,20 @@ import { ACCESSORY_MAGIC_RESIST_PER_LEVEL } from '../../systems/enhancement';
 import { EVASION_POINTS_PER_PERCENT } from '../../models/affix';
 import '../components/WikiTable.css';
 import { ELEMENT_LABELS, type ElementType } from '../../models/monster';
+import { CLASS_SKILLS } from '../../models/classSkills';
+import { CLASS_NAMES_ZH } from '../../models/character';
+import { RAGE_DECAY_DELAY_MS, RAGE_DECAY_PER_SECOND, RAGE_MAX, RAGE_PER_HP_PERCENT } from '../../models/rage';
+import { WIKI_CLASS_ORDER } from '../data/classGuide';
 
 /** 減傷／迴避等上限直接引用 `systems/combat.ts` 的常數，避免與實作 drift。 */
 const MONSTER_DEFENSE_CAP = DAMAGE_REDUCTION_CAP;
-const CRIT_RATE_CAP = 75;
-const DODGE_CAP = 35;
-const BLOCK_RATE_CAP = 50;
-const BASE_ATTACK_INTERVAL_MS = 1200;
-const MIN_ATTACK_INTERVAL_MS = 300;
+const DODGE_CAP = DODGE_RATE_CAP;
+
+/** 物理快照技能（`21-combat-formula.md` § 21.4a），依職業分組列名 */
+const SNAPSHOT_SKILLS_BY_CLASS = WIKI_CLASS_ORDER
+  .map(cls => ({ cls, names: CLASS_SKILLS.filter(s => s.className === cls && s.skill.physicalSnapshot).map(s => s.name) }))
+  .filter(g => g.names.length > 0);
+const SNAPSHOT_SKILL_NAMES = SNAPSHOT_SKILLS_BY_CLASS.flatMap(g => g.names).join('、');
 
 
 /** 克制／被克制關係由 `ELEMENT_COUNTER` 反推；光闇互克不算被克制。 */
@@ -156,7 +169,8 @@ export function CombatPage() {
         }
         note={
           <>
-            適用技能：<strong>盾擊、裂傷斬、挑釁怒吼、衝鋒突進、復仇之刃</strong>（騎士）、<strong>束縛箭、後躍射擊</strong>（妖精）、<strong>背刺</strong>（盜賊）。
+            適用技能：{SNAPSHOT_SKILLS_BY_CLASS.map((g, i) => <span key={g.cls}>{i > 0 && '、'}<strong>{g.names.join('、')}</strong>（{CLASS_NAMES_ZH[g.cls]}）</span>)}。
+            戰士雙持時，基礎物理傷害另加副手武器那一段。
             <br />
             <strong>不吃</strong>：元素刻印%、武器材質種族克制。
             與魔法技能相同<strong>必定命中</strong>；與魔法技能不同，<strong>會爆擊</strong>（整招套用爆擊倍率），之後套用怪物防禦減傷。
@@ -262,19 +276,19 @@ export function CombatPage() {
         title="爆擊"
         formula={
           <>
-            爆擊率 = min({CRIT_RATE_CAP}, 5 + 爆擊率詞綴 + buff)
+            爆擊率 = min({CRIT_RATE_CAP}, {BASE_CRIT_RATE} + 爆擊率詞綴 + 星盤爆擊率 + buff)
             <br />
             爆擊倍率 = 2.0 + 爆擊傷害% / 100
           </>
         }
-        note={<>爆擊在防禦減傷「之前」套用。會爆擊的有：普攻、三連射、物理快照技能（盾擊、裂傷斬、挑釁怒吼、衝鋒突進、復仇之刃、束縛箭、後躍射擊、背刺），共用同一組爆擊數值；其餘魔法技能不爆擊。</>}
+        note={<>爆擊在防禦減傷「之前」套用。會爆擊的有：普攻、三連射、物理快照技能（{SNAPSHOT_SKILL_NAMES}），共用同一組爆擊數值；其餘魔法技能不爆擊。</>}
       />
 
       <Section
         title="格擋"
         formula={
           <>
-            格擋率 = min({BLOCK_RATE_CAP}, 副手基礎格擋 + 格擋率詞綴 + 格擋 buff)
+            格擋率 = min({BLOCK_RATE_CAP}, 副手基礎格擋 + 格擋率詞綴 + 星盤格擋率（持盾時） + 格擋 buff)
             <br />
             格擋時傷害減半
           </>
@@ -288,12 +302,28 @@ export function CombatPage() {
           <>
             基礎攻速間隔 = {BASE_ATTACK_INTERVAL_MS}ms
             <br />
+            攻速% = 攻速詞綴 + 星盤攻速 + 加速 buff − 減速 debuff ＋ 戰士雙持 {DUAL_WIELD_ATTACK_SPEED_PERCENT}%
+            <br />
             實際間隔 = floor({BASE_ATTACK_INTERVAL_MS} / (1 + 攻速%/100))
             <br />
             最低間隔：{MIN_ATTACK_INTERVAL_MS}ms
           </>
         }
-        note={<>加速 buff 與減速 debuff 的百分比先相加，再一次換算成間隔。</>}
+        note={<>各來源的百分比先相加，再一次換算成間隔。戰士雙持時普攻與物理技能左右手輪流出手，每次只用一把武器、打 100%。</>}
+      />
+
+      <Section
+        title="怒氣（戰士）"
+        formula={
+          <>
+            上限 = {RAGE_MAX} ＋ 怒氣上限詞綴
+            <br />
+            被命中：每受到有效最大 HP 1% 的傷害（減傷後）得 {RAGE_PER_HP_PERCENT} 點
+            <br />
+            脫離戰鬥 {RAGE_DECAY_DELAY_MS / 1000} 秒後，每秒 −{RAGE_DECAY_PER_SECOND}
+          </>
+        }
+        note={<>戰士沒有 MP，職業魔法改用怒氣施放；戰吼、怒擊等技能與迴避怒氣詞綴也會給怒氣，星盤的怒氣獲得% 作用於所有怒氣來源。戰鬥中＝角色 8 格內有怪物（同回血、回魔）。</>}
       />
 
       <section>

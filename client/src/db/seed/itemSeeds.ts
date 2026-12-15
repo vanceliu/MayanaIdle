@@ -56,7 +56,7 @@ export const ITEM_DEFINITIONS: ItemDefinition[] = [
   { id: 150, name: '突破印記', category: 'scroll', description: '一條詞綴 T5→T6（10%）／T6→T7（2%），失敗回 T1', weight: 0, sellPrice: 500, icon: 'items/millenium-key', iconColor: '#FB923C' },
   { id: 161, name: '新增印記', category: 'scroll', description: '在空洞新增一條詞綴，必定成功（Tier 同混沌）', weight: 0, sellPrice: 500, icon: 'items/millenium-key', iconColor: '#4ADE80' },
   { id: 162, name: '封印印記', category: 'scroll', description: '一條詞綴 70% 封印（洞空出）、30% 連洞毀壞', weight: 0, sellPrice: 500, icon: 'items/millenium-key', iconColor: '#F472B6' },
-  { id: 228, name: '腐化印記', category: 'scroll', description: '效果未定，暫時無法使用', weight: 0, sellPrice: 500, icon: 'items/millenium-key', iconColor: '#DC2626' },
+  { id: 228, name: '腐化印記', category: 'scroll', description: '隨機一類腐化效果，裝備變成腐化裝備，不能再用印記', weight: 0, sellPrice: 500, icon: 'items/millenium-key', iconColor: '#DC2626' },
   { id: 229, name: '刪除印記', category: 'scroll', description: '隨機刪除一條詞綴（封印除外），洞空出來', weight: 0, sellPrice: 500, icon: 'items/millenium-key', iconColor: '#94A3B8' },
   // 精鍊與工藝走全區域掉落（§ 30.2 印記），故賣價 50G 與其他印記不同；
   // 十種印記重量一律 0（不計負重），圖示同為 millenium-key，只用顏色區分

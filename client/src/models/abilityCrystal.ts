@@ -16,7 +16,7 @@ export interface AbilityCrystal {
 }
 
 /** 技能更換費用：每階 */
-export const ABILITY_CRYSTAL_COST_PER_TIER = 500_000;
+export const ABILITY_CRYSTAL_COST_PER_TIER = 200_000;
 
 /** 位置的儲存精度（小數位數） */
 const POSITION_DIGITS = 4;
@@ -150,7 +150,7 @@ export const CRYSTAL_APPLY_BLOCK_TEXT: Readonly<Record<CrystalApplyBlock, string
   wrongGroup: '武器技能只能套用到武器，飾品技能只能套用到項鍊或戒指',
 };
 
-/** 技能更換費用：500,000 × 目標階級 */
+/** 技能更換費用：`ABILITY_CRYSTAL_COST_PER_TIER` × 目標階級 */
 export function getCrystalApplyCost(tier: number): number {
   return ABILITY_CRYSTAL_COST_PER_TIER * tier;
 }

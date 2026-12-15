@@ -8,6 +8,7 @@ import { GameServer } from '../ws';
 import { defaultSession } from '../../../client/src/stores/session';
 import { loadTemplateCache } from '../../../client/src/systems/templateSync';
 import { makeBagItem } from '../../../client/src/models/bagItem';
+import { ABILITY_CRYSTAL_COST_PER_TIER } from '../../../client/src/models/abilityCrystal';
 import { EQUIPMENT_SEEDS } from '../../../client/src/db/seed/equipmentSeeds';
 import { getDismantleYield } from '../../../client/src/systems/crafting';
 import { getAbilityDefinition, resolveParamRange } from '../../../client/src/models/ability';
@@ -128,7 +129,7 @@ describe('拆解（遠端 action）', () => {
     expect(((await repo.getCharacterPrefs(charId)) as { abilityCrystals?: unknown }).abilityCrystals).toEqual(crystals);
 
     expect(await c.act('applyAbilityCrystal', target, 'bonus_damage')).toMatchObject({ t: 'action_ok', result: { ok: true } });
-    expect(game.getState().character!.gold).toBe(7_000_000 - 500_000 * RECIPE.tier!);
+    expect(game.getState().character!.gold).toBe(7_000_000 - ABILITY_CRYSTAL_COST_PER_TIER * RECIPE.tier!);
     await vi.waitFor(async () => {
       const saved = (await repo.listEquipmentByOwner(charId)).find(i => i.id === target);
       expect(saved?.ability).toEqual(best);

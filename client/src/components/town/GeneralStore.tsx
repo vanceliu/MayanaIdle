@@ -245,7 +245,7 @@ export function GeneralStore() {
               key={item.itemId}
               label={<ItemLabel itemId={item.itemId} name={item.name} suffix={<> ×{item.amount}<CraftUsageBadge itemId={item.itemId} compact /></>} />}
               tooltip={<ItemTooltip itemId={item.itemId} count={item.amount} />}
-              price={`+${unitSellPrice(item.itemId)}G/個`}
+              price={`+${unitSellPrice(item.itemId).toLocaleString()}G/個`}
               priceClassName="sell-price"
             >
               <QtyStepper

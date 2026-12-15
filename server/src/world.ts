@@ -398,6 +398,7 @@ export class World {
     const partyId = instance.key.slice('party:'.length, instance.key.indexOf('|'));
     instance.party = {
       dropMode: () => this.parties.parties.get(partyId)?.dropMode ?? 'participants',
+      leaderId: () => this.parties.parties.get(partyId)?.leaderId ?? null,
       onlineMembers: () => {
         const party = this.parties.parties.get(partyId);
         if (!party) return [];

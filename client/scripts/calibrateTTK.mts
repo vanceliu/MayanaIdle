@@ -40,7 +40,7 @@ import {
   getIntCooldownReduction,
   starStat,
 } from '../src/systems/combat';
-import { getEffectiveINT, getEffectiveSTR, getTotalAttributes } from '../src/models/character';
+import { getEffectiveINT, getEffectiveSTR, getTotalAttributes, CLASS_NAMES_ZH } from '../src/models/character';
 import { getMaxHp, getMaxMp } from '../src/systems/maxHpMp';
 import { getHpRegen, getMpRegen, HP_REGEN_INTERVAL_MS, MP_REGEN_INTERVAL_MS } from '../src/systems/regen';
 import { ENVENOM_DOT_BONUS_STAT } from '../src/models/abilitySkill';
@@ -125,9 +125,7 @@ const TTK_BOSS_MIN = 25;
 const TTK_BOSS_MAX = 50;
 
 const CLASSES: ClassName[] = ['knight', 'elf', 'elementalist', 'priest', 'thief'];
-const CLASS_ZH: Record<ClassName, string> = {
-  knight: '騎士', elf: '妖精', elementalist: '元素師', priest: '牧師', thief: '盜賊',
-};
+const CLASS_ZH: Record<string, string> = CLASS_NAMES_ZH;
 
 // ---------------------------------------------------------------- 階梯定義
 

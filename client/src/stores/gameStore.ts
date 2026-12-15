@@ -82,7 +82,7 @@ import { getHpRegen, getMpRegen, HP_REGEN_INTERVAL_MS, MP_REGEN_INTERVAL_MS } fr
 import { evaluatePersistentScript, evaluateEmergencyRetreat, nextRefillBuff, skillMeetsWeaponRequirement, type PersistentScriptContext, type EmergencyRetreatContext } from '../systems/scriptRunner';
 import { buildScriptMonsters, getCurrentTargetView } from '../systems/arpgEngine';
 import { pushSelfCastFx } from '../systems/selfCastFx';
-import { shareBuffWithParty, shareHealWithParty, teammateHpPercents } from '../systems/partySupport';
+import { partyScriptView, shareBuffWithParty, shareHealWithParty, teammateHpPercents } from '../systems/partySupport';
 import type { ScriptRule, EmergencyRetreat } from '../models/scriptEngine';
 import {
   DEFAULT_SCRIPT, DEFAULT_EMERGENCY_RETREAT, DEFAULT_AFTER_COMBAT_THRESHOLDS, isValidEmergencyRetreat,
@@ -2072,6 +2072,7 @@ export function createGameStore(session: Session) {
       hpHistory: hpSamples,
       weightPercent: getWeightPercent(char, allGear, state.bagItems, state.activeEffects),
       teammateHpPercents: teammateHpPercents(session),
+      party: partyScriptView(session),
       // 進地圖（`attachInstance`）前 session 還沒有戰鬥狀態
       target: session.combat ? getCurrentTargetView(session.combat.engine) : undefined,
       monsters: session.combat ? buildScriptMonsters(session.combat.engine) : undefined,
@@ -2155,8 +2156,9 @@ export function createGameStore(session: Session) {
       // 走位只設意圖，實際移動由 ARPG 的 FSM 處理（§ 51.4.9 T5）
       case 'keep_distance':
       case 'close_in':
+      case 'follow_leader':
         session.combatCommand.getState().requestMove({
-          kind: action.type, distance: action.distance,
+          kind: action.type, distance: action.distance, followMode: action.followMode,
         });
         break;
       case 'refill_all_buffs': {
@@ -3676,7 +3678,7 @@ export function processMonsterDeath(
     // 狩獵金幣（`04-character.md` § 4.12）
     if (isHunting(dropRegion?.type, state2.searchMode)) char2 = addHuntGold(char2, drops.gold);
     if (drops.gold > 0) {
-      logs2.push({ text: `獲得 ${drops.gold} 金幣`, type: 'loot' });
+      logs2.push({ text: `獲得 ${drops.gold.toLocaleString()} 金幣`, type: 'loot' });
     }
     for (const item of drops.items) {
       if (item.equipmentInstance) {

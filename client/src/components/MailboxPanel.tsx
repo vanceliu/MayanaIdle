@@ -32,7 +32,7 @@ function describeItem(item: MailItem): string {
     case 'talent_slot':
       return `天賦格 T${item.slotTier ?? 1}`;
     case 'gold':
-      return `${item.amount ?? 0} 金幣`;
+      return `${(item.amount ?? 0).toLocaleString()} 金幣`;
     case 'item':
       return `${getItemById(item.itemId ?? 0)?.name ?? '道具'} ×${item.amount ?? 0}`;
     case 'equipment':

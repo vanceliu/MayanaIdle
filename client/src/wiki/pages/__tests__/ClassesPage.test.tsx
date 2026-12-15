@@ -19,6 +19,12 @@ function renderPage() {
 
 const selectClass = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 
+describe('職業頁涵蓋所有職業', () => {
+  it('分頁順序包含每個職業各一次', () => {
+    expect([...CLASS_PAGE_ORDER].sort()).toEqual(Object.keys(CLASS_NAMES_ZH).sort());
+  });
+});
+
 describe('ClassesPage', () => {
   afterEach(cleanup);
 

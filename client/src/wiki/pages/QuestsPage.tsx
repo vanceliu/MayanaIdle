@@ -7,8 +7,42 @@ import {
   AFFIX_SIGIL_UNIT_VALUE, BOSS_QUEST_POTION_REWARD_CAP, CRAFT_SIGIL_UNIT_VALUE, QUEST_CRAFTING_MATERIAL_REWARD_CAP,
   QUEST_POTION_REWARD_CAP, QUEST_SIGIL_REWARD_CAP, QUEST_AFFIX_SIGIL_REWARD_CAP,
   QUEST_BUFF_POTION_REWARD_CAP, QUEST_UNIQUE_MATERIAL_REWARD_RANGE, UNIQUE_MATERIAL_REWARD_WEIGHT,
+  MAX_ACTIVE_ADVENTURER_QUESTS, QUEST_BOARD_REFRESH_COST, REWARD_WEIGHTS, SIGIL_QUEST_TABLE,
+  type GuildRank, type RewardType,
 } from '../../models/adventurerQuest';
 import { QUEST_GOLD_REWARD_CAP } from '../../systems/globalRates';
+
+/** 交付印記任務的交付數量範圍（§ 36.2.7）：給金幣的分頁看 `deliverCount`，換印記的分頁是兌換比 × 換幾個 */
+const SIGIL_DELIVER_RANGES = Object.values(SIGIL_QUEST_TABLE).map(t => t.deliverCount ?? {
+  min: t.exchangeRate!.min * t.rewardCount!.min,
+  max: t.exchangeRate!.max * t.rewardCount!.max,
+});
+const SIGIL_DELIVER_COUNT_MIN = Math.min(...SIGIL_DELIVER_RANGES.map(r => r.min));
+const SIGIL_DELIVER_COUNT_MAX = Math.max(...SIGIL_DELIVER_RANGES.map(r => r.max));
+
+/** 獎勵出現權重表（§ 36.5.2）的欄位，順序同表頭 */
+const REWARD_WEIGHT_COLUMNS: { type: RewardType; label: string }[] = [
+  { type: 'gold', label: '金幣' },
+  { type: 'potion', label: '藥水' },
+  { type: 'quality-stone', label: '工藝印記' },
+  { type: 'enhancement-stone', label: '精鍊印記' },
+  { type: 'armor-scroll', label: '防具卷軸' },
+  { type: 'weapon-scroll', label: '武器卷軸' },
+  { type: 'crafting-material', label: '製作素材' },
+  { type: 'affix-sigil', label: '詞綴印記' },
+  { type: 'breakthrough-sigil', label: '突破印記' },
+  { type: 'buff-potion', label: '增益藥水' },
+];
+
+/** 權重相同的相鄰等階併成一列（例：F ~ D） */
+const REWARD_WEIGHT_ROWS = (Object.keys(REWARD_WEIGHTS) as GuildRank[]).reduce<{ ranks: GuildRank[]; key: string; weights: Map<RewardType, number> }[]>((rows, rank) => {
+  const weights = new Map(REWARD_WEIGHTS[rank].map(w => [w.type, w.weight]));
+  const key = JSON.stringify([...weights]);
+  const last = rows[rows.length - 1];
+  if (last && last.key === key) last.ranks.push(rank);
+  else rows.push({ ranks: [rank], key, weights });
+  return rows;
+}, []).map(r => ({ label: r.ranks.length > 1 ? `${r.ranks[0]} ~ ${r.ranks[r.ranks.length - 1]}` : r.ranks[0], weights: r.weights }));
 
 /** § 53.2 價格級距：取各級下限查表 */
 const BOUNTY_PRICE_ROWS = [
@@ -29,13 +63,13 @@ export function QuestsPage() {
         </h3>
         <div style={{ background: 'var(--bg-card)', padding: 16, borderRadius: 'var(--radius-md)', marginBottom: 12 }}>
           <p style={{ color: 'var(--text-primary)', fontSize: 'var(--fs-sm)', lineHeight: 2 }}>
-            冒險者工會面板分「冒險任務」「懸賞」兩頁。「冒險任務」提供可重複接取的隨機任務，獎勵為金幣、藥水、強化材料等實用物品。<br />
+            冒險者工會面板分「冒險任務」「懸賞」兩頁。「冒險任務」提供可重複接取的隨機任務，獎勵為金幣、藥水、卷軸、印記等，種類隨等階增加。<br />
             四個城鎮皆設有冒險者工會分部，各分部僅顯示與該城鎮相關區域的任務。<br />
             BOSS 任務獨立於 B+ / A+ / S+ 分頁，不與一般任務混在同一頁；
             該城鎮沒有對應難度的 BOSS 時該分頁不顯示。<br />
-            每個難度等級顯示 7~9 個隨機任務，最多同時接取 4 個。<br />
+            每個難度等級顯示 7~9 個隨機任務，最多同時接取 {MAX_ACTIVE_ADVENTURER_QUESTS} 個。<br />
             任務列表在每次登入、以及到另一個城鎮開啟工會面板時重新生成，已接取的任務不受影響。已接取任務可隨時退出，退出時進度歸零、扣除該任務等量的貢獻點數，該欄位換成新任務。<br />
-            也可花 50 貢獻按「重整」手動刷新目前分頁，貢獻不足 50 時無法使用。
+            也可花 {QUEST_BOARD_REFRESH_COST} 貢獻按「重整」手動刷新目前分頁，貢獻不足 {QUEST_BOARD_REFRESH_COST} 時無法使用。
           </p>
         </div>
       </section>
@@ -76,7 +110,7 @@ export function QuestsPage() {
               <tr><td>BOSS 素材收集</td><td>收集指定 BOSS 掉落素材（30% 掉率）</td><td className="cell-number">1~3 個</td><td>B+ 級以上</td></tr>
               <tr><td>多目標殲滅任務</td><td>在同一區域擊殺 2~3 種指定怪物</td><td className="cell-number">總數同殲滅</td><td>全等級</td></tr>
               <tr><td>交付素材任務</td><td>交出指定製作素材，不必打怪</td><td className="cell-number">3~10 個</td><td>全等級</td></tr>
-              <tr><td>交付印記任務</td><td>交出精鍊或工藝印記換取報酬</td><td className="cell-number">8~120 個</td><td>全等級</td></tr>
+              <tr><td>交付印記任務</td><td>交出精鍊或工藝印記換取報酬</td><td className="cell-number">{SIGIL_DELIVER_COUNT_MIN}~{SIGIL_DELIVER_COUNT_MAX} 個</td><td>全等級</td></tr>
             </tbody>
           </table>
         </div>
@@ -242,14 +276,15 @@ export function QuestsPage() {
         <div className="wiki-table-wrap">
           <table className="wiki-table">
             <thead>
-              <tr><th>等階</th><th>金幣</th><th>藥水</th><th>工藝印記</th><th>精鍊印記</th><th>防具卷軸</th><th>武器卷軸</th><th>製作素材</th><th>詞綴印記</th><th>突破印記</th><th>增益藥水</th></tr>
+              <tr><th>等階</th>{REWARD_WEIGHT_COLUMNS.map(c => <th key={c.type}>{c.label}</th>)}</tr>
             </thead>
             <tbody>
-              <tr><td>F ~ D</td><td className="cell-number">40</td><td className="cell-number">30</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
-              <tr><td>C</td><td className="cell-number">35</td><td className="cell-number">25</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
-              <tr><td>B</td><td className="cell-number">25</td><td className="cell-number">20</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">15</td><td className="cell-number">—</td><td className="cell-number">10</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">10</td></tr>
-              <tr><td>A</td><td className="cell-number">20</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">13</td><td className="cell-number">10</td><td className="cell-number">12</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">10</td></tr>
-              <tr><td>S ~ US</td><td className="cell-number">17</td><td className="cell-number">13</td><td className="cell-number">13</td><td className="cell-number">13</td><td className="cell-number">15</td><td className="cell-number">15</td><td className="cell-number">14</td><td className="cell-number">10</td><td className="cell-number">5</td><td className="cell-number">10</td></tr>
+              {REWARD_WEIGHT_ROWS.map(r => (
+                <tr key={r.label}>
+                  <td>{r.label}</td>
+                  {REWARD_WEIGHT_COLUMNS.map(c => <td key={c.type} className="cell-number">{r.weights.get(c.type) ?? '—'}</td>)}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

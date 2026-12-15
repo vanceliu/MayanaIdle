@@ -3,6 +3,9 @@ import { CLASS_SKILLS } from '../../models/classSkills';
 import { CLASS_BASE_DODGE, DUAL_STRIKE_CHANCE, DUAL_WIELD_ATTACK_SPEED_PERCENT } from '../../systems/combat';
 import { MELEE_WEAPON_RANGE, WEAPON_RANGE } from '../../models/equipment';
 
+/** Wiki 列職業的順序（職業頁、技能頁、屬性頁共用）；新增職業時加在這裡 */
+export const WIKI_CLASS_ORDER: ClassName[] = ['knight', 'elf', 'thief', 'elementalist', 'priest', 'warrior'];
+
 /** 職業定位（`04-character.md` § 4.4～§ 4.8）與主要屬性（`20-attributes.md` § 20.8） */
 export const CLASS_GUIDE: Record<ClassName, { role: string; main: string }> = {
   knight: { role: '近戰、防禦型，可用盾，HP 高', main: '力量、體質' },
@@ -45,8 +48,10 @@ export function getClassTraits(cls: ClassName): string[] {
       return [
         '沒有 MP，職業魔法消耗怒氣',
         '不能學基礎魔法',
-        '取得的裝備抽到 MP 類詞綴時重抽',
-        `職業小盤 Lv30 開放雙持：普攻與技能左右手輪流出手，攻速 +${DUAL_WIELD_ATTACK_SPEED_PERCENT}%`,
+        '取得的裝備抽到 MP 類詞綴或隨機技能「低魔回復」時重抽；另有戰士專屬詞綴（見詞綴頁）',
+        `職業盤 Lv30 開放雙持：普攻與技能左右手輪流出手，攻速 +${DUAL_WIELD_ATTACK_SPEED_PERCENT}%`,
+        ...CLASS_SKILLS.filter(s => s.className === 'warrior' && s.skill.party)
+          .map(s => `${s.name}同時作用於同地圖的隊友，隊友效果 ${Math.round((s.skill.partyScale ?? 1) * 100)}%`),
       ];
   }
 }

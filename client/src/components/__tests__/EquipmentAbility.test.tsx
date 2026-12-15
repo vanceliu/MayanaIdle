@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { EquipmentDetail } from '../EquipmentInfo';
 import { useGameStore } from '../../stores/gameStore';
-import { resetAltHeld } from '../../hooks/useAltHeld';
+import { resetTooltipKeyMode } from '../../hooks/useTooltipKeyMode';
 import type { EquipmentInstance } from '../../models/equipment';
 import type { Character } from '../../models/character';
 
@@ -61,7 +61,7 @@ describe('隨機技能「；」之後另包一段（`34-ui-guidelines.md` § 34.
   const rage = () => accessory(31, 'necklace', { type: 'rage', params: { decay: 15 } });
   const row = (container: HTMLElement) => container.querySelector<HTMLElement>('.equip-detail-affix.ability')!;
 
-  beforeEach(() => resetAltHeld());
+  beforeEach(() => resetTooltipKeyMode());
 
   it('「；」留在前段，之後的敘述包進 tail', () => {
     const { container } = render(<EquipmentDetail item={rage()} />);

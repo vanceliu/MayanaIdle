@@ -25,6 +25,8 @@ export interface InstancePartyHook {
   dropMode: () => PartyDropMode;
   /** 全隊在線成員（不限地圖），掉落模式「全隊」用 */
   onlineMembers: () => Session[];
+  /** 隊長的角色 id；隊伍已解散為 null（`51-auto-talent.md` § 51.4.5 隊伍條件） */
+  leaderId: () => number | null;
 }
 
 export interface MapInstance {

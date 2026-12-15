@@ -2,7 +2,7 @@ import { REGIONS } from './mapData';
 import { MONSTER_AFFIX_LABELS, MONSTER_AFFIX_ORDER } from './monsterAffix';
 import { getItemById } from './items';
 import { ELEMENT_LABELS, RACE_LABELS } from './monster';
-import { MONSTER_DEBUFF_TAG_LABELS, SCRIPT_DEBUFF_LABELS } from './scriptEngine';
+import { FOLLOW_MODE_LABELS, MONSTER_DEBUFF_TAG_LABELS, SCRIPT_DEBUFF_LABELS, type FollowMode } from './scriptEngine';
 import { AFFIX_DEFINITIONS, SPECIAL_AFFIX_DEFINITIONS } from './affix';
 import { EQUIPMENT_SEEDS } from '../db/seed/equipmentSeeds';
 import { BUFF_POTION_CONFIG } from './buffPotion';
@@ -193,6 +193,9 @@ export const TALENT_PARAM_FIELDS: Record<string, readonly ParamField[]> = {
     { key: 'count', kind: 'number', label: '至少', suffix: '位隊友', min: 1, max: 3, def: 1 },
     PERCENT('低於', 50),
   ],
+  party_target_hp_below: [PERCENT('低於', 30)],
+  party_target_hp_above: [PERCENT('高於', 70)],
+  leader_distance_gt: [{ key: 'value', kind: 'number', label: '大於', suffix: '格', min: 1, max: 20, def: 8 }],
   skill_ready: [{ key: 'skillId', kind: 'skill', label: '技能', filter: 'byTalentType' }],
   buff_not_active: [{ key: 'skillId', kind: 'skill', label: 'Buff', filter: 'buff', potionBuffs: true }],
   debuff_active: [{ key: 'debuffType', kind: 'select', label: '狀態', options: DEBUFF_OPTIONS, def: 'poison' }],
@@ -282,6 +285,10 @@ export const TALENT_PARAM_FIELDS: Record<string, readonly ParamField[]> = {
     min: 1, max: 20, def: null, placeholder: '武器射程',
   }],
   close_in: [{ key: 'distance', kind: 'number', label: '貼近到', suffix: '格', min: 1, max: 20, def: 2 }],
+  follow_leader: [{
+    key: 'followMode', kind: 'select', label: '模式', def: 'pure',
+    options: (Object.keys(FOLLOW_MODE_LABELS) as FollowMode[]).map(value => ({ value, label: FOLLOW_MODE_LABELS[value] })),
+  }],
   switch_target_by_kind: [{
     key: 'match', kind: 'select', label: '種族／元素', def: 'undead',
     options: [...RACE_OPTIONS, ...ELEMENT_OPTIONS],

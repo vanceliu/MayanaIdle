@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { EquipmentDetail } from '../EquipmentInfo';
 import { useGameStore } from '../../stores/gameStore';
-import { resetAltHeld } from '../../hooks/useAltHeld';
+import { resetTooltipKeyMode } from '../../hooks/useTooltipKeyMode';
 import type { EquipmentInstance } from '../../models/equipment';
 
 vi.mock('../GameIcon', () => ({
@@ -30,7 +30,7 @@ const ranges = (container: HTMLElement) =>
   Array.from(container.querySelectorAll('.stat-range')).map(e => e.textContent);
 
 beforeEach(() => {
-  resetAltHeld();
+  resetTooltipKeyMode();
   useGameStore.setState({ character: null, activeEffects: [], equippedGear: {} });
 });
 

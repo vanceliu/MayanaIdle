@@ -15,6 +15,7 @@ import { EQUIPMENT_SEEDS } from '../src/db/seed/equipmentSeeds';
 import { getTierGroup } from '../src/models/equipmentTier';
 import { getItemById } from '../src/models/items';
 import { formatMagicAttack, type EquipmentTemplate, type EquipmentTier, type WeaponType } from '../src/models/equipment';
+import { CLASS_NAMES_ZH } from '../src/models/character';
 
 const DOCS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/design');
 
@@ -33,9 +34,7 @@ const TYPE_FILE: Record<string, string> = {
   bow: 'bow', twoHandSword: 'twosword', twoHandAxe: 'twoaxe', twoHandStaff: 'twostaff',
   dualBlade: 'dualblade', claw: 'claw',
 };
-const CLASS_ZH: Record<string, string> = {
-  knight: '騎士', elf: '妖精', elementalist: '元素師', priest: '牧師', thief: '盜賊',
-};
+const CLASS_ZH: Record<string, string> = CLASS_NAMES_ZH;
 const MATERIAL_ZH: Record<string, string> = {
   wood: '木', iron: '鐵', silver: '銀', mithril: '米索利', dragon: '龍', orichalcum: '奧里哈魯根',
 };
@@ -51,6 +50,7 @@ const classesOf = (t: EquipmentTemplate) =>
 function bonusOf(t: EquipmentTemplate): string {
   const parts: string[] = [];
   if (t.bonusStats) parts.push(t.bonusStats);
+  if (t.healEffect) parts.push(`補血效果+${t.healEffect}%`);
   if (t.bonusHp) parts.push(`HP+${t.bonusHp}`);
   if (t.bonusMp) parts.push(`MP+${t.bonusMp}`);
   if (t.hpRegen) parts.push(`回血+${t.hpRegen}`);

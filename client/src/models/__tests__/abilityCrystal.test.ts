@@ -83,9 +83,9 @@ describe('套用限制與費用', () => {
     expect(getCrystalApplyBlock(weapon, { equipped: true }, T5_SWORD)).toBe('equipped');
   });
 
-  it('費用 500,000 × 階級', () => {
-    expect(getCrystalApplyCost(3)).toBe(1_500_000);
-    expect(getCrystalApplyCost(7)).toBe(3_500_000);
+  it('費用 200,000 × 階級', () => {
+    expect(getCrystalApplyCost(3)).toBe(600_000);
+    expect(getCrystalApplyCost(7)).toBe(1_400_000);
   });
 });
 

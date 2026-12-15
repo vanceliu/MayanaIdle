@@ -78,6 +78,9 @@ const ATTRIBUTE_BUFF_STAT: Record<keyof Attributes, string> = {
   STR: 'str', AGI: 'agility', VIT: 'vit', SPI: 'spi', INT: 'int', CHA: 'cha',
 };
 
+/** T7 獨有詞綴的敘述（`07-affix-tier7.md` 同類去重），裝備說明框 Ctrl+Alt 用 */
+export const UNIQUE_AFFIX_DETAIL = '同類的 T7 獨有詞綴裝備多件時，只有一件生效';
+
 export const UNIQUE_AFFIX_DEFINITIONS: UniqueAffixDefinition[] = [
   { type: 'hit_heal', name: '命中回血', trigger: 'hit', range: [10, 25], unit: '', description: '每下命中回復 X HP' },
   { type: 'hit_mana', name: '命中回魔', trigger: 'hit', range: [10, 25], unit: '', description: '每下命中回復 X MP' },

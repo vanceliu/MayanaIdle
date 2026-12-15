@@ -12,7 +12,7 @@ import type { EquipmentInstance, EquipmentTemplate } from '../../models/equipmen
 import { getBagItemAmount } from '../../models/bagItem';
 import { getDismantleYield } from '../../systems/crafting';
 import { getAbilityDefinition, resolveParamRange, type Ability, type AbilityTemplate } from '../../models/ability';
-import type { AbilityCrystal } from '../../models/abilityCrystal';
+import { ABILITY_CRYSTAL_COST_PER_TIER, type AbilityCrystal } from '../../models/abilityCrystal';
 import { TownBlacksmith } from '../../components/town/TownBlacksmith';
 
 vi.mock('../../components/GameIcon', () => ({
@@ -100,7 +100,7 @@ describe('拆解出技能結晶', () => {
 
 describe('applyAbilityCrystal', () => {
   const BEST: AbilityCrystal = { type: 'bonus_damage', positions: { chance: 1, damage: 1 } };
-  const COST_T4 = 2_000_000;
+  const COST_T4 = ABILITY_CRYSTAL_COST_PER_TIER * 4;
 
   it('換算到目標區間、扣金幣、結晶不消耗', async () => {
     setup([instance(T4_SWORD, 7)], { character: character(COST_T4 + 1), abilityCrystals: [BEST] });

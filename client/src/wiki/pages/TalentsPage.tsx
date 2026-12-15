@@ -227,7 +227,7 @@ export function TalentsPage() {
         <LabelTable head="條件" rows={toRows(COMBAT_CONDITION_LABELS, COMBAT_CONDITION_DESC, 'condition', 'combat')} />
         <LabelTable head="動作" rows={toRows(COMBAT_ACTION_LABELS, COMBAT_ACTION_DESC, 'action', 'combat')} />
         <p style={noteStyle}>
-          <strong>不需要多掛「技能就緒」</strong>：動作選了技能時，冷卻、MP、武器需求
+          <strong>不需要多掛「技能就緒」</strong>：動作選了技能時，冷卻、MP（戰士為怒氣）、武器需求
           本來就會被檢查，不過關就跳到下一條規則。
         </p>
         <p style={noteStyle}>

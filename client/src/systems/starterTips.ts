@@ -15,6 +15,8 @@
  *
  * 資料與 UI 分離，`StarterNpc.tsx` 只負責渲染。
  */
+import { ABILITY_CRYSTAL_COST_PER_TIER } from '../models/abilityCrystal';
+
 export interface StarterTipSection {
   id: string;
   title: string;
@@ -189,7 +191,7 @@ export const STARTER_TIPS: StarterTipSection[] = [
       '製作 T4~T6 裝備：製作費 T4 20,000、T5 50,000、T6 80,000，另需素材，必定成功。',
       '製作品標記 (鍛)：固定 4 條詞綴，不能使用印記，但可以強化；武器、項鍊、戒指製作時指定一種隨機技能。',
       '拆解有配方的裝備，每種材料退回一半（無條件進位）；帶隨機技能的掉落品拆解會得到技能結晶。',
-      '技能更換：把技能結晶的技能換到 T3 以上的武器、項鍊、戒指上，費用 500,000 × 裝備階級，結晶不會消耗。',
+      `技能更換：把技能結晶的技能換到 T3 以上的武器、項鍊、戒指上，費用 ${ABILITY_CRYSTAL_COST_PER_TIER.toLocaleString()} × 裝備階級，結晶不會消耗。`,
     ],
   },
   {

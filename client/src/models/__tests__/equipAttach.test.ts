@@ -37,8 +37,8 @@ function reason(check: ReturnType<typeof checkEquipAttach>): string | undefined 
 afterEach(() => vi.restoreAllMocks());
 
 describe('裝備附著（§ 6A.3.2）', () => {
-  it('收 1,000G', () => {
-    expect(EQUIP_ATTACH_GOLD_COST).toBe(1000);
+  it('收 10,000G', () => {
+    expect(EQUIP_ATTACH_GOLD_COST).toBe(10_000);
   });
 
   it('同類：階級、部位、種類都要相同', () => {

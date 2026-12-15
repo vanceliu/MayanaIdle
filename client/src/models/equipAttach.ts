@@ -10,7 +10,7 @@ import { isShopGear } from './sigil';
 import { random } from '../core/rng';
 
 /** § 6A.3.2 每次附著收的金幣 */
-export const EQUIP_ATTACH_GOLD_COST = 1000;
+export const EQUIP_ATTACH_GOLD_COST = 10_000;
 /** § 6A.3.2 材料的佔洞詞綴必須剛好這麼多條 */
 export const EQUIP_ATTACH_MATERIAL_AFFIXES = 4;
 /** § 6A.3.2 T7 裝備不受理附著（空洞只能用新增印記補） */

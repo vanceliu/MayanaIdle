@@ -98,8 +98,8 @@ export function UniqueAffixSection({
     <section className="wiki-section">
       <h3 className="wiki-section-title">T7 獨有詞綴</h3>
       <ul className="wiki-section-note" style={{ marginTop: 0, paddingLeft: 20 }}>
-        <li>裝備階級 T7 在 4 條詞綴之外另帶 <strong>1 條獨有詞綴</strong>，取得當下決定，之後不變。</li>
-        <li>任何印記都無法變更它，也不吃品質加成；素質需求未滿足時與其他詞綴一併凍結。</li>
+        <li>裝備階級 T7 在 4 條詞綴之外另帶 <strong>1 條獨有詞綴</strong>，取得當下決定。</li>
+        <li>腐化印記以外的印記都無法變更它（腐化的「數值極值」會把數值推到上限或下限），也不吃品質加成；素質需求未滿足時與其他詞綴一併凍結。</li>
         <li>同時穿著多件 T7、獨有詞綴種類相同時，<strong>只有數值最高的那件生效</strong>（同值依部位順序），其餘劃線顯示；可與同類的一般詞綴並存。</li>
         <li>受擊觸發只在受到傷害時判定（被迴避不算），持續期間再觸發會刷新時間。</li>
       </ul>

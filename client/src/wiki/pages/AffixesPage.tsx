@@ -112,7 +112,7 @@ export function AffixesPage() {
           </li>
           <li>
             <strong>封印詞綴</strong>名稱前標 <strong>(封)</strong>，<strong>不佔詞綴洞</strong>，列在詞綴洞下面：效果與原詞綴相同、吃品質，
-            但<strong>任何印記都動不了它</strong>（混沌重抽時保留，重刻／精鍊／突破不能指定，刪除也不會抽到）。一件最多 {MAX_SEALED_AFFIXES} 條，可與 T7 獨有詞綴並存
+            但<strong>腐化以外的印記都動不了它</strong>（混沌重抽時保留，重刻／精鍊／突破不能指定，刪除也不會抽到；腐化可能改變或刪除它）。一件最多 {MAX_SEALED_AFFIXES} 條，可與 T7 獨有詞綴並存
             ——一件裝備最多 {AFFIX_SOCKETS} 條詞綴＋1 條 (封)＋T7 的 1 條 (獨)。
           </li>
           <li>詞綴數值受裝備品質放大（額外屬性除外）：百分比詞綴 floor(數值 × (1 + 品質% / 100) × 10) ÷ 10，固定值 floor(數值 × (1 + 品質% / 100))。</li>
@@ -125,7 +125,7 @@ export function AffixesPage() {
           <li>商店購買的裝備 Tier 硬上限 <strong>T{SHOP_MAX_AFFIX_TIER}</strong>，用精鍊印記也升不過。</li>
           <li>
             鐵匠製作品名稱後標 <strong>{CRAFTED_GEAR_SUFFIX}</strong>：固定 4 條、不會出特殊詞綴，Tier 依裝備階級（{formatCraftAffixTierRanges()}；{formatCraftAffixTierWeights()}），
-            <strong>任何印記都不能使用</strong>。同一件模板由怪物掉落取得時沒有 {CRAFTED_GEAR_SUFFIX}，照常可用印記。
+            <strong>除腐化印記外，任何印記都不能使用</strong>。同一件模板由怪物掉落取得時沒有 {CRAFTED_GEAR_SUFFIX}，照常可用印記。
           </li>
           <li>特殊詞綴（免疫類）佔用一般詞綴插槽，無階級、不可強化，只從高等級區域掉落。</li>
           <li>裝備階級 T7 另有第 5 條<strong>獨有詞綴</strong>，各分類的清單見〈詞綴一覽〉，通用規則見下方〈T7 獨有詞綴〉。</li>
@@ -317,7 +317,7 @@ export function AffixesPage() {
           </table>
         </div>
         <p style={noteStyle}>
-          <strong>損毀裝備</strong>：不能裝備（腐化時穿在身上會自動卸回背包），只能賣給商店、一律 {DESTROYED_GEAR_SELL_PRICE}G；
+          <strong>損毀裝備</strong>：不能裝備（腐化時穿在身上會自動卸回背包），只能賣給商店、一律 {DESTROYED_GEAR_SELL_PRICE.toLocaleString()}G；
           不能拆解、拍賣、強化、技能更換、附著。
         </p>
       </section>

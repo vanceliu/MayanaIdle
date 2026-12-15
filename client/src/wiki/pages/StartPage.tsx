@@ -24,6 +24,7 @@ import { RESTED_EXP_CAP_MS, RESTED_EXP_MULTIPLIER } from '../../systems/restedEx
 import { OFFLINE_GOLD_ENABLED, OFFLINE_GOLD_MIN_OFFLINE_MS } from '../../systems/offlineGold';
 import { MELEE_WEAPON_RANGE, WEAPON_RANGE } from '../../models/equipment';
 import { AUCTION_ENABLED, AUCTION_LISTING_FEE, AUCTION_MAX_LISTINGS } from '../../models/auction';
+import { EQUIP_ATTACH_GOLD_COST, EQUIP_ATTACH_MATERIAL_AFFIXES } from '../../models/equipAttach';
 import { CLASS_GUIDE } from '../data/classGuide';
 
 /** 新手開始（`43-wiki-system.md` § 4.0）：依遊玩順序介紹，細節連到各 Wiki 頁；數值取 model 常數 */
@@ -39,7 +40,7 @@ const TOC_BUTTON = {
 
 export const RECOMMENDED_CLASS: ClassName = 'elf';
 
-const CLASS_ORDER: ClassName[] = ['elf', 'knight', 'elementalist', 'priest', 'thief'];
+export const START_CLASS_ORDER: ClassName[] = ['elf', 'knight', 'warrior', 'elementalist', 'priest', 'thief'];
 
 const BASIC_POTIONS = ['red', 'orange', 'white'] as const;
 const NEWBIE_ZONE_ID = 'newbie-neutral';
@@ -118,7 +119,7 @@ export function StartPage() {
               </tr>
             </thead>
             <tbody>
-              {CLASS_ORDER.map(cls => (
+              {START_CLASS_ORDER.map(cls => (
                 <tr key={cls}>
                   <td>{CLASS_NAMES_ZH[cls]}{cls === RECOMMENDED_CLASS ? '（推薦）' : ''}</td>
                   <td style={WRAP_TEXT}>{CLASS_GUIDE[cls].role}</td>
@@ -141,9 +142,9 @@ export function StartPage() {
         <Card>
           建角後直接穿上整套新手裝（T1），出生在薄暮村，新手指導員的視窗會自動打開。<br />
           <strong>新手指導員</strong>（只在薄暮村）：Lv.{STARTER_MAX_LEVEL} 以下可補領缺少的新手裝；
-          新手裝強化每次 {getStarterEnhanceCost()}G、必定成功，上限為安定值。新手裝不能販售、不能存倉庫。<br />
+          新手裝強化每次 {getStarterEnhanceCost().toLocaleString()}G、必定成功，上限為安定值。新手裝不能販售、不能存倉庫。<br />
           <strong>城鎮設施</strong>：雜貨店（藥水、回城卷軸）、武器店、防具店、鐵匠鋪（製作）、印記師（詞綴、品質）、
-          旅館（完全休息 {INN_PRICES.full}G）、倉庫、魔法學院（學技能）、冒險者工會（任務）、統計中心（排行榜）、試驗場、競技場。
+          旅館（完全休息 {INN_PRICES.full.toLocaleString()}G）、倉庫、魔法學院（學基礎魔法）、冒險者工會（任務）、統計中心（排行榜）、試驗場、競技場。
           城鎮不生怪，點 NPC 就能開面板。
         </Card>
       </Chapter>
@@ -283,6 +284,7 @@ export function StartPage() {
           製作素材從試煉高地開始掉落。<br />
           製作品（名稱帶「(鍛)」）固定 {AFFIX_SOCKETS} 條詞綴、不能使用印記；製作武器、項鍊、戒指時可指定隨機技能。<br />
           有配方的裝備可以拆解，退回部分素材；拆解掉落品會留下技能結晶，可用來更換其他裝備的隨機技能。<br />
+          <strong>裝備附著</strong>：用同階、同類、剛好 {EQUIP_ATTACH_MATERIAL_AFFIXES} 條詞綴的裝備當材料，把詞綴補進目標的空洞，材料銷毀，每次 {EQUIP_ATTACH_GOLD_COST.toLocaleString()}G。<br />
           見 <WikiLink to="/wiki/crafting">鐵匠鋪</WikiLink>。
         </Card>
       </Chapter>
@@ -312,8 +314,8 @@ export function StartPage() {
 
       <Chapter id="start-skills">
         <Card>
-          <strong>基礎魔法</strong>：在魔法學院學，低等級花金幣、高等級交魔法書；各職業能學到的等級不同。<br />
-          <strong>職業魔法</strong>：在 <WikiLink to="/wiki/star-chart">星盤</WikiLink> 點技能線的生效節點學會；n 級職業魔法需 Lv.n×10，同級只能學一個。<br />
+          <strong>基礎魔法</strong>：在魔法學院學，低等級花金幣、高等級交魔法書；各職業能學到的等級不同，戰士不能學。<br />
+          <strong>職業魔法</strong>：在 <WikiLink to="/wiki/star-chart">星盤</WikiLink> 點技能線的生效節點學會；n 級職業魔法需 Lv.n×10，同級只能學一個。戰士沒有 MP，職業魔法改用怒氣施放。<br />
           魔法書與製作魔法書的素材放在背包、個人倉庫或帳號倉庫都能用，不必先取出。<br />
           <strong>自動天賦</strong>：決定自動戰鬥時做什麼。分戰鬥、常駐、補給三種，一個天賦格＝條件＋動作，由上往下取第一個成立的。
           建角送 {STARTING_SLOT_COUNT} 格，之後每 {SLOT_GRANT_LEVEL_INTERVAL} 級由信箱多發 1 格；兩格同階可合成高一階，

@@ -9,11 +9,12 @@ import { CLASS_SKILLS } from '../../models/classSkills';
 import { CLASS_BASE_DODGE } from '../../systems/combat';
 import type { WeaponType } from '../../models/equipment';
 import { useWeaponList } from '../hooks/useWikiData';
-import { CLASS_GUIDE, getClassTraits } from '../data/classGuide';
+import { CLASS_GUIDE, WIKI_CLASS_ORDER, getClassTraits } from '../data/classGuide';
+import { usesRage } from '../../models/rage';
 
 /** 職業（`43-wiki-system.md` § 4.0.1）：總覽表＋各職業詳細；數值取 model 常數與 seed */
 
-export const CLASS_PAGE_ORDER: ClassName[] = ['knight', 'elf', 'thief', 'elementalist', 'priest'];
+export const CLASS_PAGE_ORDER: ClassName[] = WIKI_CLASS_ORDER;
 
 const WEAPON_TYPES: { type: WeaponType; label: string }[] = [
   { type: 'sword', label: '單手劍' }, { type: 'axe', label: '單手斧' }, { type: 'mace', label: '鈍器' },
@@ -65,10 +66,10 @@ export function ClassesPage() {
                   <td>{CLASS_GUIDE[c].main}</td>
                   <td className="cell-number">{f.hpRatio}</td>
                   <td className="cell-number">{f.hpBonus}</td>
-                  <td className="cell-number">{f.mpRatio}</td>
-                  <td className="cell-number">{f.mpBonus}</td>
+                  <td className="cell-number">{usesRage(c) ? '—' : f.mpRatio}</td>
+                  <td className="cell-number">{usesRage(c) ? '—' : f.mpBonus}</td>
                   <td className="cell-number">{CLASS_BASE_DODGE[c]}%</td>
-                  <td className="cell-number">{r.maxLevel} 級／{r.maxSkills} 個</td>
+                  <td className="cell-number">{r.maxSkills === 0 ? '不可學習' : `${r.maxLevel} 級／${r.maxSkills} 個`}</td>
                 </tr>
               );
             })}
@@ -91,9 +92,9 @@ export function ClassesPage() {
       <div style={CARD}>
         <div style={CARD_TEXT}>
           <strong>{CLASS_NAMES_ZH[cls]}</strong>：{CLASS_GUIDE[cls].role}（主屬性：{CLASS_GUIDE[cls].main}）<br />
-          HP：等級 × 體質 × {hpMp.hpRatio} ＋ {hpMp.hpBonus}；MP：等級 × 精神 × {hpMp.mpRatio} ＋ {hpMp.mpBonus}<br />
+          HP：等級 × 體質 × {hpMp.hpRatio} ＋ {hpMp.hpBonus}；{usesRage(cls) ? '沒有 MP，以怒氣施放職業魔法' : <>MP：等級 × 精神 × {hpMp.mpRatio} ＋ {hpMp.mpBonus}</>}<br />
           基礎迴避 {CLASS_BASE_DODGE[cls]}%<br />
-          基礎魔法：{getBasicMagicLearnText(cls)}；最高 {restriction.maxLevel} 級、最多 {restriction.maxSkills} 個
+          基礎魔法：{getBasicMagicLearnText(cls)}{restriction.maxSkills > 0 && `；最高 ${restriction.maxLevel} 級、最多 ${restriction.maxSkills} 個`}
         </div>
       </div>
 

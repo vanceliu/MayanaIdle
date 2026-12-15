@@ -30,4 +30,6 @@
 .affix-cat-matrix th.clickable { cursor: pointer; text-decoration: underline dotted; }
 
 .affix-cat-dim { color: var(--text-dim); }
+/* § 7.4 的詞綴敘述：效果短句下方 */
+.affix-cat-detail { margin-top: 2px; color: var(--text-dim); font-size: var(--fs-xs); line-height: 1.6; }
 .affix-cat-note { color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.7; margin: 10px 0 0; }

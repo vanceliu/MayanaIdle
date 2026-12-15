@@ -4,13 +4,17 @@ import {
   AFFIX_DEFINITIONS,
   AFFIX_POOLS,
   AFFIX_TIER_TABLES,
+  MP_AFFIX_TYPES,
   SHARED_AFFIX_TYPES,
+  WARRIOR_AFFIX_POOLS,
   SPECIAL_AFFIX_DEFINITIONS,
   formatAffixBound,
   formatAffixTierSpan,
   getAffixCategoryName,
   getAffixPoolForSlot,
   getAffixTierTable,
+  getWarriorOnlyAffixes,
+  isAffixInPool,
   isAttributeAffixType,
   affixUnit,
   type AffixCategory,
@@ -53,6 +57,12 @@ const UNIQUE_SOURCE: Record<AffixCategory, Exclude<UniqueAffixPool, 'fixed'> | {
 /** 可帶隨機技能的分類（`07-affix-ability.md`） */
 const ABILITY_CATEGORIES: Partial<Record<AffixCategory, string>> = { weapon: '武器', necklace: '飾品', ring: '飾品' };
 
+/** § 7.6 戰士專屬類的分組小標與說明 */
+const WARRIOR_GROUP: AffixGroup = '戰士專屬';
+const WARRIOR_GROUP_NOTE = `只有戰士取得的裝備會出現，其他職業持有時無效果；戰士取得時不會帶 ${
+  MP_AFFIX_TYPES.map(t => AFFIX_DEFINITIONS.find(d => d.type === t)!.name).join('、')
+}`;
+
 const hasSpecial = (category: AffixCategory) => SPECIAL_AFFIX_DEFINITIONS.some(d => d.category.includes(category));
 
 function rangeText(type: AffixType, category: AffixCategory): string {
@@ -86,7 +96,9 @@ function TierChips({ type, category }: { type: AffixType; category: AffixCategor
 
 /** 一個分類能抽到的全部內容（`43-wiki-system.md` § 4.2.1） */
 function CategoryView({ category }: { category: AffixCategory }) {
-  const pool = getAffixPoolForSlot(category);
+  const basePool = getAffixPoolForSlot(category);
+  const warriorOnly = getWarriorOnlyAffixes(category);
+  const pool = [...basePool, ...warriorOnly];
   const [open, setOpen] = useState<Set<AffixType>>(new Set());
   const allOpen = pool.every(d => open.has(d.type));
   const toggle = (type: AffixType) => setOpen(prev => {
@@ -95,7 +107,7 @@ function CategoryView({ category }: { category: AffixCategory }) {
     return next;
   });
   const isWeapon = category === 'weapon';
-  const ownCount = pool.filter(d => !SHARED_AFFIX_TYPES.includes(d.type)).length;
+  const ownCount = basePool.filter(d => !SHARED_AFFIX_TYPES.includes(d.type)).length;
   const special = hasSpecial(category);
   const uniqueFixed = typeof UNIQUE_SOURCE[category] !== 'string';
   const unique = uniqueRows(category);
@@ -106,7 +118,7 @@ function CategoryView({ category }: { category: AffixCategory }) {
       <div className="affix-cat-head">
         <h4>{getAffixCategoryName(category)}{category === 'offhand' && '（盾牌、魔導書、臂甲）'}</h4>
         <div className="affix-cat-facts">
-          <span>一般詞綴 <strong>{pool.length}</strong> 種{!isWeapon && `（專屬 ${ownCount}・共用 ${SHARED_AFFIX_TYPES.length}）`}</span>
+          <span>一般詞綴 <strong>{basePool.length}</strong> 種{!isWeapon && `（專屬 ${ownCount}・共用 ${SHARED_AFFIX_TYPES.length}）`}{warriorOnly.length > 0 && `，戰士另有 ${warriorOnly.length} 種`}</span>
           <span>免疫詞綴 <strong>{special ? '會出現' : '不會出現'}</strong></span>
           <span>T7 獨有詞綴 <strong>{uniqueFixed ? '依裝備指定' : `${unique.length} 選 1`}</strong></span>
           <span>隨機技能 <strong>{ability ? 'T3 以上可帶' : '不會帶'}</strong></span>
@@ -124,6 +136,7 @@ function CategoryView({ category }: { category: AffixCategory }) {
         return (
           <div key={group}>
             <h4 className="affix-cat-group">{group}</h4>
+            {group === WARRIOR_GROUP && <p className="affix-cat-note">{WARRIOR_GROUP_NOTE}</p>}
             <div className="wiki-table-wrap">
               <table className="wiki-table">
                 <thead>
@@ -142,7 +155,10 @@ function CategoryView({ category }: { category: AffixCategory }) {
                           {d.name}
                           {!isWeapon && SHARED_AFFIX_TYPES.includes(d.type) && <span className="affix-cat-shared">共用</span>}
                         </td>
-                        <td><SkillTagText text={d.description} /></td>
+                        <td>
+                          <SkillTagText text={d.description} />
+                          <div className="affix-cat-detail"><SkillTagText text={d.detail} /></div>
+                        </td>
                         <td className="cell-number"><span className="wiki-range">{rangeText(d.type, category)}</span></td>
                       </tr>,
                     ];
@@ -174,7 +190,10 @@ function CategoryView({ category }: { category: AffixCategory }) {
                 {SPECIAL_AFFIX_DEFINITIONS.filter(d => d.category.includes(category)).map(d => (
                   <tr key={d.type}>
                     <td><span className="affix-tag special">{d.name}</span></td>
-                    <td><SkillTagText text={d.description} /></td>
+                    <td>
+                      <SkillTagText text={d.description} />
+                      <div className="affix-cat-detail">{d.detail}</div>
+                    </td>
                     <td>固定效果 · Lv.{d.minAreaLevel}+ 掉落</td>
                   </tr>
                 ))}
@@ -237,7 +256,7 @@ function MatrixView({ onPick }: { onPick: (c: AffixCategory) => void }) {
               <tr key={d.type}>
                 <td>{d.name}</td>
                 {AFFIX_CATEGORIES.map(c => {
-                  if (!(d.type in AFFIX_POOLS[c.key])) return <td key={c.key}><span className="affix-cat-dim">—</span></td>;
+                  if (!isAffixInPool(d.type, c.key)) return <td key={c.key}><span className="affix-cat-dim">—</span></td>;
                   if (isAttributeAffixType(d.type)) return <td key={c.key} className="cell-number"><span className="wiki-range">+1</span></td>;
                   const t = getAffixTierTable(d.type, c.key);
                   const unit = affixUnit(d.type);
@@ -304,7 +323,9 @@ export function AffixCategoryList() {
 function tableUsers(key: AffixTierTableKey): AffixType[] {
   const types = new Set<AffixType>();
   for (const c of AFFIX_CATEGORIES) {
-    for (const [type, k] of Object.entries(AFFIX_POOLS[c.key])) if (k === key) types.add(type as AffixType);
+    for (const pool of [AFFIX_POOLS[c.key], WARRIOR_AFFIX_POOLS[c.key] ?? {}]) {
+      for (const [type, k] of Object.entries(pool)) if (k === key) types.add(type as AffixType);
+    }
   }
   return AFFIX_DEFINITIONS.filter(d => types.has(d.type)).map(d => d.type);
 }

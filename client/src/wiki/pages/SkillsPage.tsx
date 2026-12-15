@@ -2,13 +2,17 @@ import { formatSkillRange, formatBuffDuration, formatDebuffDuration, formatSelfB
 import { useMemo, useState, type ReactNode } from 'react';
 import { SKILL_CATALOG } from '../../models/skill';
 import { CLASS_MAGIC_RESTRICTIONS, getBasicMagicLearnText } from '../../models/skillRestrictions';
-import type { ClassName } from '../../models/character';
 import { CLASS_SKILLS } from '../../models/classSkills';
 import '../components/WikiTable.css';
 import { WEAPON_TYPE_LABELS } from '../../models/skill';
 import { hasStarCooldown, skillAtStarLevel, starCooldownSteps } from '../../models/skillStar';
 import type { Skill } from '../../models/skill';
 import { ELEMENT_LABELS } from '../../models/monster';
+import { CLASS_NAMES_ZH } from '../../models/character';
+import { WIKI_CLASS_ORDER } from '../data/classGuide';
+import { rageCostText, usesRageCost } from '../../models/skillTooltipText';
+import { usesRage } from '../../models/rage';
+import { DUAL_WIELD_ATTACK_SPEED_PERCENT } from '../../systems/combat';
 
 const STAR_LEVELS = [1, 2, 3] as const;
 
@@ -42,8 +46,8 @@ const buffDurationsByLevel = (s: Skill) => {
   return texts.every(t => t === texts[0]) ? texts : skillsByLevel(s).map(l => `${(l.buffDuration ?? 0) / 1000} 秒`);
 };
 
-/** 職業技能的目標欄 */
-const classTargetText = (s: Skill) => (s.target === 'aoe' && s.aoeRadius === undefined ? '全隊'
+/** 職業技能的目標欄；全隊技能（`23-class-magic.md` § 23.6）不論 target 一律寫全隊 */
+const classTargetText = (s: Skill) => (s.party || (s.target === 'aoe' && s.aoeRadius === undefined) ? '全隊'
   : s.target === 'aoe' ? `範圍(半徑${s.aoeRadius}格/${s.randomHits ? `隨機${s.randomHits}下` : s.maxTargets ? `最多${s.maxTargets}隻` : '無上限'})`
   : '單體');
 
@@ -52,9 +56,7 @@ const TYPE_LABELS: Record<string, string> = {
   attack: '攻擊', heal: '治療', buff: '增益', move: '移動', passive: '被動',
 };
 
-const CLASS_LABELS: Record<string, string> = {
-  knight: '騎士', elf: '妖精', thief: '盜賊', elementalist: '元素師', priest: '牧師',
-};
+const CLASS_LABELS: Record<string, string> = CLASS_NAMES_ZH;
 
 /** 職業技能表下方的詳細規則（`23-class-magic.md` § 23.1.1／§ 23.3） */
 const CLASS_SKILL_NOTES: Partial<Record<string, ReactNode>> = {
@@ -115,7 +117,24 @@ const CLASS_SKILL_NOTES: Partial<Record<string, ReactNode>> = {
       <br />
       <strong>冰霧</strong>：只上凍傷（冰屬性 DoT＋攻速 -30%），不造成直接傷害；與淬毒的中毒可同時存在。
       <br />
-      <strong>閃避反擊</strong>（被動）：近戰怪物的攻擊 MISS 且在武器射程內時，立刻反擊一次普攻。
+      <strong>閃避反擊</strong>（被動）：手持近戰武器時，近戰怪物的攻擊 MISS 且在武器射程內，立刻反擊一次普攻；
+      反擊傷害依等級 ×0.3／×0.6／×1（每下無條件捨去，最低 1）。
+    </>
+  ),
+  warrior: (
+    <>
+      沒有 MP，職業魔法改用<strong>怒氣</strong>施放（怒氣欄：消耗；「獲得」為施放或命中時得到的怒氣）。
+      <br />
+      <strong>怒擊、旋風斬、破甲、斬殺</strong>：傷害 = 技能威力（吃智力與魔攻）＋當下基礎物理傷害（吃武器、力量、攻擊力%），必定命中、可爆擊；
+      雙持時物理段另加副手。
+      <br />
+      <strong>旋風斬</strong>：引導技，期間不能普攻與施放其他技能，可以移動；暈眩會中斷；冷卻與怒氣在第 1 下時計算。
+      <br />
+      <strong>戰吼</strong>：全隊技能，隊友拿到施放者版本 80% 的效果；施放時的怒氣只給施放者。
+      <br />
+      <strong>狂暴</strong>：怒氣不足下限不能施放；期間職業魔法怒氣消耗減半，與詞綴「減少怒氣消耗」相加，上限 100%。
+      <br />
+      <strong>雙持</strong>：職業盤開放後左手可持單手武器，普攻與物理技能左右手輪流出手，攻速 +{DUAL_WIELD_ATTACK_SPEED_PERCENT}%。
     </>
   ),
 };
@@ -191,7 +210,7 @@ export function SkillsPage() {
       </div>
 
       <h3 style={{ color: 'var(--text-primary)', margin: '32px 0 12px', fontFamily: 'var(--font-display)' }}>
-        職業魔法學習限制
+        基礎魔法學習限制
       </h3>
       <div className="wiki-table-wrap">
         <table className="wiki-table">
@@ -204,14 +223,18 @@ export function SkillsPage() {
             </tr>
           </thead>
           <tbody>
-            {Object.entries(CLASS_MAGIC_RESTRICTIONS).map(([cls, r]) => (
-              <tr key={cls}>
-                <td>{CLASS_LABELS[cls]}</td>
-                <td className="cell-number">{r.maxLevel}</td>
-                <td className="cell-number">{r.maxSkills}</td>
-                <td>{getBasicMagicLearnText(cls as ClassName)}</td>
-              </tr>
-            ))}
+            {WIKI_CLASS_ORDER.map(cls => {
+              const r = CLASS_MAGIC_RESTRICTIONS[cls];
+              const none = r.maxSkills === 0;
+              return (
+                <tr key={cls}>
+                  <td>{CLASS_LABELS[cls]}</td>
+                  <td className="cell-number">{none ? '—' : r.maxLevel}</td>
+                  <td className="cell-number">{none ? '—' : r.maxSkills}</td>
+                  <td>{getBasicMagicLearnText(cls)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -220,10 +243,11 @@ export function SkillsPage() {
         職業專屬技能
       </h3>
       <p style={{ color: 'var(--text-secondary)', margin: '0 0 12px', fontSize: 'var(--fs-sm)' }}>
-        技能等級由星盤的「等級 +1」節點決定：學會為 I，最高 III（威力、持續、效果欄黃色數字依序為 I／II／III）。
-        冷卻由「強化」節點決定，冷卻欄依序為強化 0／1／2 個；裂傷斬、血濺咒殺、精準射擊、火矢附魔、鷹眼依技能線已點 0～4 個節點。閃避反擊、冷卻縮減沒有星盤節點。
+        技能等級由星盤的「等級 +1」節點決定：學會為 I，最高 III（威力、持續、冷卻、效果欄黃色數字依序為 I／II／III）。
+        冷卻依等級：III 為表列冷卻，I＝III ÷ 0.8，II＝I 再少 10%；裂傷斬、血濺咒殺、精準射擊、火矢附魔、鷹眼逐招指定。
+        閃避反擊的反擊傷害、冷卻縮減的效果也依等級變化（見下方說明與效果欄）。
       </p>
-      {(['knight', 'elf', 'elementalist', 'priest', 'thief'] as const).map(cls => {
+      {WIKI_CLASS_ORDER.map(cls => {
         const skills = CLASS_SKILLS.filter(s => s.className === cls);
         return (
           <div key={cls} style={{ marginBottom: 24 }}>
@@ -240,7 +264,7 @@ export function SkillsPage() {
                     <th>目標</th>
                     <th>射程</th>
                     <th>威力</th>
-                          <th>MP</th>
+                    <th>{usesRage(cls) ? '怒氣' : 'MP'}</th>
                     <th>冷卻(秒)</th>
                     <th>持續</th>
                     <th>效果</th>
@@ -263,7 +287,7 @@ export function SkillsPage() {
                             ? <LevelValues values={powersByLevel({ ...s.skill, lastUsedAt: 0 })} />
                             : s.skill.hits ? <>同普攻</> : '-'}
                       </td>
-                      <td className="cell-number">{s.skill.mpCost}</td>
+                      <td className="cell-number">{usesRageCost(s.skill) ? rageCostText(s.skill) : s.skill.mpCost}</td>
                       <td className="cell-number">
                         {hasStarCooldown(s.skill)
                           ? <LevelValues values={cooldownsByLevel({ ...s.skill, lastUsedAt: 0 })} />

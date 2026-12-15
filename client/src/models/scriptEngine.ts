@@ -124,12 +124,48 @@ export const FIELD_CONDITION_LABELS: Record<FieldConditionType, string> = {
   field_avg_hp_below: '場上怪物平均 HP 低於',
 };
 
+/** 隊伍條件（`51-auto-talent.md` § 51.4.5）：戰鬥 ∪ 常駐，看隊友與隊長，不看自己 */
+export const PARTY_CONDITION_TYPES = [
+  /** 任一隊友的當前目標 HP 低於 X% */
+  'party_target_hp_below',
+  /** 任一隊友的當前目標 HP 高於 X% */
+  'party_target_hp_above',
+  /** 與隊長距離大於 N 格 */
+  'leader_distance_gt',
+] as const;
+
+export type PartyConditionType = typeof PARTY_CONDITION_TYPES[number];
+
+export function isPartyCondition<C extends { type: string }>(
+  condition: C,
+): condition is C & { type: PartyConditionType } {
+  return (PARTY_CONDITION_TYPES as readonly string[]).includes(condition.type);
+}
+
+export const PARTY_CONDITION_LABELS: Record<PartyConditionType, string> = {
+  party_target_hp_below: '任一隊友的目標 HP 低於',
+  party_target_hp_above: '任一隊友的目標 HP 高於',
+  leader_distance_gt: '與隊長距離大於',
+};
+
+/** 跟隨隊長走到隊長幾格內停（§ 51.4.9） */
+export const FOLLOW_LEADER_STOP_DISTANCE = 2;
+
+/** 跟隨隊長的模式（§ 51.4.9）：純跟隨＝途中不出手；邊走邊打＝射程內有怪就打，不追怪 */
+export type FollowMode = 'pure' | 'fight';
+
+export const FOLLOW_MODE_LABELS: Record<FollowMode, string> = {
+  pure: '純跟隨',
+  fight: '邊走邊打',
+};
+
 // === Combat Script Types ===
 
 export type CombatConditionType =
   | 'always'
   | TargetConditionType
   | FieldConditionType
+  | PartyConditionType
   | 'monster_count_gte'
   | 'monsters_near_self_gte'
   | 'aoe_hit_count_gte'
@@ -170,7 +206,8 @@ export type CombatActionType =
   | 'switch_target_by_affix'
   | 'lock_target'
   | 'keep_distance'
-  | 'close_in';
+  | 'close_in'
+  | 'follow_leader';
 
 /**
  * 切換目標與走位類動作。
@@ -182,11 +219,12 @@ export const NON_ATTACK_ACTIONS: readonly CombatActionType[] = [
   'wait',
   'switch_target_lowest_hp', 'switch_target_highest_hp', 'switch_target_farthest',
   'switch_target_by_kind', 'switch_target_by_debuff', 'switch_target_by_affix', 'lock_target',
-  'keep_distance', 'close_in',
+  'keep_distance', 'close_in', 'follow_leader',
 ];
 
 /** 戰鬥中一定能執行的動作：多動作格裡排在它後面的動作永遠輪不到（`51-auto-talent.md` § 51.3.0） */
 export function isAlwaysExecutableCombatAction(type: string): boolean {
+  if (type === 'follow_leader') return false;
   return type === 'normal_attack' || (NON_ATTACK_ACTIONS as readonly string[]).includes(type);
 }
 
@@ -217,6 +255,8 @@ export interface CombatAction {
   invert?: boolean;
   /** `keep_distance`／`close_in` 用：目標距離（格）。未帶時用武器射程 */
   distance?: number;
+  /** `follow_leader` 用。未帶＝純跟隨 */
+  followMode?: FollowMode;
 }
 
 export interface CombatRule {
@@ -233,6 +273,7 @@ export const COMBAT_CONDITION_LABELS: Record<CombatConditionType, string> = {
   always: '永遠',
   ...TARGET_CONDITION_LABELS,
   ...FIELD_CONDITION_LABELS,
+  ...PARTY_CONDITION_LABELS,
   monster_count_gte: '攻擊範圍內怪物數 ≥',
   monsters_near_self_gte: '自身周圍怪物數 ≥',
   aoe_hit_count_gte: '本招命中數 ≥',
@@ -275,6 +316,7 @@ export const COMBAT_ACTION_LABELS: Record<CombatActionType, string> = {
   lock_target: '鎖定目標（目標死前不換）',
   keep_distance: '保持距離',
   close_in: '進逼',
+  follow_leader: '跟隨隊長',
 };
 
 /** `monsters_near_self_gte` 沒填半徑時的預設值（格） */
@@ -312,13 +354,15 @@ export type PersistentConditionType =
   | 'hp_dropped_recently'
   // 目標與場上條件（戰鬥 ∪ 常駐，§ 51.4.6）
   | TargetConditionType
-  | FieldConditionType;
+  | FieldConditionType
+  // 隊伍條件（戰鬥 ∪ 常駐，§ 51.4.5）
+  | PartyConditionType;
 
 export type PersistentActionType =
   | 'potion' | 'speed_potion' | 'buff_skill' | 'heal_skill' | 'cure_item'
   | 'use_town_scroll' | 'use_consumable' | 'refill_to_percent' | 'refill_all_buffs'
   /** 走位（戰鬥 ∪ 常駐，§ 51.4.9 T5）。只設意圖，實際移動由 FSM 處理 */
-  | 'keep_distance' | 'close_in';
+  | 'keep_distance' | 'close_in' | 'follow_leader';
 
 export interface PersistentCondition {
   type: PersistentConditionType;
@@ -356,6 +400,8 @@ export interface PersistentAction {
   skillId3?: string;
   /** 走位用：目標距離（格） */
   distance?: number;
+  /** `follow_leader` 用。未帶＝純跟隨 */
+  followMode?: FollowMode;
 }
 
 export interface PersistentRule {
@@ -392,6 +438,7 @@ export const PERSISTENT_CONDITION_LABELS: Record<PersistentConditionType, string
   hp_dropped_recently: 'HP 在 N 秒內下降超過',
   ...TARGET_CONDITION_LABELS,
   ...FIELD_CONDITION_LABELS,
+  ...PARTY_CONDITION_LABELS,
 };
 
 export const PERSISTENT_ACTION_LABELS: Record<PersistentActionType, string> = {
@@ -406,6 +453,7 @@ export const PERSISTENT_ACTION_LABELS: Record<PersistentActionType, string> = {
   refill_all_buffs: '依序補滿多個 buff',
   keep_distance: '保持距離',
   close_in: '進逼',
+  follow_leader: '跟隨隊長',
 };
 
 // === Emergency Retreat ===

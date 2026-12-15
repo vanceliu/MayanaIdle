@@ -28,7 +28,8 @@ import { getNearestTown, getRegion, resolveDropAreaId } from '../models/mapData'
 import { leaveArenaRun } from './arenaRun';
 import { isBountyTarget } from '../models/bounty';
 import type { MonsterTemplate } from '../models/monster';
-import { hasProjectilePath, isWithinAttackRange } from './lineOfSight';
+import { getDistance, hasProjectilePath, isWithinAttackRange } from './lineOfSight';
+import { leaderPosition, partyScriptView } from './partySupport';
 import { consumeDotTick } from './gameLoop';
 import { findAttackPosition, findNearestWalkable, isAttackPosition } from './pathfinding';
 import { findDashPosition, planDash } from './dash';
@@ -624,6 +625,8 @@ export function tickMemberCombat(deltaMs: number, session: Session): CombatVisua
   // 常駐天賦的走位（§ 51.4.9 T5）：只設意圖，實際移動由 FSM 下一 tick 處理
   const pendingMove = commands.consumeMove();
   if (pendingMove) engine.playerCtx.moveIntent = pendingMove;
+  // 跟隨隊長（§ 51.4.9）每 tick 追隊長的最新位置
+  engine.playerCtx.leaderPosition = leaderPosition(session);
 
   const events = tickArpgEngine(engine, {
     playerPos,
@@ -649,6 +652,7 @@ export function tickMemberCombat(deltaMs: number, session: Session): CombatVisua
     occupied: skills.some(s => s.dash || s.retreat)
       ? session.loop.occupation.getOccupiedSet(playerOccupantId(memberId))
       : undefined,
+    party: partyScriptView(session),
   });
 
   // If player FSM is idle and autoMove (not paused), find next target
@@ -730,6 +734,16 @@ export function tickMemberCombat(deltaMs: number, session: Session): CombatVisua
              */
             const playerPos = mapCtrl.playerPosition;
             const occupied = session.loop.occupation.getOccupiedSet(playerOccupantId(memberId));
+
+            // 跟隨隊長：走到隊長停止距離內的格子；走不到就留在原地，不動目標
+            if (event.follow) {
+              const currentDest = mapCtrl.currentPath[mapCtrl.currentPath.length - 1];
+              if (mapCtrl.isMoving && currentDest && getDistance(currentDest, event.target) <= event.range) break;
+              const dest = findAttackPosition(map, event.target, playerPos, event.range, occupied)
+                ?? findNearestWalkable(map, event.target, playerPos);
+              if (dest) session.mapControl.getState().moveToTarget(dest, occupied);
+              break;
+            }
 
             // 後退：`event.target` 就是落腳格，走不到就留在原地，不清目標
             if (event.exact) {

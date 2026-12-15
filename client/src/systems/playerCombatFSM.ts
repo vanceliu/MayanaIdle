@@ -1,14 +1,17 @@
 import { getWeaponRange, isRangedWeapon } from '../models/equipment';
 import type { Position, MapData } from '../models/mapControl';
 import { hasLineOfSight, getDistance, isWithinAttackRange } from './lineOfSight';
+import { FOLLOW_LEADER_STOP_DISTANCE, type FollowMode } from '../models/scriptEngine';
 
 export type PlayerCombatState = 'idle' | 'chasing' | 'attacking';
 
 /** 走位意圖（`51-auto-talent.md` § 51.4.9）。由天賦動作設定，FSM 在下一幀消費 */
 export interface MoveIntent {
-  kind: 'keep_distance' | 'close_in';
+  kind: 'keep_distance' | 'close_in' | 'follow_leader';
   /** 目標距離（格）。未帶時用武器射程 */
   distance?: number;
+  /** `follow_leader` 用。未帶＝純跟隨 */
+  followMode?: FollowMode;
 }
 
 export interface PlayerCombatContext {
@@ -27,6 +30,10 @@ export interface PlayerCombatContext {
   unreachableUntil: Map<string, number>;
   /** 追擊卡住的計時起點（§ 4.3）：追擊的目標、當時的位置與時間。沒在追擊為 null */
   chaseAnchor: { targetId: string; position: Position; since: number } | null;
+  /** 跟隨隊長中的模式（§ 51.4.9）：走到隊長 `FOLLOW_LEADER_STOP_DISTANCE` 格內、或沒有隊長可跟才解除；沒在跟隨為 null */
+  following: FollowMode | null;
+  /** 隊長當下位置，每 tick 由呼叫端更新；沒有可跟的隊長為 null */
+  leaderPosition: Position | null;
 }
 
 /** 走不到的怪排除多久（`41-arpg-combat.md` § 4.3） */
@@ -46,6 +53,8 @@ export function createPlayerCombatContext(): PlayerCombatContext {
     moveIntent: null,
     unreachableUntil: new Map(),
     chaseAnchor: null,
+    following: null,
+    leaderPosition: null,
   };
 }
 
@@ -115,6 +124,8 @@ export interface PlayerTickResult {
   moveExact?: boolean;
   /** 依突進判定找落腳格（`AttackConfig.dash`） */
   moveDash?: boolean;
+  /** `moveTarget` 是隊長位置（跟隨隊長），不是攻擊對象 */
+  moveFollow?: boolean;
   attackTargetIdx?: number;
 }
 
@@ -140,6 +151,13 @@ export function tickPlayerCombat(
 ): PlayerTickResult {
   // 暈眩：攻擊計時器暫停、無法行動（§ 24.5.1）
   if (isStunned) return { action: 'none' };
+
+  const follow = tickFollowLeader(ctx, playerPos, deltaMs);
+  if (follow) {
+    return ctx.following === 'fight'
+      ? strikeWhileFollowing(ctx, playerPos, monsters, attackConfig, map, deltaMs, hasExecutableAction) ?? follow
+      : follow;
+  }
 
   const aliveMonsters = monsters.filter(m => m.alive);
 
@@ -241,6 +259,55 @@ export function tickPlayerCombat(
     action: 'move_to', moveTarget: target.position, moveRange,
     ...(hasExecutableAction && attackConfig.dash ? { moveDash: true } : {}),
   };
+}
+
+/**
+ * 跟隨隊長（§ 51.4.9）：意圖進來就進入跟隨，走到隊長停止距離內才回到一般打怪。
+ * 純跟隨期間不出手，攻擊計時器照追擊折半累積；邊走邊打另見 `strikeWhileFollowing`。
+ */
+function tickFollowLeader(ctx: PlayerCombatContext, playerPos: Position, deltaMs: number): PlayerTickResult | null {
+  if (ctx.moveIntent?.kind === 'follow_leader') {
+    ctx.following = ctx.moveIntent.followMode ?? 'pure';
+    ctx.moveIntent = null;
+  }
+  if (!ctx.following) return null;
+  const leader = ctx.leaderPosition;
+  if (!leader || getDistance(playerPos, leader) <= FOLLOW_LEADER_STOP_DISTANCE) {
+    ctx.following = null;
+    return null;
+  }
+  ctx.state = 'chasing';
+  if (ctx.following === 'pure') {
+    const carried = ctx.attackCooldown * CHASE_COOLDOWN_CARRY;
+    if (ctx.attackTimer < carried) ctx.attackTimer = Math.min(ctx.attackTimer + deltaMs, carried);
+  }
+  return { action: 'move_to', moveTarget: leader, moveRange: FOLLOW_LEADER_STOP_DISTANCE, moveFollow: true };
+}
+
+/**
+ * 邊走邊打：射程內有視線的怪，冷卻到了就出手，否則繼續走向隊長；不為了打怪偏離路線。
+ * 目標優先沿用當前目標，不在射程內才改挑射程內最近的一隻。攻擊計時器照常累積。
+ */
+function strikeWhileFollowing(
+  ctx: PlayerCombatContext,
+  playerPos: Position,
+  monsters: MonsterInfo[],
+  attackConfig: AttackConfig,
+  map: MapData,
+  deltaMs: number,
+  hasExecutableAction: boolean,
+): PlayerTickResult | null {
+  ctx.attackTimer = Math.min(ctx.attackTimer + deltaMs, ctx.attackCooldown);
+  const strikable = (m: MonsterInfo) => m.alive && !ctx.unreachableUntil.has(m.id)
+    && isWithinAttackRange(playerPos, m.position, attackConfig.range) && hasLineOfSight(playerPos, m.position, map);
+  const current = monsters.find(m => m.id === ctx.targetMonsterId);
+  const target = current && strikable(current) ? current : findNearestMonster(playerPos, monsters.filter(strikable));
+  if (!target) return null;
+  ctx.targetMonsterId = target.id;
+  if (!hasExecutableAction || ctx.attackTimer < ctx.attackCooldown) return null;
+  ctx.attackTimer = 0;
+  ctx.state = 'attacking';
+  return { action: 'attack', attackTargetIdx: target.index };
 }
 
 /** 追擊找不到攻擊位置：該怪排除 `UNREACHABLE_TARGET_EXCLUDE_MS`，清目標回 IDLE（§ 4.3） */

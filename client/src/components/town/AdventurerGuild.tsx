@@ -32,7 +32,7 @@ function RewardPreview({ quest }: { quest: AdventurerQuest }) {
   const { reward } = quest;
   switch (reward.type) {
     case 'gold':
-      return <span className="quest-reward">💰 {reward.amount} 金幣</span>;
+      return <span className="quest-reward">💰 {reward.amount.toLocaleString()} 金幣</span>;
     case 'potion':
       return <span className="quest-reward">🧪 {rewardItemName(reward)} ×{reward.amount}</span>;
     case 'quality-stone':

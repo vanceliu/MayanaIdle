@@ -75,6 +75,7 @@ export function RecipeSummary({ recipe }: { recipe: EquipmentTemplate }) {
         {recipe.blockRate ? ` | 格擋${recipe.blockRate}%` : ''}
         {recipe.attackSuccess ? ` | 命中+${recipe.attackSuccess}` : ''}
         {recipe.extraAttack ? ` | 額攻+${recipe.extraAttack}` : ''}
+        {recipe.healEffect ? ` | 補血效果+${recipe.healEffect}%` : ''}
         {recipe.hpRegen ? ` | 回血+${recipe.hpRegen}` : ''}
         {recipe.mpRegen ? ` | 回魔+${recipe.mpRegen}` : ''}
         {recipe.bonusHp ? ` | HP+${recipe.bonusHp}` : ''}

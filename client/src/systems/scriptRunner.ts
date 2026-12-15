@@ -8,8 +8,9 @@ import type {
 import { getMaxHp, getMaxMp } from './maxHpMp';
 import type { MonsterAffixId } from '../models/monsterAffix';
 import {
-  SCRIPT_DEBUFF_TYPES, DEFAULT_NEAR_SELF_RADIUS,
-  isTargetCondition, isFieldCondition, type TargetConditionType, type FieldConditionType,
+  SCRIPT_DEBUFF_TYPES, DEFAULT_NEAR_SELF_RADIUS, FOLLOW_LEADER_STOP_DISTANCE,
+  isTargetCondition, isFieldCondition, isPartyCondition,
+  type TargetConditionType, type FieldConditionType, type PartyConditionType,
 } from '../models/scriptEngine';
 import type { MapData, Position } from '../models/mapControl';
 import { resolveActionTargets, resolvePrimaryTarget, type TargetCandidate } from './targeting';
@@ -44,6 +45,14 @@ export interface ScriptMonsterView {
   casting?: boolean;
 }
 
+/** 隊伍條件與跟隨隊長看的隊伍狀態（`51-auto-talent.md` § 51.4.5）。未帶＝沒有隊伍 */
+export interface PartyScriptView {
+  /** 同實例存活隊友（不含自己）各自當前目標的 HP 百分比；沒有目標的隊友不列 */
+  teammateTargetHpPercents: number[];
+  /** 與隊長的距離（格）；自己是隊長、隊長不在同一實例或已死亡時為 null */
+  leaderDistance: number | null;
+}
+
 export interface CombatScriptContext {
   character: Character;
   /** 只放活著的怪 */
@@ -72,6 +81,7 @@ export interface CombatScriptContext {
   map?: MapData;
   /** 排除自己之後的佔位表（`x,y`） */
   occupied?: Set<string>;
+  party?: PartyScriptView;
 }
 
 /** HP 取樣點。`hp_dropped_recently` 要看的是「掉多快」，單一數值答不了 */
@@ -234,6 +244,7 @@ function checkCombatCondition(
     });
   }
   if (isFieldCondition(condition)) return checkFieldCondition(condition, ctx.monsters);
+  if (isPartyCondition(condition)) return checkPartyCondition(condition, ctx.party);
 
   switch (condition.type) {
     case 'always':
@@ -422,6 +433,28 @@ function checkFieldCondition(condition: FieldCondition, monsters: ScriptMonsterV
   }
 }
 
+/** 隊伍條件（§ 51.4.5），戰鬥與常駐共用。沒有隊伍一律不成立 */
+function checkPartyCondition(
+  condition: { type: PartyConditionType; value?: number },
+  party: PartyScriptView | undefined,
+): boolean {
+  if (!party) return false;
+  const threshold = condition.value ?? 0;
+  switch (condition.type) {
+    case 'party_target_hp_below':
+      return party.teammateTargetHpPercents.some(p => p < threshold);
+    case 'party_target_hp_above':
+      return party.teammateTargetHpPercents.some(p => p > threshold);
+    case 'leader_distance_gt':
+      return party.leaderDistance !== null && party.leaderDistance > threshold;
+  }
+}
+
+/** 跟隨隊長可執行：有隊長可跟，且不在停止距離內 */
+function canFollowLeader(party: PartyScriptView | undefined): boolean {
+  return party?.leaderDistance != null && party.leaderDistance > FOLLOW_LEADER_STOP_DISTANCE;
+}
+
 /** 堅毅／平靜的當下數值（`07-affix-ability.md` § 7S.5）；沒有對應 buff 時為 0 */
 function abilityMeter(activeEffects: ActiveEffect[], meter: string | undefined, now: number): number {
   const category = meter === 'calm' ? ABILITY_CALM_CATEGORY : ABILITY_RAGE_CATEGORY;
@@ -492,6 +525,8 @@ function canExecuteCombatAction(action: CombatAction, ctx: CombatScriptContext):
     case 'keep_distance':
     case 'close_in':
       return ctx.primaryTargetId !== null;
+    case 'follow_leader':
+      return canFollowLeader(ctx.party);
     default:
       return false;
   }
@@ -530,6 +565,7 @@ export interface PersistentScriptContext {
   target?: ScriptMonsterView;
   /** 場上條件用（§ 51.4.6）：場上活著的怪。未帶＝沒有怪 */
   monsters?: ScriptMonsterView[];
+  party?: PartyScriptView;
 }
 
 export function evaluatePersistentScript(rules: PersistentRule[], ctx: PersistentScriptContext): PersistentAction | null {
@@ -555,6 +591,7 @@ function checkPersistentCondition(condition: PersistentCondition, ctx: Persisten
     });
   }
   if (isFieldCondition(condition)) return checkFieldCondition(condition, ctx.monsters ?? []);
+  if (isPartyCondition(condition)) return checkPartyCondition(condition, ctx.party);
 
   switch (condition.type) {
     case 'always':
@@ -709,6 +746,9 @@ function canExecutePersistentAction(action: PersistentAction, ctx: PersistentScr
     case 'keep_distance':
     case 'close_in':
       return ctx.inCombat === true;
+    // 跟隨隊長不需要在戰鬥中
+    case 'follow_leader':
+      return canFollowLeader(ctx.party);
     case 'refill_all_buffs': {
       if (isPlayerSilenced(ctx.activeEffects, ctx.now)) return false;
       return nextRefillBuff(action, {

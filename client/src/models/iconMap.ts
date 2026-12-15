@@ -9,6 +9,8 @@ export const EFFECT_ICON_MAP: Record<string, string> = {
   'mana-saving': 'buffs/lightning-helix',
   'element-boost': 'buffs/embrassed-energy',
   'holy-shield': 'buffs/holy-symbol',
+  // 星盤持續治癒（`56-star-chart.md` § 56.5）的 HoT buff，category `${skillId}-hot`；沿用群體治癒的技能圖示
+  'group-heal-hot': 'skills/prayer',
   // 飾品隨機技能（`07-affix-ability.md` § 7S.5）
   'ability-rage': 'buffs/fire-shield',
   'ability-calm': 'buffs/magic-swirl',
@@ -348,6 +350,9 @@ export const TALENT_AFFIX_ICON_MAP: Record<string, string> = {
   buff_remaining_below: 'items/hourglass',
   potion_cooldown_ready: 'items/standing-potion',
   party_hp_below: 'skills/prayer',
+  party_target_hp_below: 'buffs/on-target',
+  party_target_hp_above: 'buffs/on-target',
+  leader_distance_gt: 'buffs/run',
   weight_over: 'items/swap-bag',
   weapon_type_is: 'buffs/sparkling-sabre',
   area_dwell_gte: 'items/hourglass',
@@ -405,6 +410,7 @@ export const TALENT_AFFIX_ICON_MAP: Record<string, string> = {
   lock_target: 'buffs/on-target',
   keep_distance: 'buffs/wingfoot',
   close_in: 'buffs/run',
+  follow_leader: 'buffs/run',
 
   // 常駐動作
   potion: 'items/standing-potion',
