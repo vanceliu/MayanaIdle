@@ -618,6 +618,22 @@ function drainSelfCastFxInto(
   }
 }
 
+/** 旋風斬每一下的武器轉圈（§ 48.7.9）；`weaponTurns` 為 0 時照一般揮擊 */
+function spinWhirlWeapon(
+  player: PlayerEntity | null, playerPos: Position,
+  weaponType: string | undefined, material: WeaponMaterial | null, attackIntervalMs: number,
+): void {
+  if (!player || !isPawnWeaponType(weaponType)) return;
+  const art = SKILL_FX_ART.whirl;
+  const base = WEAPON_ART[weaponType].motion;
+  player.playAttack(playerPos, { x: playerPos.x + 1, y: playerPos.y }, {
+    type: weaponType,
+    material,
+    attackIntervalMs: Math.max(attackIntervalMs, art.weaponSpinMs * 2),
+    ...(art.weaponTurns > 0 ? { motion: spinWeaponMotion(base, art.weaponTurns, art.weaponSpinMs) } : {}),
+  });
+}
+
 function playPlayerAttackFx(o: {
   effectLayer: EffectLayer;
   player: PlayerEntity | null;
@@ -674,18 +690,7 @@ function playPlayerAttackFx(o: {
       o.whirls.start(fx, o.memberId, handle, tickMs, performance.now());
     }
   }
-  /** 旋風斬每一下的武器轉圈；`weaponTurns` 為 0 時照一般揮擊 */
-  const spinWeapon = (): void => {
-    if (!o.player || !isPawnWeaponType(o.weaponType)) return;
-    const art = SKILL_FX_ART.whirl;
-    const base = WEAPON_ART[o.weaponType].motion;
-    o.player.playAttack(playerPos, { x: playerPos.x + 1, y: playerPos.y }, {
-      type: o.weaponType,
-      material: o.weaponMaterial,
-      attackIntervalMs: Math.max(o.attackIntervalMs, art.weaponSpinMs * 2),
-      ...(art.weaponTurns > 0 ? { motion: spinWeaponMotion(base, art.weaponTurns, art.weaponSpinMs) } : {}),
-    });
-  };
+  const spinWeapon = (): void => spinWhirlWeapon(o.player, playerPos, o.weaponType, o.weaponMaterial, o.attackIntervalMs);
 
   /*
    * 命中點各一個。座標來自演出事件（判定當下抄下來的），**不可回頭查 store** ——
@@ -857,6 +862,12 @@ function renderCombatVisuals(
         const to = mapPositionToScreen(map, v.to);
         actor.entity?.playDash(from.sx - to.sx, from.sy - to.sy, v.leap ?? false);
         dashDelayMs.set(v.memberId, dashTotalMs(v.leap ? LEAP_DASH_ART : DASH_ART));
+        break;
+      }
+      case 'channel_pulse': {
+        /* 這一下範圍內沒怪：引導照樣進行，刃光續演、武器照轉（§ 48.7.9） */
+        whirls.tick(v.memberId, performance.now());
+        spinWhirlWeapon(actor.entity, actor.pos, v.weapon?.type, v.weapon?.material ?? null, v.attackIntervalMs);
         break;
       }
       case 'player_attack': {

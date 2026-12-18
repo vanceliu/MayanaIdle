@@ -180,7 +180,13 @@ export interface OverweightBlockedEvent {
   message: string;
 }
 
-export type ArpgEvent = PlayerAttackEvent | MonsterAttackEvent | MoveToEvent | OverweightBlockedEvent;
+/** 引導技這一下範圍內沒有目標（§ 23.9 旋風斬）：照樣計時，只送演出（刃光續演、武器轉圈） */
+export interface ChannelPulseEvent {
+  type: 'channel_pulse';
+  skill: Skill;
+}
+
+export type ArpgEvent = PlayerAttackEvent | MonsterAttackEvent | MoveToEvent | OverweightBlockedEvent | ChannelPulseEvent;
 
 export function tickArpgEngine(
   engine: ArpgEngineState,
@@ -287,6 +293,8 @@ export function tickArpgEngine(
     const targetIds = resolveTargets(engine, { type: 'skill', skillId: channel.skill.id }, skills, playerPos, channel.skill.range ?? weaponRange);
     if (targetIds.length > 0) {
       events.push({ type: 'player_attack', action: { type: 'skill', skillId: channel.skill.id }, targetMonsterIds: targetIds, skill: channel.skill, attackType: attackConfig.attackType, channelTick: true });
+    } else {
+      events.push({ type: 'channel_pulse', skill: channel.skill });
     }
     channel.ticksLeft--;
     channel.nextTickAt += channel.skill.channelIntervalMs ?? 0;

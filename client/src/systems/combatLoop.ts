@@ -98,6 +98,8 @@ export type CombatVisual =
       /** 引導技第 2 下以後（`23-class-magic.md` § 23.9 旋風斬）；第 1 下為 undefined */
       channelTick?: boolean;
     }
+  /** 引導技這一下沒有目標：刃光續演、武器轉圈（§ 23.9 旋風斬） */
+  | { kind: 'channel_pulse'; memberId: number; weapon: EquipmentInstance | null | undefined; attackIntervalMs: number }
   | {
       kind: 'monster_attack';
       monsterId: string;
@@ -673,6 +675,13 @@ export function tickMemberCombat(deltaMs: number, session: Session): CombatVisua
       case 'overweight_blocked': {
         // 每次出手判定都顯示一次（§ 20.7）
         logs.push({ text: event.message, type: 'system' });
+        break;
+      }
+      case 'channel_pulse': {
+        visuals.push({
+          kind: 'channel_pulse', memberId, weapon: getEquippedWeapon(allGear),
+          attackIntervalMs: getPlayerAttackInterval(allGear, gameState.activeEffects, gameState.character!),
+        });
         break;
       }
       case 'player_attack': {
