@@ -1545,6 +1545,20 @@ export function getBuffDamageReduction(activeEffects: ActiveEffect[], gear?: rea
   return Math.min(reduction, 100);
 }
 
+/** 只減魔法傷害的 buff%（§ 23.9 不屈智力分支），與 `getBuffDamageReduction` 相加 */
+export function getBuffMagicDamageReduction(activeEffects: ActiveEffect[]): number {
+  const now = gameNow();
+  let reduction = 0;
+  for (const effect of activeEffects) {
+    if (effect.type !== 'buff' || effect.target !== 'player') continue;
+    if (now - effect.startTime >= effect.duration) continue;
+    for (const mod of effect.modifiers ?? []) {
+      if (mod.stat === 'magicDamageReduction' && mod.isPercent) reduction += mod.value;
+    }
+  }
+  return reduction;
+}
+
 export function getBuffDefenseBonus(activeEffects: ActiveEffect[]): number {
   const now = gameNow();
   let bonus = 0;
@@ -1619,8 +1633,9 @@ export function calculateMonsterAttack(
     : Math.min(finalDefense, DAMAGE_REDUCTION_CAP);
   let finalDamage = Math.max(1, Math.floor(rawDamage * (100 - reductionRate) / 100));
 
-  // buff 減傷與防禦減傷為類間乘算（§ 21.5）；不屈之星「受到傷害 −5%」併入 buff 減傷
-  const buffReduction = Math.min(100, getBuffDamageReduction(activeEffects, equippedGear) - starStat(char, 'damageTakenPct'));
+  // buff 減傷與防禦減傷為類間乘算（§ 21.5）；不屈之星「受到傷害 −5%」併入 buff 減傷；魔法攻擊另加只減魔法的 buff（§ 23.9 不屈智力分支）
+  const magicOnly = monster.attackType === 'magic' ? getBuffMagicDamageReduction(activeEffects) : 0;
+  const buffReduction = Math.min(100, getBuffDamageReduction(activeEffects, equippedGear) + magicOnly - starStat(char, 'damageTakenPct'));
   if (buffReduction > 0) {
     finalDamage = Math.max(1, Math.floor(finalDamage * (100 - buffReduction) / 100));
   }

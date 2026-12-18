@@ -25,6 +25,8 @@ export interface SkillFxInput {
   aoeCenter?: 'target' | 'self';
   /** 引導段數（旋風斬）；> 1 的自身中心技能演旋轉刃光 */
   channelTicks?: number;
+  /** 扇形張角（震地猛擊）；有值的自身中心技能演扇形 */
+  aoeAngle?: number;
   aoeRadius?: number;
   requiredWeaponType?: string;
   /** buff 的分類。決定要不要在頭上放徽記（§ 48.8.1） */
@@ -59,7 +61,7 @@ export type SkillFxWeaponAction = 'none' | 'swing' | 'shoot' | 'spin';
 
 /** 落點演什麼。`none` ＝ 沿用普攻的演出，技能自己不加東西 */
 export type SkillFxLanding =
-  | 'none' | 'impact' | 'burst' | 'nova' | 'heal' | 'aura' | 'pillar' | 'whirl';
+  | 'none' | 'impact' | 'burst' | 'nova' | 'heal' | 'aura' | 'pillar' | 'whirl' | 'cone';
 
 /** 飛行途中額外跟著演的東西（目前只有地裂術的地縫） */
 export type SkillFxTrailFx = 'crack';
@@ -80,8 +82,10 @@ export interface SkillFxPlan {
   color: number;
   /** 飛行段的外型；`delivery` 不是 `travel` 時無意義 */
   shape: ProjectileShape;
-  /** `burst`／`nova` 的半徑（格）。其他 landing 為 0 */
+  /** `burst`／`nova`／`whirl` 的半徑、`cone` 的長度（格）。其他 landing 為 0 */
   radiusTiles: number;
+  /** `cone` 的張角（度）；其他 landing 不給 */
+  coneAngle?: number;
   /**
    * 施加 buff 時頭上要浮什麼符號（§ 48.8.1）。`null` ＝ 只有藍環，沒有符號。
    * 由 `buffCategory` 推導，不是逐技能列。
@@ -227,6 +231,7 @@ export interface SkillFxOverride {
 export const SKILL_FX_OVERRIDES: Record<string, SkillFxOverride> = {
   /* ── 投射外型 ── */
   'wind-blade': { shape: 'arrow' },            // 風刃
+  'axe-throw': { shape: 'axe' },               // 飛斧投擲
   'ice-bolt': { shape: 'lance' },              // 冰彈
   'frost': { shape: 'lance' },                 // 寒霜
   'ice-fog': { shape: 'lance' },               // 冰霜
@@ -442,6 +447,11 @@ function derivePlan(skill: SkillFxInput, ctx: SkillFxContext): SkillFxPlan {
    * AoE 排在近戰之前：範圍技能不管 `range` 多短都不是一次武器揮擊。
    * 目前沒有 `range <= 1.5` 的 AoE，但這個順序讓之後加一個也不會突然變成揮刀。
    */
+  if (skill.aoeCenter === 'self' && skill.aoeAngle) {
+    /* 扇形：朝主目標的地面扇形＋各目標命中；揮一下武器，不演起手 */
+    return { ...base, cast: false, delivery: 'none', landing: 'cone', weapon: 'swing', radiusTiles, coneAngle: skill.aoeAngle };
+  }
+
   if (skill.aoeCenter === 'self' && (skill.channelTicks ?? 1) > 1) {
     /* 引導旋轉斬：刃光由呼叫端在第 1 下起動、跟著施法者；每一下演命中與武器轉圈 */
     return { ...base, cast: false, delivery: 'none', landing: 'whirl', weapon: 'spin', radiusTiles };

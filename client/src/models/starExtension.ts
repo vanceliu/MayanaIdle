@@ -118,6 +118,27 @@ export const STAR_EXTENSION_ABILITIES: Readonly<Record<string, Partial<Record<Ex
     branch: { type: 'berserk_magic', params: { perPoint: 0.5 } },
     rage: { type: 'berserk_rage', params: { percent: 100 } },
   },
+  sweep: { boost: { type: 'sweep_boost', params: { angle: 30, targets: 1 } }, branch: { type: 'sweep_basic', params: { cooldown: sec(30) } } },
+  'guardian-oath': { boost: { type: 'oath_boost', params: { reduction: 5, duration: sec(5) } }, branch: { type: 'oath_counter', params: { thorns: 20 } } },
+  'battle-revival': {
+    boost: { type: 'revival_boost', params: { restore: 20, cooldown: sec(30) } },
+    branch: { type: 'revival_blood', params: { restore: 10, cooldown: sec(60), lifesteal: 10, duration: sec(10) } },
+  },
+  'ground-slam': {
+    boost: { type: 'whirlwind_boost', params: { radius: 1 } },
+    branch: { type: 'warrior_magic', params: {} },
+    rage: { type: 'ground_slam_rage', params: { perTarget: 3 } },
+  },
+  'axe-throw': {
+    boost: { type: 'rage_strike_boost', params: { power: 20 } },
+    branch: { type: 'warrior_magic', params: {} },
+    rage: { type: 'axe_throw_rage', params: { rage: 25 } },
+  },
+  unyielding: {
+    boost: { type: 'unyielding_boost', params: { reduction: 10, duration: sec(3) } },
+    branch: { type: 'unyielding_magic', params: { reduction: 40 } },
+    rage: { type: 'unyielding_rage', params: { percent: 100 } },
+  },
 };
 
 const EXTENSION_KEY = /^skill:(.+):(boost|branch|rage)$/;

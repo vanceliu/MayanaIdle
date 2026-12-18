@@ -19,7 +19,7 @@ import { ELEMENT_COLORS } from '../projectileStyle';
  */
 export const SKILL_FX_PROTOTYPES = [
   'cast', 'travel', 'impact', 'burst', 'nova', 'drop', 'heal',
-  'aura', 'emblem', 'mark', 'shield', 'dotTick', 'bolt', 'crack', 'pillar', 'whirl',
+  'aura', 'emblem', 'mark', 'shield', 'dotTick', 'bolt', 'crack', 'pillar', 'whirl', 'cone',
 ] as const;
 
 export type SkillFxPrototype = (typeof SKILL_FX_PROTOTYPES)[number];
@@ -286,6 +286,25 @@ export interface WhirlParams {
   weaponTurns: number;
   /** 每一下武器轉完要多久 ms */
   weaponSpinMs: number;
+}
+
+/** 扇形範圍（震地猛擊）：從施法者腳下朝目標方向的地面扇形，弧線往外推 */
+export interface ConeParams {
+  durationMs: number;
+  /** 往外推的弧線數 */
+  arcs: number;
+  arcDelay: number;
+  arcW: number;
+  /** 扇形底色透明度 */
+  fillAlpha: number;
+  /** 兩側邊線寬 */
+  edgeW: number;
+  /** 扇形長度 ＝ 判定長度 × 此倍率 */
+  radiusMul: number;
+  /** 地面碎石數 */
+  chips: number;
+  chipR: number;
+  light: number;
 }
 
 /** 落下型：從畫面上方掉下來，落點先亮預示環 */
@@ -868,6 +887,7 @@ export interface SkillFxArt {
   shield: ShieldParams;
   dotTick: DotTickParams;
   whirl: WhirlParams;
+  cone: ConeParams;
 }
 
 /**
@@ -1102,6 +1122,18 @@ export const SKILL_FX_ART: SkillFxArt = {
     light: 0.55,
     weaponTurns: 1,
     weaponSpinMs: 600,
+  },
+  cone: {
+    durationMs: 480,
+    arcs: 3,
+    arcDelay: 0.12,
+    arcW: 3,
+    fillAlpha: 0.22,
+    edgeW: 2,
+    radiusMul: 1,
+    chips: 8,
+    chipR: 2.5,
+    light: 0.55,
   },
 };
 

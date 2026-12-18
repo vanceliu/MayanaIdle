@@ -28,8 +28,8 @@ const byId = (id: string) => {
 };
 
 describe('resolveSkillFxPlan：每個技能都要有演出', () => {
-  it('全部 92 個技能都判定得出原型，沒有人掉出規則之外', () => {
-    expect(ALL_SKILLS.length).toBe(92);
+  it('全部 98 個技能都判定得出原型，沒有人掉出規則之外', () => {
+    expect(ALL_SKILLS.length).toBe(98);
     for (const skill of ALL_SKILLS) {
       const plan = resolveSkillFxPlan(skill);
       expect(plan.landing, skill.name).toBeTruthy();
@@ -57,7 +57,7 @@ describe('resolveSkillFxPlan：每個技能都要有演出', () => {
   it('近戰技能與旋轉刃光不演起手（起手環會蓋掉揮擊的前搖）', () => {
     for (const skill of ALL_SKILLS) {
       const plan = resolveSkillFxPlan(skill);
-      expect(plan.cast, skill.name).toBe(plan.delivery !== 'melee' && plan.landing !== 'whirl');
+      expect(plan.cast, skill.name).toBe(plan.delivery !== 'melee' && plan.landing !== 'whirl' && plan.landing !== 'cone');
     }
   });
 
@@ -66,6 +66,11 @@ describe('resolveSkillFxPlan：每個技能都要有演出', () => {
     expect(plan).toMatchObject({ landing: 'whirl', delivery: 'none', weapon: 'spin', cast: false, radiusTiles: 3, color: 0xffffff });
     /* 不引導的自身中心技能維持範圍爆 */
     expect(resolveSkillFxPlan(byId('earth-shatter')).landing).toBe('nova');
+  });
+
+  it('震地猛擊演扇形（揮武器、不演起手、長度與張角讀技能）；飛斧投擲飛斧頭（§ 48.7.10）', () => {
+    expect(resolveSkillFxPlan(byId('ground-slam'))).toMatchObject({ landing: 'cone', delivery: 'none', weapon: 'swing', cast: false, radiusTiles: 3, coneAngle: 45 });
+    expect(resolveSkillFxPlan(byId('axe-throw'))).toMatchObject({ delivery: 'travel', landing: 'impact', shape: 'axe' });
   });
 
   it('治癒走 heal，沒有飛行段', () => {
@@ -422,7 +427,7 @@ describe('resolveSkillFxPlan：每個技能都要有演出', () => {
   it('武器演出：近戰揮擊、弓技拉弓、其餘不碰武器（§ 48.6）', () => {
     for (const skill of ALL_SKILLS) {
       const plan = resolveSkillFxPlan(skill);
-      const expected = plan.delivery === 'melee'
+      const expected = plan.delivery === 'melee' || plan.landing === 'cone'
         ? 'swing'
         : plan.landing === 'whirl' ? 'spin'
         : skill.requiredWeaponType === 'bow' ? 'shoot' : 'none';
@@ -525,7 +530,7 @@ describe('resolveSkillFxPlan：每個技能都要有演出', () => {
   it('只有 burst／nova／whirl 帶半徑，其餘一律 0', () => {
     for (const skill of ALL_SKILLS) {
       const plan = resolveSkillFxPlan(skill);
-      if (plan.landing === 'burst' || plan.landing === 'nova' || plan.landing === 'whirl') {
+      if (plan.landing === 'burst' || plan.landing === 'nova' || plan.landing === 'whirl' || plan.landing === 'cone') {
         expect(plan.radiusTiles, skill.name).toBeGreaterThan(0);
         expect(plan.volley, skill.name).toBe(false);
       } else {

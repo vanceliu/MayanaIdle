@@ -21,7 +21,7 @@ export const ACCOUNT_REWARDS: AccountReward[] = [
     id: 'season1-return',
     season: 2,
     legacySeason: 1,
-    title: 'Season 1 回流獎勵',
+    title: 'Season 1 回流獎勵（每個帳號限領一次）',
     items: [{ type: 'item', itemId: LUCKY_POTION_ITEM_ID, amount: 10 }],
   },
 ];

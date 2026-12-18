@@ -17,6 +17,7 @@ import { instantiateFromTemplate } from '../../models/skillTemplate';
 import { HOLY_ARMS_STAT, MAGIC_ATTACK_PCT_STAT, MELEE_ATTACK_STAT } from '../../models/abilitySkill';
 import { RAGE_COST_REDUCTION_STAT, RAGE_GAIN_BONUS_STAT, RAGE_PER_SECOND_STAT, resolveRageOnSelfCast } from '../../models/rage';
 import { STAR_NODES } from '../../models/starChart';
+import { skillTags } from '../../models/skillTags';
 import type { Character, ClassName } from '../../models/character';
 import { CLASS_BASE_ATTRIBUTES } from '../../models/character';
 import type { EquipmentInstance } from '../../models/equipment';
@@ -94,6 +95,9 @@ describe('戰士技能延伸（等級 III）', () => {
     expect(resolved('rage-strike', line(1, 'branch')).physicalSnapshot).toBe(false);
     const rage = resolved('rage-strike', line(1, 'rage'));
     expect([rage.rageGain, rage.cooldown]).toEqual([25, base.cooldown - 1000]);
+    /* 怒氣分支改走普攻公式：1 次普攻，屬普攻類 */
+    expect([rage.hits, rage.power, rage.physicalSnapshot]).toEqual([1, 0, false]);
+    expect(skillTags(rage)).toContain('basic_attack');
   });
 
   it('旋風斬：原支範圍 +1 格；怒氣分支每下每命中 1 隻 +2', () => {
@@ -101,6 +105,12 @@ describe('戰士技能延伸（等級 III）', () => {
     const boost = resolved('whirlwind', line(2, 'o'));
     expect([boost.aoeRadius, boost.range]).toEqual([base.aoeRadius! + 1, (base.range ?? 0) + 1]);
     expect(resolved('whirlwind', line(2, 'rage')).rageGainPerTarget).toBe(2);
+    /* 怒氣分支改走普攻公式：每下對每隻 1 次普攻，屬普攻類；原支與智力分支不變 */
+    const rageLine = resolved('whirlwind', line(2, 'rage'));
+    expect([rageLine.hits, rageLine.randomHits, rageLine.power, rageLine.physicalSnapshot]).toEqual([1, 1, 0, false]);
+    expect(skillTags(rageLine)).toContain('basic_attack');
+    expect(resolved('whirlwind', line(2, 'o')).physicalSnapshot).toBe(true);
+    expect(resolved('whirlwind', line(2, 'branch')).hits).toBeUndefined();
   });
 
   it('嗜血：原支普攻回血 15%、持續 +5 秒；智力分支改技能回血 10%；怒氣分支消耗全部（至少 40），每點 +0.25%', () => {
@@ -121,6 +131,9 @@ describe('戰士技能延伸（等級 III）', () => {
     expect(boost.applyDebuff!.duration).toBe(10000);
     const rage = resolved('sunder', line(4, 'rage'));
     expect([rage.rageCost, rage.rageGain]).toEqual([undefined, 10]);
+    /* 怒氣分支改走普攻公式：1 次普攻，防禦下降照舊 */
+    expect([rage.hits, rage.power, rage.physicalSnapshot]).toEqual([1, 0, false]);
+    expect(rage.applyDebuff?.modifiers?.[0].value).toBe(-20);
   });
 
   it('斬殺：原支門檻 40%；怒氣分支消耗全部（至少 30），不看目標 HP', () => {
@@ -185,12 +198,26 @@ describe('實際流程', () => {
     expect(getTotalAttackSpeedPercent(gear, [], plain) - getTotalAttackSpeedPercent(gear, [], dual)).toBe(DUAL_WIELD_ATTACK_SPEED_PERCENT - 3);
   });
 
-  it('旋風斬怒氣分支：命中 2 隻怒氣 +4（再扣消耗 30）', () => {
+  it('旋風斬怒氣分支：每下只打範圍內 1 隻，命中怒氣 +2（再扣消耗 30）', () => {
     const c = char('warrior', line(2, 'rage'), 50);
     const skill = { ...resolved('whirlwind', line(2, 'rage')), lastUsedAt: -1e9 };
     useGameStore.setState({ character: c, activeEffects: [], skills: [skill], equippedGear: { rightHand: sword } });
-    processPlayerAttack({ type: 'player_attack', action: { type: 'skill', skillId: skill.id }, targetMonsterIds: ['m1', 'm2'], skill }, ctx(c, [sword], [], ['m1', 'm2']));
-    expect(useGameStore.getState().character!.rage).toBe(24);
+    const r = processPlayerAttack({ type: 'player_attack', action: { type: 'skill', skillId: skill.id }, targetMonsterIds: ['m1', 'm2'], skill }, ctx(c, [sword], [], ['m1', 'm2']));
+    expect(r.damages).toHaveLength(1);
+    expect(r.damages[0].hits).toHaveLength(1);
+    expect(useGameStore.getState().character!.rage).toBe(r.damages[0].isMiss ? 20 : 22);
+  });
+
+  it('破甲怒氣分支：走 1 次普攻，命中後目標防禦下降照舊、怒氣 +10', () => {
+    const c = char('warrior', line(4, 'rage'), 0);
+    const skill = { ...resolved('sunder', line(4, 'rage')), lastUsedAt: -1e9 };
+    useGameStore.setState({ character: c, activeEffects: [], skills: [skill], equippedGear: { rightHand: sword } });
+    const r = processPlayerAttack({ type: 'player_attack', action: { type: 'skill', skillId: skill.id }, targetMonsterIds: ['m1'], skill }, ctx(c, [sword], [], ['m1']));
+    expect(r.damages[0].hits).toHaveLength(1);
+    expect(r.damages[0].isMiss).toBe(false);
+    const debuff = useGameStore.getState().activeEffects.find(e => e.type === 'debuff' && e.targetMonsterId === 'm1');
+    expect(debuff?.modifiers?.[0]).toMatchObject({ stat: 'defense', value: -20 });
+    expect(useGameStore.getState().character!.rage).toBe(10);
   });
 
   it('斬殺怒氣分支：消耗 100 點的傷害為消耗 30 點的約 2 / 1.3 倍', () => {

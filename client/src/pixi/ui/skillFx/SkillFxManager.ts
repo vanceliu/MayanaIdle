@@ -19,7 +19,7 @@ import {
 import {
   drawAura, drawBolt, drawBurst, drawCast, drawCrack, drawDotTick, drawDrop,
   drawEmblem, drawHeal, drawImpact, drawMark, drawNova, drawPillar, drawShield,
-  drawTravel, drawWhirl, whirlDurationMs,
+  drawTravel, drawWhirl, whirlDurationMs, drawCone,
 } from './drawSkillFx';
 
 /** 飛行段的長度下限／上限，與 `Projectile.ts` 同一組數字 */
@@ -81,6 +81,8 @@ export interface SkillFxSpawnOpts {
   /** `whirl` 的引導段數與間隔（技能的 `channelTicks`／`channelIntervalMs`） */
   ticks?: number;
   tickMs?: number;
+  /** `cone` 的張角（度）；方向取 `toX/toY` */
+  angleDeg?: number;
   /**
    * 覆寫設計時長。攻擊間隔壓縮走這裡（§ 48.6.4 同一個道理）——
    * 原型的設計時長是常速手感，不是播放時長。
@@ -125,6 +127,7 @@ interface Instance {
   emblemKind: EmblemKind;
   ticks: number;
   tickMs: number;
+  angleDeg: number;
   elapsed: number;
   duration: number;
   loop: boolean;
@@ -168,6 +171,7 @@ export class SkillFxManager {
       emblemKind: o.emblemKind ?? 'sword',
       ticks: o.ticks ?? 1,
       tickMs: o.tickMs ?? 0,
+      angleDeg: o.angleDeg ?? 45,
       /* 負的 elapsed ＝ 還在等 delayMs。等待期間 sprite 隱藏，不佔畫面也不吃繪製 */
       elapsed: -(o.delayMs ?? 0),
       duration: resolveDuration(o, dx, dy),
@@ -305,6 +309,9 @@ export class SkillFxManager {
       case 'whirl':
         drawWhirl(g, SKILL_FX_ART.whirl, color, t, inst.radiusTiles, inst.ticks, inst.tickMs);
         break;
+      case 'cone':
+        drawCone(g, SKILL_FX_ART.cone, color, t, inst.radiusTiles, inst.angleDeg, inst.dx, inst.dy);
+        break;
     }
   }
 
@@ -356,5 +363,6 @@ function resolveDuration(o: SkillFxSpawnOpts, dx: number, dy: number): number {
     case 'mark': return art.mark.orbitMs;
     case 'shield': return art.shield.durationMs;
     case 'whirl': return whirlDurationMs(art.whirl, o.ticks ?? 1, o.tickMs ?? 0);
+    case 'cone': return art.cone.durationMs;
   }
 }

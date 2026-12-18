@@ -12,6 +12,9 @@ import { ABILITY_DEFINITIONS, type AbilityType } from '../../models/ability';
 import { CLASS_SKILLS } from '../../models/classSkills';
 import { EQUIPMENT_SEEDS } from '../../db/seed/equipmentSeeds';
 import { FOLLOW_LEADER_STOP_DISTANCE, FOLLOW_MODE_LABELS } from '../../models/scriptEngine';
+import { LUCKY_DROP_MULTIPLIER, LUCKY_POTION_DURATION_MS, LUCKY_POTION_ITEM_ID } from '../../models/luckyPotion';
+import { ACCOUNT_REWARDS } from '../../db/seed/accountRewards';
+import { CHAT_BUFFER, CHAT_RETENTION_MS } from '../../stores/chatStore';
 
 const SECTION_TITLE = { color: 'var(--accent-gold)', fontFamily: 'var(--font-display)', marginBottom: 12 } as const;
 const CARD = { background: 'var(--bg-card)', padding: 16, borderRadius: 'var(--radius-md)', marginBottom: 12 } as const;
@@ -29,7 +32,7 @@ const ROMAN = ['I', 'II', 'III'];
 /** 改版資訊列表，新版本加在最前面（`43-wiki-system.md` § 4.15） */
 interface ChangeLog { version: string; category: string; summary: string }
 const CHANGE_LOGS: ChangeLog[] = [
-  { version: '1.0.0', category: 'Season 2', summary: '新職業戰士、星盤全面改版、職業魔法改由星盤取得、隨機技能改版、裝備附著、印記與掉落調整、拍賣場開放、自動天賦跟隨隊長' },
+  { version: '1.0.0', category: 'Season 2', summary: '新職業戰士、星盤全面改版、職業魔法改由星盤取得、隨機技能改版、裝備附著、印記與掉落調整、拍賣場開放、自動天賦跟隨隊長、戰士與騎士 10 招、Season 1 回流獎勵（幸運藥水）' },
 ];
 
 export function ChangesPage() {
@@ -73,15 +76,26 @@ function season2Sections(): ChangeSection[] {
   const s1Points = (lv: number) => lv - (SEASON1_STAR_UNLOCK_LEVEL - 1);
   const shoutScale = Math.round((CLASS_SKILLS.find(s => s.id === 'battle-shout')!.skill.partyScale ?? 1) * 100);
   const maceHeal = EQUIPMENT_SEEDS.filter(e => e.type === 'mace').map(e => e.healEffect ?? 0);
+  const executeRange = CLASS_SKILLS.find(s => s.id === 'execute')!.skill.range;
+  const returnReward = ACCOUNT_REWARDS.find(r => r.id === 'season1-return')!;
+  const luckyAmount = returnReward.items.find(i => i.itemId === LUCKY_POTION_ITEM_ID)?.amount ?? 0;
   return [
     { title: '換季', items: [
       'Season 1 的角色封存為遺產，可查看當時的角色，並新增查看當時的星盤（唯讀）',
       '清空：角色、個人／帳號倉庫、公會、信箱、競技場、統計與排行榜、拍賣上架物品；帳號保留，角色名可重新使用',
     ] },
+    { title: '回流獎勵', see: [['/wiki/items', '道具']], items: [
+      `有 Season 1 角色的帳號，進入 Season 2 時信箱收到「${returnReward.title}」：幸運藥水 ×${luckyAmount}`,
+      `幸運藥水：掉寶倍率 ×${LUCKY_DROP_MULTIPLIER}，每瓶上線時間 ${LUCKY_POTION_DURATION_MS / 3_600_000} 小時（離線不扣），效果中再喝會累加；可存個人／帳號倉庫，不可交易、拍賣、販售`,
+    ] },
     { title: '新職業：戰士', see: [['/wiki/classes', '職業'], ['/wiki/skills', '技能']], items: [
       '職業 5 → 6，新增戰士；裝備範圍同騎士，可持盾',
       `沒有 MP，改用怒氣（上限 ${RAGE_MAX}）：被命中依實際傷害佔最大 HP 的比例得怒氣（每 1% 得 3 點），${RAGE_DECAY_DELAY_MS / 1000} 秒沒有獲得怒氣就每秒 −${RAGE_DECAY_PER_SECOND}`,
-      '不能學基礎魔法；職業魔法 7 招：戰吼、怒擊、旋風斬、嗜血、破甲、斬殺、狂暴',
+      '不能學基礎魔法；職業魔法 10 招：戰吼、怒擊、旋風斬、嗜血、破甲、斬殺、狂暴、震地猛擊、飛斧投擲、不屈',
+      '震地猛擊（Lv50）、飛斧投擲（Lv60）、不屈（Lv70）與破甲、斬殺、狂暴同等級，可以同時學',
+      '震地猛擊：朝前方 45° 扇形（長 3 格）最多 6 隻造成傷害並減速；飛斧投擲：射程 6 格的遠程物理攻擊，命中獲得怒氣；不屈：受到傷害 −30%，持續 10 秒',
+      `斬殺：射程 ${executeRange} 格，躍至目標相鄰格後斬擊（已在相鄰格則原地斬）`,
+      '怒擊、旋風斬、破甲的星盤怒氣分支改走普攻公式（吃武器元素與普攻加成，可能 MISS）；旋風斬怒氣分支每下隨機打範圍內 1 隻',
       '職業盤 Lv30 開放雙持（左右手輪流出手、攻速 +10%）',
       `戰吼為全隊技能：同地圖的隊友拿到施放者版本（含星盤強化與分支）${shoutScale}% 的效果，多個戰吼以最後施放的為準`,
       '戰士專屬詞綴：減少怒氣消耗、怒氣攻擊、怒氣上限、迴避怒氣、怒氣跑速；戰士取得的裝備不會帶 MP 類詞綴與低魔回復',
@@ -90,6 +104,7 @@ function season2Sections(): ChangeSection[] {
     { title: '星盤', see: [['/wiki/star-chart', '星盤']], items: [
       `開放等級 Lv${SEASON1_STAR_UNLOCK_LEVEL} → Lv${STAR_CHART_UNLOCK_LEVEL}；Lv100 共 ${s1Points(100)} → ${starPoints(100)} 點；點數只有升級取得`,
       '一張盤 → 共通盤＋職業盤（兩個分頁），兩盤共用點數',
+      '近戰側新增最大 MP 主題「鬥志」（戰士正前方外圈）：星點最大 MP／怒氣獲得 +1%，星座體質 +2、最大 MP／怒氣獲得 +3%',
       `洗點費用每點：等級 × ${SEASON1_STAR_REFUND_PER_LEVEL.toLocaleString()} → 等級 × ${starRefundCostPerPoint(1).toLocaleString()} 金幣`,
       '職業起點不再給主屬性，改為攻擊路、防禦路兩條路線',
       '新增節點數值：攻速、爆擊率、爆擊傷害、治癒量、護盾吸收量、格擋率',
@@ -103,7 +118,8 @@ function season2Sections(): ChangeSection[] {
     { title: '職業技能', see: [['/wiki/skills', '技能']], items: [
       '職業技能書全部移除，不再掉落；魔法學院只教基礎魔法',
       '冒險者工會的「職業任務」移除，任務素材一併移除',
-      '職業魔法改在星盤職業盤點取，退回節點就失去；n 級需 Lv n×10',
+      '職業魔法改在星盤職業盤點取，退回節點就失去；1～7 級需 Lv 級數×10',
+      '騎士新增 3 招（與衝鋒突進、血濺咒殺、復仇之刃同等級，可同時學）：橫掃（Lv50，前方 90° 扇形範圍攻擊）、守護誓言（Lv60，全隊受到傷害 −10%）、戰場復甦（Lv70，回復最大 HP 15%）',
       '盜賊閃避反擊只在手持近戰武器時觸發',
     ] },
     { title: '隨機技能', see: [['/wiki/crafting', '鐵匠鋪'], ['/wiki/affixes', '詞綴']], items: [
@@ -126,6 +142,7 @@ function season2Sections(): ChangeSection[] {
       '裝備說明框按住 Ctrl+Alt（Mac 為 Control+Option），每條詞綴下方顯示詞綴敘述',
       '技能說明的冷卻改顯示扣掉冷卻縮減後的實際冷卻',
       '訊息欄預設分頁：戰鬥紀錄 → 聊天',
+      `聊天紀錄改存在自己的瀏覽器：每隻角色最多 ${CHAT_BUFFER} 則、保留 ${CHAT_RETENTION_MS / 86_400_000} 天，重新進遊戲會讀回`,
       'Wiki 新增「職業」頁（總覽與各職業分頁）與「改版資訊」頁；詞綴頁的效果欄加上詞綴敘述',
     ] },
     { title: '鐵匠鋪', see: [['/wiki/crafting', '鐵匠鋪']], items: [

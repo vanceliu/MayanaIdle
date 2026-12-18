@@ -204,7 +204,7 @@ describe('§ 23.3 走本公式的技能', () => {
 
   it('沒有其他技能誤標', () => {
     const marked = CLASS_SKILLS.filter(s => s.skill.physicalSnapshot).map(s => s.id);
-    expect(marked.sort()).toEqual(['backstab', 'binding-arrow', 'charge', 'deadly-strike', 'execute', 'leap-shot', 'rage-strike', 'rend', 'shield-bash', 'sunder', 'taunt', 'vengeance', 'whirlwind']);
+    expect(marked.sort()).toEqual(['axe-throw', 'backstab', 'binding-arrow', 'charge', 'deadly-strike', 'execute', 'ground-slam', 'leap-shot', 'rage-strike', 'rend', 'shield-bash', 'sunder', 'sweep', 'taunt', 'vengeance', 'whirlwind']);
   });
 });
 

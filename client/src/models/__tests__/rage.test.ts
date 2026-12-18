@@ -53,13 +53,13 @@ describe('怒氣', () => {
     expect(applyRageCostReduction(skill('whirlwind'), []).rageCost).toBe(30);
   });
 
-  it('減少：本 tick 有獲得怒氣不減並重置計時；距上次獲得 1.5 秒後每秒 5', () => {
-    expect(RAGE_DECAY_DELAY_MS).toBe(1500);
+  it('減少：本 tick 有獲得怒氣不減並重置計時；距上次獲得 2 秒後每秒 5', () => {
+    expect(RAGE_DECAY_DELAY_MS).toBe(2000);
     expect(RAGE_DECAY_PER_SECOND).toBe(5);
     expect(tickRageDecay(50, 3000, 1000, true)).toEqual({ rage: 50, idleMs: 0 });
     expect(tickRageDecay(50, 0, RAGE_DECAY_DELAY_MS, false).rage).toBe(50);
     expect(tickRageDecay(50, RAGE_DECAY_DELAY_MS, 1000, false).rage).toBe(45);
-    expect(tickRageDecay(50, 1000, 1000, false).rage).toBe(47.5);
+    expect(tickRageDecay(50, 1500, 1000, false).rage).toBe(47.5);
     expect(tickRageDecay(3, RAGE_DECAY_DELAY_MS, 1000, false).rage).toBe(0);
   });
 

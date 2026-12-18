@@ -28,7 +28,7 @@ describe('帳號獎勵', () => {
   });
 
   it('Season 1 回流獎勵：Season 2 發、需 Season 1 封存角色、幸運藥水 ×10', () => {
-    expect(REWARD).toMatchObject({ season: 2, legacySeason: 1, title: 'Season 1 回流獎勵' });
+    expect(REWARD).toMatchObject({ season: 2, legacySeason: 1, title: 'Season 1 回流獎勵（每個帳號限領一次）' });
     expect(REWARD.items).toEqual([{ type: 'item', itemId: LUCKY_POTION_ITEM_ID, amount: 10 }]);
   });
 

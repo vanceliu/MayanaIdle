@@ -33,6 +33,17 @@ export const CLASS_SKILLS: ClassSkillDef[] = [
     skill: { id: 'vengeance', name: '復仇之刃', level: 7, element: 'none', type: 'attack', target: 'single', power: 36, physicalSnapshot: true, mpCost: 50, cooldown: 25000, range: 1.5,
       selfBuff: { category: 'vengeance', name: '復仇', description: '依已損失血量提升攻擊力，最高 +50%',
         duration: 10000, scaleByMissingHp: { stat: 'attack_power', maxPercent: 50 } } } },
+  /* 騎士 8～10 級：與 5～7 級同學習等級、不同級數，可同時學（`23-class-magic.md` § 23.1） */
+  { id: 'sweep', name: '橫掃', className: 'knight', classLevel: 8, requiredLevel: 50,
+    skill: { id: 'sweep', name: '橫掃', level: 8, element: 'none', type: 'attack', target: 'aoe', power: 40, physicalSnapshot: true, mpCost: 20, cooldown: 8000, range: 2,
+      aoeCenter: 'self', aoeRadius: 2, aoeAngle: 90, maxTargets: 5,
+      description: '朝前方扇形（90°、長 2 格）最多 5 隻造成物理傷害' } },
+  { id: 'guardian-oath', name: '守護誓言', className: 'knight', classLevel: 9, requiredLevel: 60,
+    skill: { id: 'guardian-oath', name: '守護誓言', level: 9, element: 'none', type: 'buff', target: 'single', power: 0, mpCost: 40, cooldown: 60000, range: 0,
+      buffEffect: '全隊減傷10%', buffDuration: 15000, buffModifiers: [{ stat: 'damageReduction', value: 10, isPercent: true }], buffCategory: 'guardian-oath', party: true, partyScale: 0.8 } },
+  { id: 'battle-revival', name: '戰場復甦', className: 'knight', classLevel: 10, requiredLevel: 70,
+    skill: { id: 'battle-revival', name: '戰場復甦', level: 10, element: 'none', type: 'buff', target: 'single', power: 0, mpCost: 30, cooldown: 120000, range: 0,
+      hpRestorePercent: 15, description: '回復最大 HP 15%' } },
 
   { id: 'precise-shot', name: '精準射擊', className: 'elf', classLevel: 1, requiredLevel: 10,
     skill: { id: 'precise-shot', name: '精準射擊', level: 1, element: 'none', type: 'buff', target: 'single', power: 0, mpCost: 15, cooldown: 3000, range: 0, buffEffect: '命中+3', buffDuration: 300000, buffModifiers: [{ stat: 'hit', value: 3, isPercent: false }], buffCategory: 'accuracy' } },
@@ -133,6 +144,18 @@ export const CLASS_SKILLS: ClassSkillDef[] = [
   { id: 'berserk', name: '狂暴', className: 'warrior', classLevel: 7, requiredLevel: 70,
     skill: { id: 'berserk', name: '狂暴', level: 7, element: 'none', type: 'buff', target: 'single', power: 0, mpCost: 0, rageCostAll: true, rageMin: 50, rageBonusPerPoint: 0.5, cooldown: 60000, range: 0,
       buffEffect: '每消耗 1 點怒氣攻擊力 +0.5%；職業魔法怒氣消耗減半', buffDuration: 15000, buffModifiers: [{ stat: RAGE_COST_REDUCTION_STAT, value: 50, isPercent: true }], buffCategory: 'berserk' } },
+  /* 戰士 8～10 級：與 5～7 級同學習等級、不同級數，可同時學（`23-class-magic.md` § 23.1） */
+  { id: 'ground-slam', name: '震地猛擊', className: 'warrior', classLevel: 8, requiredLevel: 50,
+    skill: { id: 'ground-slam', name: '震地猛擊', level: 8, element: 'none', type: 'attack', target: 'aoe', power: 45, physicalSnapshot: true, mpCost: 0, rageCost: 25, cooldown: 8000, range: 3,
+      aoeCenter: 'self', aoeRadius: 3, aoeAngle: 45, maxTargets: 6,
+      applyDebuff: { category: 'slow', name: '減速', description: '攻擊速度降低30%', duration: 6000, modifiers: [{ stat: 'attack_speed', value: -30, isPercent: true }], tags: ['slowed'] },
+      description: '朝前方扇形（45°、長 3 格）最多 6 隻造成傷害並減速' } },
+  { id: 'axe-throw', name: '飛斧投擲', className: 'warrior', classLevel: 9, requiredLevel: 60,
+    skill: { id: 'axe-throw', name: '飛斧投擲', level: 9, element: 'none', type: 'attack', target: 'single', power: 40, physicalSnapshot: true, mpCost: 0, rageGain: 15, cooldown: 6000, range: 6,
+      description: '擲出斧頭造成物理傷害；命中時怒氣 +15' } },
+  { id: 'unyielding', name: '不屈', className: 'warrior', classLevel: 10, requiredLevel: 70,
+    skill: { id: 'unyielding', name: '不屈', level: 10, element: 'none', type: 'buff', target: 'single', power: 0, mpCost: 0, rageCost: 30, cooldown: 45000, range: 0,
+      buffEffect: '減傷30%', buffDuration: 10000, buffModifiers: [{ stat: 'damageReduction', value: 30, isPercent: true }], buffCategory: 'unyielding' } },
 ];
 
 const CLASS_SKILL_IDS = new Set(CLASS_SKILLS.map(s => s.id));

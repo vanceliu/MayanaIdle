@@ -71,10 +71,11 @@ afterEach(() => {
 describe('騎士 5～7 級定義', () => {
   const knightSkills = CLASS_SKILLS.filter(s => s.className === 'knight');
 
-  it('職業魔法共 7 級，每 10 級一級', () => {
+  it('職業魔法共 10 級：1～7 級每 10 級一級，8～10 級 Lv50／60／70', () => {
     expect(knightSkills.map(s => [s.classLevel, s.requiredLevel, s.id])).toEqual([
       [1, 10, 'shield-bash'], [2, 20, 'rend'], [3, 30, 'iron-shield'], [4, 40, 'taunt'],
       [5, 50, 'charge'], [6, 60, 'blood-curse'], [7, 70, 'vengeance'],
+      [8, 50, 'sweep'], [9, 60, 'guardian-oath'], [10, 70, 'battle-revival'],
     ]);
   });
 

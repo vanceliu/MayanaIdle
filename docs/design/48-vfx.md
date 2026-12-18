@@ -314,6 +314,7 @@ seed 的 `rangedWeapon` 未填時 `ranged` 拿弓、`magic` 拿雙手杖。
 | `burst` | `aoeCenter: 'target'`，不在齊射名單 | 落點地面環擴到 `aoeRadius` 格＋中心閃光 |
 | `nova` | `aoeCenter: 'self'` | 角色腳下地面環擴出去，**無飛行段** |
 | `whirl` | `aoeCenter: 'self'` 且引導多段（旋風斬） | 角色周圍持續旋轉的刃光＋每下衝擊波，見 § 48.7.9 |
+| `cone` | `aoeCenter: 'self'` 且有 `aoeAngle`（震地猛擊、橫掃） | 朝主目標的地面扇形＋弧線往外推＋碎石，見 § 48.7.10 |
 | `drop` | 從天而降的四個技能 | 投射物**斜著**自畫面上方落下，落點先亮預示環 |
 | `heal` | 治癒與吸血 | 目標身上光點上升 |
 
@@ -338,6 +339,7 @@ seed 的 `rangedWeapon` 未填時 `ranged` 拿弓、`magic` 拿雙手杖。
 | `type: 'heal'` | `cast` → `heal` |
 | `hits > 1`（三連射） | `cast` → `travel` ×`hits`，命中沿用普攻 |
 | 在落下名單內 | `cast` → `drop` → `impact`／`burst` |
+| `aoeCenter: 'self'` 且有 `aoeAngle` | 武器揮擊 → `cone`（不演起手）→ `impact` ×N |
 | `aoeCenter: 'self'` 且 `channelTicks > 1` | `whirl`（不演起手），每下 `impact` ×N ＋武器轉圈 |
 | `aoeCenter: 'self'` | `cast` → `nova` |
 | `target: 'aoe'` 且在連鎖名單內 | `cast` → 一隻接一隻跳 → `impact` ×N |
@@ -638,6 +640,17 @@ Boss 光暈與衝擊波需要 `pixi-filters`，**不在本輪**；要做時對�
 | 已知限制 | 刃光一律畫在特效層，轉到角色背後時不被身體遮住 |
 
 數字只有一個出處：`skillFx/geometry.ts` 的 `SKILL_FX_ART.whirl`；調校頁 `client/demo/skill-fx.html` 的「旋風斬 whirl」。
+
+### 48.7.10 扇形範圍（震地猛擊、橫掃）與飛斧投擲
+
+| 項目 | 規則 |
+|---|---|
+| 扇形 | 錨在施法者腳下，朝主目標方向；張角與長度讀技能（`aoeAngle`、`aoeRadius`），在世界格座標展開再投影成等距地面；底色扇形往外長、弧線依序推出、兩側邊線、碎石彈起 |
+| 時序 | 先揮武器，揮到底那一格扇形與各目標命中同時起跑 |
+| 飛斧投擲 | 起手 → `travel`（斧頭外型，同怪物擲斧）→ `impact` |
+| 顏色 | 技能元素色（無屬性＝白） |
+
+數字：`SKILL_FX_ART.cone`；調校頁 `client/demo/skill-fx.html` 的「震地扇形 cone」。
 
 ## 48.8 Buff／Debuff 場上特效
 

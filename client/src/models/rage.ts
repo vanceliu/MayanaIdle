@@ -12,7 +12,7 @@ export const usesRage = (cls: ClassName): boolean => cls === 'warrior';
 /** 怒氣上限基礎值；詞綴「怒氣上限」另加（`07-affix.md` § 7.6） */
 export const RAGE_MAX = 100;
 /** 最後一次獲得怒氣後開始減少前的延遲 */
-export const RAGE_DECAY_DELAY_MS = 1500;
+export const RAGE_DECAY_DELAY_MS = 2000;
 export const RAGE_DECAY_PER_SECOND = 5;
 /** 被命中時每受到有效最大 HP 1% 的傷害得到的怒氣（設計區間 3～5，以模擬決定） */
 export let RAGE_PER_HP_PERCENT = 3;
@@ -24,6 +24,8 @@ export const RAGE_COST_REDUCTION_STAT = 'rage_cost_reduction';
 export const RAGE_PER_SECOND_STAT = 'rage_per_second';
 /** buff 持續期間獲得的怒氣 +X%（星盤狂暴怒氣分支） */
 export const RAGE_GAIN_BONUS_STAT = 'rage_gain_bonus';
+/** buff 持續期間被命中獲得的怒氣 +X%（星盤不屈怒氣分支） */
+export const RAGE_HIT_GAIN_BONUS_STAT = 'rage_hit_gain_bonus';
 
 export const clampRage = (rage: number, max: number = RAGE_MAX): number => Math.max(0, Math.min(max, rage));
 
@@ -73,6 +75,7 @@ export function resolveRageOnSelfCast(skill: Skill, rage: number, max: number = 
   }
   if (skill.ragePerSecond) modifiers.push({ stat: RAGE_PER_SECOND_STAT, value: skill.ragePerSecond, isPercent: false });
   if (skill.rageGainBonusPercent) modifiers.push({ stat: RAGE_GAIN_BONUS_STAT, value: skill.rageGainBonusPercent, isPercent: true });
+  if (skill.rageHitGainBonusPercent) modifiers.push({ stat: RAGE_HIT_GAIN_BONUS_STAT, value: skill.rageHitGainBonusPercent, isPercent: true });
   return { rage: clampRage(rage - spent + (skill.rageGain ?? 0) * gainScale, max), modifiers };
 }
 

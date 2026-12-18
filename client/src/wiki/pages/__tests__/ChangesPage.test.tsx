@@ -51,6 +51,15 @@ describe('ChangesPage', () => {
     expect(screen.getByText(`隨機技能更換費用（× 裝備階級）每階 500,000 → ${ABILITY_CRYSTAL_COST_PER_TIER.toLocaleString()}`)).toBeTruthy();
   });
 
+  it('回流獎勵、斬殺躍擊、聊天紀錄保存讀常數', () => {
+    renderAt('/wiki/changes/1.0.0');
+    expect(screen.getByRole('heading', { name: '回流獎勵' })).toBeTruthy();
+    expect(screen.getByText(/信箱收到「Season 1 回流獎勵（每個帳號限領一次）」：幸運藥水 ×10/)).toBeTruthy();
+    expect(screen.getByText(/幸運藥水：掉寶倍率 ×2，每瓶上線時間 2 小時（離線不扣）/)).toBeTruthy();
+    expect(screen.getByText('斬殺：射程 8 格，躍至目標相鄰格後斬擊（已在相鄰格則原地斬）')).toBeTruthy();
+    expect(screen.getByText(/聊天紀錄改存在自己的瀏覽器：每隻角色最多 300 則、保留 7 天/)).toBeTruthy();
+  });
+
   it('洗點費用讀常數', () => {
     renderAt('/wiki/changes/1.0.0');
     expect(screen.getByText(`洗點費用每點：等級 × 1,000 → 等級 × ${starRefundCostPerPoint(1).toLocaleString()} 金幣`)).toBeTruthy();

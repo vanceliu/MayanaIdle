@@ -47,6 +47,8 @@ export const BASIC_IGNORE_DEFENSE_STAT = 'basic_ignore_defense';
 const MELEE_SKILL_RANGE = 1.5;
 /** 星盤反擊之壁：buff 期間被命中時反彈實際受到傷害的 X%（與荊棘反彈相加） */
 export const STAR_THORNS_STAT = 'star_thorns';
+/** 星盤反擊誓言：buff 期間被近戰命中時反彈實際受到傷害的 X%（與荊棘反彈相加） */
+export const STAR_MELEE_THORNS_STAT = 'star_melee_thorns';
 /** 魔法攻擊 % 的 buff stat（星盤戰士智力分支），與星盤魔法攻擊% 同格相加 */
 export const MAGIC_ATTACK_PCT_STAT = 'magic_attack_pct';
 /** 近戰攻擊力（固定值，非遠程武器時生效；星盤獵手直覺） */
@@ -448,15 +450,22 @@ const STAR_TRANSFORMS: Record<string, Transform> = {
   warrior_magic: s => ({ ...s, physicalSnapshot: false, description: `魔法傷害${s.description ? `；${s.description}` : ''}` }),
   /** 怒擊原支：技能攻擊力 ×(1 + X%) */
   rage_strike_boost: (s, p) => ({ ...s, power: Math.floor(scale(s.power, p.power)) }),
-  /** 怒擊怒氣分支：命中怒氣改為 X、冷卻 −Y */
-  rage_strike_rage: (s, p) => ({ ...s, rageGain: p.rage, cooldown: lessCooldown(s, p.cooldown), description: `命中時怒氣 +${p.rage}` }),
+  /** 怒擊怒氣分支：改走普攻公式（1 次普攻）；命中怒氣改為 X、冷卻 −Y */
+  rage_strike_rage: (s, p) => ({
+    ...s, hits: 1, power: 0, physicalSnapshot: false, rageGain: p.rage, cooldown: lessCooldown(s, p.cooldown),
+    description: `走普攻公式（1 次普攻）；命中時怒氣 +${p.rage}`,
+  }),
   /** 旋風斬原支：範圍 +X 格 */
   whirlwind_boost: (s, p) => {
     const radius = (s.aoeRadius ?? 0) + p.radius;
     return { ...s, aoeRadius: radius, range: (s.range ?? 0) + p.radius, description: s.description?.replace(/\d+ 格/, `${radius} 格`) };
   },
   /** 旋風斬怒氣分支：每下每命中 1 隻怒氣 +X */
-  whirlwind_rage: (s, p) => ({ ...s, rageGainPerTarget: p.perTarget, description: `${s.description ?? ''}；每下每命中 1 隻怒氣 +${p.perTarget}` }),
+  /** 旋風斬怒氣分支：改走普攻公式，每下從範圍內隨機打 1 隻（可重複，同血濺斬擊），每下命中怒氣 +X */
+  whirlwind_rage: (s, p) => ({
+    ...s, hits: 1, randomHits: 1, power: 0, physicalSnapshot: false, rageGainPerTarget: p.perTarget,
+    description: `持續 ${((s.channelTicks ?? 1) * (s.channelIntervalMs ?? 0)) / 1000} 秒，每秒從 ${s.aoeRadius} 格內隨機打 1 隻（可重複），共 ${s.channelTicks} 下，走普攻公式；每下命中怒氣 +${p.perTarget}`,
+  }),
   /** 嗜血原支：普攻回血 +X%、持續 +Y */
   bloodthirst_boost: (s, p) => {
     const buffModifiers = setModifier(s.buffModifiers, 'attack_lifesteal', v => v + p.lifesteal);
@@ -486,7 +495,10 @@ const STAR_TRANSFORMS: Record<string, Transform> = {
     }),
   }),
   /** 破甲怒氣分支：不消耗怒氣，改為命中怒氣 +X */
-  sunder_rage: (s, p) => ({ ...s, rageCost: undefined, rageGain: p.rage, description: `命中時怒氣 +${p.rage}` }),
+  sunder_rage: (s, p) => ({
+    ...s, hits: 1, power: 0, physicalSnapshot: false, rageCost: undefined, rageGain: p.rage,
+    description: `走普攻公式（1 次普攻）；目標防禦下降照舊；命中時怒氣 +${p.rage}`,
+  }),
   /** 斬殺原支：HP 門檻改為 X% */
   execute_boost: (s, p) => ({ ...s, executeBelowHpPercent: p.threshold, description: `躍至目標相鄰格後斬擊；目標 HP 低於 ${p.threshold}% 時傷害 ×${s.executeMultiplier ?? 1}` }),
   /** 斬殺怒氣分支：改為消耗全部怒氣（至少原消耗），每點傷害 +X%；不再依目標 HP */
@@ -507,6 +519,59 @@ const STAR_TRANSFORMS: Record<string, Transform> = {
     buffEffect: `每消耗 1 點怒氣魔法攻擊 +${num(p.perPoint)}%；職業魔法怒氣消耗減半`,
   }),
   /** 狂暴怒氣分支：期間怒氣消耗減半改為期間獲得的怒氣 +X% */
+  /** 橫掃原支：張角 +X°、目標 +Y */
+  sweep_boost: (s, p) => {
+    const angle = (s.aoeAngle ?? 0) + p.angle;
+    const targets = (s.maxTargets ?? 0) + p.targets;
+    return { ...s, aoeAngle: angle, maxTargets: targets, description: `朝前方扇形（${angle}°、長 ${s.aoeRadius} 格）最多 ${targets} 隻造成物理傷害` };
+  },
+  /** 橫掃分支：改走普攻公式，扇形內每隻 1 次普攻；冷卻改為 X */
+  sweep_basic: (s, p) => ({
+    ...s, hits: 1, power: 0, physicalSnapshot: false, cooldown: p.cooldown,
+    description: `朝前方扇形（${s.aoeAngle}°、長 ${s.aoeRadius} 格）最多 ${s.maxTargets} 隻各 1 次普攻（走普攻公式）`,
+  }),
+  /** 守護誓言原支：減傷 +X%、持續 +Y */
+  oath_boost: (s, p) => {
+    const buffModifiers = setModifier(s.buffModifiers, 'damageReduction', v => v + p.reduction);
+    return { ...s, buffModifiers, buffDuration: (s.buffDuration ?? 0) + p.duration, buffEffect: `全隊減傷${modValue({ ...s, buffModifiers }, 'damageReduction')}%` };
+  },
+  /** 反擊誓言：減傷照舊，另加被近戰命中時反彈 X% */
+  oath_counter: (s, p) => ({
+    ...s,
+    buffModifiers: [...(s.buffModifiers ?? []), { stat: STAR_MELEE_THORNS_STAT, value: p.thorns, isPercent: false }],
+    buffEffect: `全隊減傷${modValue(s, 'damageReduction')}%，被近戰命中反彈受到傷害 ${p.thorns}%`,
+  }),
+  /** 戰場復甦原支：回復改為 X%、冷卻 −Y */
+  revival_boost: (s, p) => ({ ...s, hpRestorePercent: p.restore, cooldown: lessCooldown(s, p.cooldown), description: `回復最大 HP ${p.restore}%` }),
+  /** 鮮血復甦：回復改為 X%、冷卻改為 Y；施放後 Z 秒內普攻回血 +W% */
+  revival_blood: (s, p) => ({
+    ...s, hpRestorePercent: p.restore, cooldown: p.cooldown,
+    buffDuration: p.duration, buffModifiers: [{ stat: 'attack_lifesteal', value: p.lifesteal, isPercent: true }], buffCategory: 'blood-revival',
+    buffEffect: `普攻回血 +${p.lifesteal}%`,
+    description: `回復最大 HP ${p.restore}%；${p.duration / 1000} 秒內普攻回血 +${p.lifesteal}%`,
+  }),
+  /** 震地猛擊怒氣分支：每命中 1 隻怒氣 +X */
+  ground_slam_rage: (s, p) => ({ ...s, rageGainPerTarget: p.perTarget, description: `${s.description ?? ''}；每命中 1 隻怒氣 +${p.perTarget}` }),
+  /** 飛斧投擲怒氣分支：命中怒氣改為 X */
+  axe_throw_rage: (s, p) => ({ ...s, rageGain: p.rage, description: `擲出斧頭造成物理傷害；命中時怒氣 +${p.rage}` }),
+  /** 不屈原支：減傷 +X%、持續 +Y */
+  unyielding_boost: (s, p) => {
+    const buffModifiers = setModifier(s.buffModifiers, 'damageReduction', v => v + p.reduction);
+    return { ...s, buffModifiers, buffDuration: (s.buffDuration ?? 0) + p.duration, buffEffect: `減傷${modValue({ ...s, buffModifiers }, 'damageReduction')}%` };
+  },
+  /** 不屈智力分支：受到傷害 −X% 改為受到魔法傷害 −Y% */
+  unyielding_magic: (s, p) => ({
+    ...s,
+    buffModifiers: [...(s.buffModifiers ?? []).filter(m => m.stat !== 'damageReduction'), { stat: 'magicDamageReduction', value: p.reduction, isPercent: true }],
+    buffEffect: `受到魔法傷害 −${p.reduction}%`,
+  }),
+  /** 不屈怒氣分支：不消耗怒氣；期間被命中獲得的怒氣 +X% */
+  unyielding_rage: (s, p) => ({
+    ...s,
+    rageCost: undefined,
+    rageHitGainBonusPercent: p.percent,
+    buffEffect: `${s.buffEffect ?? ''}；期間被命中獲得的怒氣 ×${num(1 + p.percent / 100)}`,
+  }),
   berserk_rage: (s, p) => ({
     ...s,
     buffModifiers: (s.buffModifiers ?? []).filter(m => m.stat !== RAGE_COST_REDUCTION_STAT),

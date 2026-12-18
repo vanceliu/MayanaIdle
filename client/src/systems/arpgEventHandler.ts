@@ -1,5 +1,5 @@
 import type { PlayerAttackEvent, MonsterAttackEvent } from './arpgEngine';
-import { clampRage, markRageGain, rageFromDamageTaken, resolveRageAfterAttack, resolveRageOnSelfCast, skillRageCost, usesRage } from '../models/rage';
+import { clampRage, markRageGain, rageBuffTotal, rageFromDamageTaken, RAGE_HIT_GAIN_BONUS_STAT, resolveRageAfterAttack, resolveRageOnSelfCast, skillRageCost, usesRage } from '../models/rage';
 import { applyStarLevel, resolveSkills } from '../models/skillStar';
 import { starTotalsOf } from '../models/starChart';
 import { applyDamageToMonster, bloodthirstHeal, monsterLogName } from '../models/monsterAffix';
@@ -79,7 +79,7 @@ import {
   corpseExplosionDamage, reduceCooldown,
 } from './abilityCombat';
 import { getDistance } from './lineOfSight';
-import { critFrenzyEffect, withMomentum, withNextAttackBonus, MOMENTUM_CATEGORY, MOMENTUM_STAT, ENVENOM_DOT_BONUS_STAT, ENVENOM_ON_SKILL_STAT, NEXT_ATTACK_BONUS_CATEGORY, NEXT_ATTACK_BONUS_STAT, NEXT_CRIT_CATEGORY, STAR_THORNS_STAT } from '../models/abilitySkill';
+import { critFrenzyEffect, withMomentum, withNextAttackBonus, MOMENTUM_CATEGORY, MOMENTUM_STAT, ENVENOM_DOT_BONUS_STAT, ENVENOM_ON_SKILL_STAT, NEXT_ATTACK_BONUS_CATEGORY, NEXT_ATTACK_BONUS_STAT, NEXT_CRIT_CATEGORY, STAR_MELEE_THORNS_STAT, STAR_THORNS_STAT } from '../models/abilitySkill';
 import { getEffectiveMaxHp, getEffectiveMaxMp, type CombatLog } from '../stores/gameStore';
 import { defaultSession, type Session } from '../stores/session';
 import { getSkillTemplate } from '../models/skillTemplate';
@@ -1457,7 +1457,8 @@ export function processMonsterAttack(
     const now = gameNow();
     // 荊棘反彈與荊棘傷害詞綴的 X 相加（`07-affix.md` § 7.9）；星盤反擊之壁 buff 期間另加
     const percent = maxAbilityParam(equippedGear, 'thorns', 'percent') + getAffixBonusesFromGear(equippedGear).thorns
-      + getBuffFlatBonus(session.game.getState().activeEffects, STAR_THORNS_STAT);
+      + getBuffFlatBonus(session.game.getState().activeEffects, STAR_THORNS_STAT)
+      + ((event.attackType ?? monster.attackType) === 'melee' ? getBuffFlatBonus(session.game.getState().activeEffects, STAR_MELEE_THORNS_STAT) : 0);
     const reflect = Math.floor(result.damage * percent / 100);
     if (reflect > 0 && monster.currentHp > 0) {
       applyDamageToMonster(monster, reflect);
@@ -1477,7 +1478,8 @@ export function processMonsterAttack(
     const hitGs = session.game.getState();
     if (hitGs.character && usesRage(hitGs.character.className) && actualDamage > 0) {
       const gain = rageFromDamageTaken(actualDamage, getEffectiveMaxHp(hitGs.character, hitGs.equippedGear, hitGs.activeEffects))
-        * getRageGainScale(hitGs.character, equippedGear, hitGs.activeEffects);
+        * getRageGainScale(hitGs.character, equippedGear, hitGs.activeEffects)
+        * (1 + rageBuffTotal(hitGs.activeEffects, RAGE_HIT_GAIN_BONUS_STAT) / 100);
       session.game.setState({ character: { ...hitGs.character, rage: clampRage((hitGs.character.rage ?? 0) + gain, getRageMax(equippedGear)) } });
       markRageGain(session.loop);
     }

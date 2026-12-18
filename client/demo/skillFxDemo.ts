@@ -38,6 +38,7 @@ import {
   type SkillFxContext, type SkillFxPlan, type SkillFxPrototype,
 } from '../src/pixi/ui/skillFx';
 import { ELEMENT_COLORS } from '../src/pixi/ui/projectileStyle';
+import { isInCone } from '../src/systems/targeting';
 
 export {
   HIT_REACTION_ART,
@@ -99,7 +100,7 @@ export const SHIELD_LABEL: Record<string, string> = {
 
 export const LANDING_LABEL: Record<string, string> = {
   none: '（同普攻）', impact: '命中', burst: '範圍爆',
-  nova: '自身爆', heal: '治癒', aura: '施加', pillar: '火柱', whirl: '旋轉刃光',
+  nova: '自身爆', heal: '治癒', aura: '施加', pillar: '火柱', whirl: '旋轉刃光', cone: '扇形',
 };
 
 export const TRAIL_LABEL: Record<string, string> = {
@@ -698,6 +699,18 @@ export const SKILL_FX_PARAM_META: Record<SkillFxPrototype, Record<string, Slider
     rise: PX('上升距離', 50),
     spread: PX('散開距離', 30),
   },
+  cone: {
+    durationMs: MS('全長 ms', 1200),
+    arcs: COUNT('弧線數', 6),
+    arcDelay: RATIO('弧線間延遲'),
+    arcW: PX('弧線寬', 10),
+    fillAlpha: RATIO('扇形底色'),
+    edgeW: PX('邊線寬', 6),
+    radiusMul: { label: '長度倍率', min: 0.3, max: 1.5, step: 0.05 },
+    chips: { label: '碎石數', min: 0, max: 20, step: 1 },
+    chipR: PX('碎石半徑', 8),
+    light: RATIO('高光（往白混）'),
+  },
   whirl: {
     rps: { label: '刃光每秒圈數', min: 0.2, max: 5, step: 0.1 },
     blades: COUNT('刃光條數', 8),
@@ -759,6 +772,13 @@ const WHIRL_TILES = [
   { x: 2, y: 1 }, { x: -2, y: -1 }, { x: 1, y: 2 },
 ];
 const WHIRLWIND = CLASS_SKILLS.find(s => s.id === 'whirlwind')!.skill;
+
+/** 扇形：主目標在正前方 2 格，扇形內再兩隻、扇形外兩隻（看得出只打到扇形內） */
+const CONE_TILES = [
+  { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 1, y: 0 },
+  { x: 2, y: 2 }, { x: 0, y: 2 },
+];
+const GROUND_SLAM = CLASS_SKILLS.find(s => s.id === 'ground-slam')!.skill;
 
 const DEMO_LOOK: PawnLook = {
   hair: 'twin',
@@ -943,6 +963,16 @@ export class SkillFxStage {
 
   private meleeStance = false;
   private whirlStance = false;
+  private coneStance = false;
+
+  /** 扇形：前幾隻怪挪到扇形內外，其餘收起來 */
+  private setConeStance(on: boolean): void {
+    this.coneStance = on;
+    this.monsters.forEach((m, i) => {
+      m.updatePosition(this.monsterTile(i));
+      m.container.visible = on ? i < CONE_TILES.length : i < this.monsterCount;
+    });
+  }
 
   /** 旋風斬：前幾隻怪挪到角色身邊，其餘收起來 */
   private setWhirlStance(on: boolean): void {
@@ -995,8 +1025,14 @@ export class SkillFxStage {
   /** 播一個技能的完整序列 */
   playSkill(skillId: string, targets?: number): void {
     this.setWhirlStance(false);
+    this.setConeStance(false);
     const row = SKILL_ROWS.find(r => r.skill.id === skillId);
     if (!row) return;
+    /* 扇形整段演出，走與原型按鈕同一份 */
+    if (row.plan.landing === 'cone') {
+      this.playPrototype({ prototype: 'cone' });
+      return;
+    }
     /* 引導旋轉斬是整段演出，走與原型按鈕同一份 */
     if (row.plan.landing === 'whirl') {
       this.playPrototype({ prototype: 'whirl' });
@@ -1043,6 +1079,7 @@ export class SkillFxStage {
     emblemKind?: EmblemKind;
   }): void {
     this.setWhirlStance(o.prototype === 'whirl');
+    this.setConeStance(o.prototype === 'cone');
     this.replay = {
       kind: 'proto',
       prototype: o.prototype,
@@ -1076,6 +1113,7 @@ export class SkillFxStage {
 
     /* 顏色照技能本身的元素（無屬性＝白），不跟元素選單 */
     if (r.kind === 'proto' && r.prototype === 'whirl') return this.spawnWhirl(ELEMENT_COLORS[WHIRLWIND.element]);
+    if (r.kind === 'proto' && r.prototype === 'cone') return this.spawnCone();
 
     if (r.kind === 'proto') {
       const proto = r.prototype;
@@ -1258,6 +1296,39 @@ export class SkillFxStage {
     return estimatePrototypeMs('whirl');
   }
 
+  /**
+   * 震地猛擊整段：揮武器 → 扇形 → 扇形內每隻怪命中。目標照遊戲的扇形判定（`isInCone`）挑。
+   */
+  private spawnCone(): number {
+    const self = worldToScreen(PLAYER_TILE.x, PLAYER_TILE.y);
+    const main = CONE_TILES[0];
+    const lift = TILE_H * 0.9;
+    const length = GROUND_SLAM.aoeRadius ?? 3;
+    const targets = CONE_TILES
+      .map((tile, idx) => ({ tile, idx }))
+      .filter(({ tile }) => isInCone(PLAYER_TILE, main, tile, length, GROUND_SLAM.aoeAngle ?? 45));
+    const plan = resolveSkillFxPlan(GROUND_SLAM, fxContext);
+    const mainScreen = worldToScreen(main.x, main.y);
+    return playSkillFx(this.fx, {
+      plan,
+      fromX: self.sx, fromY: self.sy,
+      toX: mainScreen.sx, toY: mainScreen.sy - lift,
+      targets: targets.map(({ tile, idx }) => {
+        const p = worldToScreen(tile.x, tile.y);
+        return {
+          x: p.sx, y: p.sy - lift, crit: idx === 0,
+          onLand: () => {
+            this.spawnDemoNumber(GROUND_SLAM, p.sx, p.sy - lift, idx === 0);
+            if (this.hitShake) this.startShake(idx, self, p);
+          },
+        };
+      }),
+      onWeaponAction: kind => this.playWeapon(kind, main),
+      weaponStrikeMs: this.weaponStrikeMs(this.weaponType),
+      groundLift: lift,
+    });
+  }
+
   /** 旋風斬每一下的武器動作：轉圈（`weaponTurns` > 0）或一般揮擊 */
   private spinWeapon(tickMs: number): void {
     const art = SKILL_FX_ART.whirl;
@@ -1288,8 +1359,9 @@ export class SkillFxStage {
    * `weaponAimFromDelta()` 吃的是**世界格位移**（它自己會投影到螢幕），
    * 先換成螢幕座標再傳進去會投影兩次，武器就會揮到別的方向。
    */
-  private playWeapon(kind: 'swing' | 'shoot' | 'none', targetTile: { x: number; y: number }): void {
-    if (kind === 'none') return;
+  private playWeapon(action: 'swing' | 'shoot' | 'none' | 'spin', targetTile: { x: number; y: number }): void {
+    if (action === 'none') return;
+    const kind = action === 'spin' ? 'swing' : action;
     const aim = weaponAimFromDelta(targetTile.x - PLAYER_TILE.x, targetTile.y - PLAYER_TILE.y);
     if (aim === null) return;
 
@@ -1319,6 +1391,7 @@ export class SkillFxStage {
   /** 這隻怪現在站哪（世界格） */
   private monsterTile(idx: number): { x: number; y: number } {
     if (this.whirlStance && idx < WHIRL_TILES.length) return WHIRL_TILES[idx];
+    if (this.coneStance && idx < CONE_TILES.length) return CONE_TILES[idx];
     if (idx === 0 && this.meleeStance) return MELEE_TILE;
     if (idx === 1 && this.abCompare) return AB_TILE;
     return MONSTER_TILES[idx];
@@ -1471,5 +1544,6 @@ function estimatePrototypeMs(proto: SkillFxPrototype): number {
     case 'mark': return a.mark.orbitMs;
     case 'shield': return a.shield.durationMs;
     case 'whirl': return whirlDurationMs(a.whirl, WHIRLWIND.channelTicks ?? 1, WHIRLWIND.channelIntervalMs ?? 0);
+    case 'cone': return a.cone.durationMs + 400;
   }
 }

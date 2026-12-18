@@ -39,6 +39,11 @@ export const EFFECT_ICON_MAP: Record<string, string> = {
   'battle-shout': 'buffs/screaming',
   'bloodthirst': 'debuffs/bleeding-wound',
   'berserk': 'buffs/burning-passion',
+  'unyielding': 'skills/surrounded-shield',
+  // 騎士 8～10 級
+  'guardian-oath': 'buffs/shield-reflect',
+  'battle-revival': 'skills/heart-plus',
+  'blood-revival': 'debuffs/bleeding-wound',
   'sanctuary': 'buffs/beams-aura',
   'holy-light': 'buffs/freedom-dove',
 
@@ -262,6 +267,9 @@ export const SKILL_ID_ICON_MAP: Record<string, string> = {
   'whirlwind': 'skills/spinning-blades',
   'sunder': 'debuffs/cracked-shield',
   'execute': 'skills/decapitation',
+  'ground-slam': 'debuffs/spiky-explosion',
+  'axe-throw': 'equipment/battle-axe',
+  'sweep': 'equipment/two-handed-sword',
 };
 
 export function getEffectIcon(category: string): string {

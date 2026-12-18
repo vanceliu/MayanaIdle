@@ -33,22 +33,22 @@ describe('戰士怒氣減少', () => {
     defaultSession.mapMonster.setState({ monsters: [{ id: 'm1', position: { x: 6, y: 5 } }] } as never);
   });
 
-  it('1.5 秒內不減，之後每秒 5', () => {
+  it('2 秒內不減，之後每秒 5', () => {
     useGameStore.getState().tickRegen(1000);
     expect(rage()).toBe(50);
     useGameStore.getState().tickRegen(1000);
-    expect(rage()).toBe(47.5);
+    expect(rage()).toBe(50);
     useGameStore.getState().tickRegen(1000);
-    expect(rage()).toBe(42.5);
+    expect(rage()).toBe(45);
   });
 
   it('獲得怒氣後重新計時', () => {
-    useGameStore.getState().tickRegen(2000);
-    expect(rage()).toBe(47.5);
-    markRageGain(defaultSession.loop);
-    useGameStore.getState().tickRegen(1000);
-    expect(rage()).toBe(47.5);
-    useGameStore.getState().tickRegen(1000);
+    useGameStore.getState().tickRegen(3000);
     expect(rage()).toBe(45);
+    markRageGain(defaultSession.loop);
+    useGameStore.getState().tickRegen(2000);
+    expect(rage()).toBe(45);
+    useGameStore.getState().tickRegen(1000);
+    expect(rage()).toBe(40);
   });
 });

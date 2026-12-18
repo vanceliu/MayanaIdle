@@ -85,12 +85,12 @@ const START_ATTRS: Record<StarV2Class, [AttrKey, AttrKey]> = {
 
 /** 起點兩路（§ 4.3）：攻擊路 4 星點 → 星座；防禦路 4 星點 → 星座（星點見 `roadPoints`）；起點只接這兩路 */
 const START_ROADS: Record<StarV2Class, { attack: { name: string; effects: StarEffect[] }; defense: { name: string; effects: StarEffect[] } }> = {
-  knight: { attack: { name: '戰意', effects: [atk(1)] }, defense: { name: '鐵壁', effects: [def(6), hp(2)] } },
+  knight: { attack: { name: '戰意', effects: [atk(1)] }, defense: { name: '鐵壁', effects: [def(4), mp(4)] } },
   thief: { attack: { name: '迅捷', effects: [atk(1)] }, defense: { name: '身法', effects: [eva(150), hp(3)] } },
   elf: { attack: { name: '鷹目', effects: [hit(2)] }, defense: { name: '林影', effects: [eva(150), mp(4)] } },
   elementalist: { attack: { name: '奧識', effects: [matk(1), attr('INT', 1)] }, defense: { name: '靈壁', effects: [mp(6), def(3)] } },
   priest: { attack: { name: '聖輝', effects: [matk(1), attr('SPI', 1)] }, defense: { name: '庇佑', effects: [hp(4), def(3)] } },
-  warrior: { attack: { name: '怒鋒', effects: [atk(1)] }, defense: { name: '蠻骨', effects: [def(6), hp(2)] } },
+  warrior: { attack: { name: '怒鋒', effects: [atk(1)] }, defense: { name: '蠻骨', effects: [hp(4), mp(4)] } },
 };
 /** 兩路 4 星點：攻擊路＝主屬性、主路線輸出%、副路線屬性、副路線輸出%；防禦路＝防禦屬性、防禦力%（騎士、妖精為迴避值）、另一項防禦屬性、同第 2 點 */
 const OFF_ROUTE_ROAD: Record<StarV2Class, AttrKey> = { knight: 'INT', warrior: 'INT', thief: 'STR', elf: 'STR', elementalist: 'STR', priest: 'STR' };
@@ -166,6 +166,8 @@ const CLUSTERS: ClusterDef[] = [
   { deg: 267, band: 'A', name: '慈悲', point: heal(), effects: [heal(12)] },
   { deg: 267, band: 'B', name: '守護', point: shieldPct(), effects: [shieldPct(12)] },
   { deg: 267, band: 'C', name: '淨化', point: eff('vsElement:闇', '對闇屬性怪傷害', 2, '%'), effects: [eff('vsElement:闇', '對闇屬性怪傷害', 12, '%')] },
+  // 近戰側的 MP 主題（放最後：既有星座的位置不受影響）
+  { deg: 8, band: 'C', name: '鬥志', point: mp(), effects: [attr('VIT', 2), mp(3)] },
 ];
 
 /** 外緣的星座與命星：降級的命星為星座，改規則的為命星（§ 6） */
@@ -253,12 +255,18 @@ const SKILL_EXTENSIONS: Record<string, string[]> = {
   backstab: ['背刺強化：增益持續延長', '影射：需弓；不突進，改為遠程射擊，增益照舊'],
   'poison-mist': ['冰霧強化：減速提高、範圍擴大', '急凍：改為施放當下一次打出凍傷傷害'],
   'battle-shout': ['戰吼強化：攻擊力加成、施放怒氣提高', '戰吼・智力：攻擊力加成改為魔法攻擊加成', '戰吼・怒氣：不加攻擊力，改為持續期間每秒獲得怒氣'],
-  'rage-strike': ['怒擊強化：技能攻擊力提高', '怒擊・智力：改走魔法公式；命中仍獲得怒氣', '怒擊・怒氣：命中怒氣提高、冷卻縮短'],
-  whirlwind: ['旋風斬強化：範圍擴大', '旋風斬・智力：改走魔法公式（每下）', '旋風斬・怒氣：每下每命中 1 隻獲得怒氣'],
+  'rage-strike': ['怒擊強化：技能攻擊力提高', '怒擊・智力：改走魔法公式；命中仍獲得怒氣', '怒擊・怒氣：改走普攻公式（1 次普攻），命中怒氣提高、冷卻縮短'],
+  whirlwind: ['旋風斬強化：範圍擴大', '旋風斬・智力：改走魔法公式（每下）', '旋風斬・怒氣：改走普攻公式，每下隨機打範圍內 1 隻（共 5 下），命中獲得怒氣'],
   bloodthirst: ['嗜血強化：普攻回血提高、持續延長', '嗜血・智力：普攻回血改為技能傷害回血', '嗜血・怒氣：改為消耗全部怒氣，回血比例依消耗量提高'],
-  sunder: ['破甲強化：防禦下降提高、持續延長', '破甲・智力：改走魔法公式；防禦下降照舊', '破甲・怒氣：不消耗怒氣，改為命中獲得怒氣'],
+  sunder: ['破甲強化：防禦下降提高、持續延長', '破甲・智力：改走魔法公式；防禦下降照舊', '破甲・怒氣：改走普攻公式（1 次普攻），不消耗怒氣，改為命中獲得怒氣'],
   execute: ['斬殺強化：HP 門檻提高', '斬殺・智力：改走魔法公式', '斬殺・怒氣：改為消耗全部怒氣，傷害依消耗量提高，不再看目標 HP'],
   berserk: ['狂暴強化：每點怒氣攻擊力提高、持續延長', '狂暴・智力：每點怒氣改為加魔法攻擊', '狂暴・怒氣：期間怒氣消耗減半改為期間獲得的怒氣加倍'],
+  sweep: ['橫掃強化：張角擴大、目標增加', '橫掃・普攻：改走普攻公式（扇形內每隻 1 次普攻），冷卻延長'],
+  'guardian-oath': ['守護誓言強化：減傷提高、持續延長', '反擊誓言：生效期間被近戰命中時反彈受到的傷害'],
+  'battle-revival': ['戰場復甦強化：回復提高、冷卻縮短', '鮮血復甦：回復降低、冷卻大幅縮短，施放後短時間普攻回血'],
+  'ground-slam': ['震地猛擊強化：扇形長度增加', '震地猛擊・智力：改走魔法公式；減速照舊', '震地猛擊・怒氣：每命中 1 隻獲得怒氣'],
+  'axe-throw': ['飛斧投擲強化：技能攻擊力提高', '飛斧投擲・智力：改走魔法公式；命中仍獲得怒氣', '飛斧投擲・怒氣：命中怒氣提高'],
+  unyielding: ['不屈強化：減傷提高、持續延長', '不屈・智力：減傷改為只減魔法傷害，幅度提高', '不屈・怒氣：不消耗怒氣，期間被命中獲得的怒氣加倍'],
   'dodge-counter': ['閃避反擊強化：有機率再追加 1 次普攻', '影返：不限武器；迴避成功時不反擊，改為下一次攻擊必定爆擊'],
 };
 

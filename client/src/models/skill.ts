@@ -85,6 +85,8 @@ export interface Skill {
   aoeRadius?: number;
   /** AOE 最大目標數（含主目標）。self 模式無上限，此欄留空 */
   maxTargets?: number;
+  /** self 模式改為扇形：朝主目標方向的張角（度），長度＝`aoeRadius`（41-arpg-combat.md § 3.4） */
+  aoeAngle?: number;
   description?: string;
   buffEffect?: string;
   buffDuration?: number; // ms
@@ -177,6 +179,8 @@ export interface Skill {
   ragePerSecond?: number;
   /** buff 持續期間獲得的怒氣 +X%（星盤狂暴怒氣分支） */
   rageGainBonusPercent?: number;
+  /** buff 持續期間被命中獲得的怒氣 +X%（星盤不屈怒氣分支） */
+  rageHitGainBonusPercent?: number;
   /** 每下每命中 1 隻怒氣 +X（星盤旋風斬怒氣分支） */
   rageGainPerTarget?: number;
   /** 每消耗 1 點怒氣傷害 +X%（星盤斬殺怒氣分支） */

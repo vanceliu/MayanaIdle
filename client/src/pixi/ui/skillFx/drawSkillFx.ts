@@ -22,8 +22,9 @@ import {
   type CrackParams, type DotTickParams, type PillarParams,
   type DropParams, type EmblemKind, type EmblemParams, type HealParams,
   type ImpactParams, type MarkKind, type MarkParams, type NovaParams,
-  type ShieldKind, type ShieldParams, type TravelParams, type WhirlParams,
+  type ShieldKind, type ShieldParams, type TravelParams, type WhirlParams, type ConeParams,
 } from './geometry';
+import { TILE_W, TILE_H } from '../../utils/isometric';
 
 /** 地面上的圈一律 2:1 橢圓（§ 48.7.5） */
 function groundRing(
@@ -400,6 +401,64 @@ export function drawNova(
     groundRing(g, 0, 0, maxR * k, p.ringW * 0.35, lighten(color, p.light), ra * 0.9);
   }
   g.circle(0, 0, p.flashR * (1 - easeOutCubic(t) * 0.8)).fill({ color, alpha: fadeAfter(t, 0.1) });
+}
+
+/** 扇形弧線切成幾段 */
+const CONE_SEGMENTS = 16;
+
+/** 世界格位移 → 螢幕位移（等距投影） */
+const worldToScreenDelta = (wx: number, wy: number) => ({ x: (wx - wy) * (TILE_W / 2), y: (wx + wy) * (TILE_H / 2) });
+
+/**
+ * 扇形範圍。錨點＝施法者腳下；`dx/dy` 為往目標的螢幕位移，扇形在世界格座標展開再投影回螢幕。
+ * 底色扇形往外長、弧線依序推出、邊線與碎石點出範圍。
+ */
+export function drawCone(
+  g: Graphics, p: ConeParams, color: number, t: number,
+  lengthTiles: number, angleDeg: number, dx: number, dy: number,
+): void {
+  /* 螢幕位移 → 世界方向 */
+  const wx = (dx / (TILE_W / 2) + dy / (TILE_H / 2)) / 2;
+  const wy = (dy / (TILE_H / 2) - dx / (TILE_W / 2)) / 2;
+  const dir = Math.atan2(wy, wx);
+  const half = (angleDeg * Math.PI) / 360;
+  const len = lengthTiles * p.radiusMul;
+  const light = lighten(color, p.light);
+  const at = (r: number, a: number) => worldToScreenDelta(Math.cos(a) * r, Math.sin(a) * r);
+  const arcPoints = (r: number) => Array.from({ length: CONE_SEGMENTS + 1 }, (_, i) => at(r, dir - half + (2 * half * i) / CONE_SEGMENTS));
+
+  const grow = easeOutCubic(clamp01(t / 0.35));
+  const fade = fadeAfter(t, 0.45);
+  if (grow > 0 && fade > 0) {
+    const pts = arcPoints(len * grow);
+    g.poly([{ x: 0, y: 0 }, ...pts]).fill({ color, alpha: p.fillAlpha * fade });
+    const l = at(len * grow, dir - half);
+    const r = at(len * grow, dir + half);
+    g.moveTo(0, 0).lineTo(l.x, l.y).stroke({ width: p.edgeW, color: light, alpha: 0.8 * fade });
+    g.moveTo(0, 0).lineTo(r.x, r.y).stroke({ width: p.edgeW, color: light, alpha: 0.8 * fade });
+  }
+
+  for (let i = 0; i < p.arcs; i++) {
+    const tt = (t - i * p.arcDelay) / (1 - i * p.arcDelay);
+    if (tt <= 0) continue;
+    const pts = arcPoints(len * easeOutCubic(tt));
+    const a = fadeAfter(tt, 0.3) * (1 - i * 0.22);
+    g.moveTo(pts[0].x, pts[0].y);
+    for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
+    g.stroke({ width: p.arcW, color, alpha: a });
+    g.moveTo(pts[0].x, pts[0].y);
+    for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
+    g.stroke({ width: p.arcW * 0.35, color: light, alpha: a * 0.9 });
+  }
+
+  /* 碎石：固定分布在扇形內，往上彈起再落下 */
+  for (let i = 0; i < p.chips; i++) {
+    const u = (i + 0.5) / p.chips;
+    const r = len * (0.35 + 0.6 * ((i * 7) % p.chips) / p.chips);
+    const q = at(r * grow, dir - half + 2 * half * u);
+    const hop = Math.sin(clamp01(t / 0.7) * Math.PI) * 10;
+    g.circle(q.x, q.y - hop, p.chipR).fill({ color: light, alpha: fade });
+  }
 }
 
 /** 刃光切成幾段畫：段數少會看得出折線，多了只是多畫 */

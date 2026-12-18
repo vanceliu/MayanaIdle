@@ -369,6 +369,25 @@ export function playSkillFx(fx: SkillFxManager, o: PlaySkillFxOpts): number {
       cursor += art.burst.durationMs;
       break;
 
+    case 'cone':
+      /* 先揮武器，揮到底那一格扇形朝主目標（`toX/toY`）展開，命中同時起跑 */
+      o.onWeaponAction?.('swing');
+      cursor += o.weaponStrikeMs ?? DEFAULT_WEAPON_STRIKE_MS;
+      fx.spawn({
+        prototype: 'cone', x: fromX, y: fromY, toX, toY: toY + (o.groundLift ?? 0),
+        color: plan.color, radiusTiles: plan.radiusTiles, angleDeg: plan.coneAngle, delayMs: cursor,
+      });
+      for (const t of targets) {
+        const cb = hitCallback(t, 0);
+        if (!cb) continue;
+        fx.spawn({
+          prototype: 'impact', x: t.x, y: t.y, color: plan.color, crit: t.crit,
+          accent: plan.accent, delayMs: cursor, onStart: cb,
+        });
+      }
+      cursor += art.cone.durationMs;
+      break;
+
     case 'whirl':
       /* 刃光與衝擊波是整段引導一個實例（`whirl`），由呼叫端起動；這裡只演這一下 */
       o.onWeaponAction?.('spin');

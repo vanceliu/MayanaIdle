@@ -81,6 +81,15 @@ export function resolveActionTargets(params: ResolveTargetsParams): string[] {
       const aoeRadius = skill.aoeRadius ?? 3;
       const maxTargets = skill.maxTargets ?? 1;
 
+      // 扇形：朝主目標方向、張角 `aoeAngle`、長度 `aoeRadius`，主目標一定包含（§ 3.4 震地猛擊）
+      if (skill.aoeCenter === 'self' && skill.aoeAngle) {
+        const inCone = candidates.filter(c => c.id === primaryId || isInCone(playerPos, primary.position, c.position, aoeRadius, skill.aoeAngle!));
+        return inCone
+          .sort((a, b) => (a.id === primaryId ? -1 : b.id === primaryId ? 1 : getDistance(playerPos, a.position) - getDistance(playerPos, b.position)))
+          .slice(0, skill.maxTargets ?? inCone.length)
+          .map(c => c.id);
+      }
+
       // self 模式：以角色為圓心、範圍內全打；有 `maxTargets` 時取最近的 N 隻（§ 23.9 旋風斬）
       if (skill.aoeCenter === 'self') {
         const inRange = candidates.filter(c => getDistance(playerPos, c.position) <= aoeRadius);
@@ -104,6 +113,19 @@ export function resolveActionTargets(params: ResolveTargetsParams): string[] {
   }
 
   return [primaryId];
+}
+
+/** `point` 是否在從 `origin` 朝 `toward` 方向、張角 `angleDeg`、長度 `length` 的扇形內（世界格座標） */
+export function isInCone(origin: Position, toward: Position, point: Position, length: number, angleDeg: number): boolean {
+  const dist = getDistance(origin, point);
+  if (dist > length) return false;
+  if (dist === 0) return true;
+  const ax = toward.x - origin.x;
+  const ay = toward.y - origin.y;
+  const aLen = Math.hypot(ax, ay);
+  if (aLen === 0) return true;
+  const cos = (ax * (point.x - origin.x) + ay * (point.y - origin.y)) / (aLen * dist);
+  return cos >= Math.cos((angleDeg / 2) * Math.PI / 180) - 1e-9;
 }
 
 // === 目標選擇策略（`51-auto-talent.md` § 51.4.9）===

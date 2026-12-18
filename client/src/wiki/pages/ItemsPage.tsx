@@ -281,7 +281,7 @@ function ItemDetail({ name }: { name: string }) {
 
       {accountRewardSources.map(r => (
         <p key={r.id} style={{ color: 'var(--text-secondary)', marginBottom: 12 }}>
-          信箱：{r.title}（擁有 Season {r.legacySeason} 角色的帳號限領一次）
+          信箱：{r.title}；帳號需有 Season {r.legacySeason} 的角色
         </p>
       ))}
 

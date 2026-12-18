@@ -15,7 +15,7 @@ import { applyPlayerBuff } from './playerDebuffSystem';
 import { getDistance } from './lineOfSight';
 import type { PartyScriptView } from './scriptRunner';
 import type { StatModifier } from '../models/effect';
-import { MAGIC_ATTACK_PCT_STAT } from '../models/abilitySkill';
+import { MAGIC_ATTACK_PCT_STAT, STAR_MELEE_THORNS_STAT } from '../models/abilitySkill';
 import { RAGE_PER_SECOND_STAT } from '../models/rage';
 
 const MAX_LOGS = 200;
@@ -105,6 +105,8 @@ const SCALED_STAT_LABELS: Record<string, string> = {
   [MAGIC_ATTACK_PCT_STAT]: '魔法攻擊',
   defense: '防禦',
   [RAGE_PER_SECOND_STAT]: '每秒怒氣',
+  damageReduction: '減傷',
+  [STAR_MELEE_THORNS_STAT]: '近戰反彈',
 };
 
 const scaleValue = (value: number, scale: number) => Math.round(value * scale * 10) / 10;
