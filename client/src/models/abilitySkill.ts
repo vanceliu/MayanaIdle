@@ -488,13 +488,13 @@ const STAR_TRANSFORMS: Record<string, Transform> = {
   /** 破甲怒氣分支：不消耗怒氣，改為命中怒氣 +X */
   sunder_rage: (s, p) => ({ ...s, rageCost: undefined, rageGain: p.rage, description: `命中時怒氣 +${p.rage}` }),
   /** 斬殺原支：HP 門檻改為 X% */
-  execute_boost: (s, p) => ({ ...s, executeBelowHpPercent: p.threshold, description: `目標 HP 低於 ${p.threshold}% 時傷害 ×${s.executeMultiplier ?? 1}` }),
+  execute_boost: (s, p) => ({ ...s, executeBelowHpPercent: p.threshold, description: `躍至目標相鄰格後斬擊；目標 HP 低於 ${p.threshold}% 時傷害 ×${s.executeMultiplier ?? 1}` }),
   /** 斬殺怒氣分支：改為消耗全部怒氣（至少原消耗），每點傷害 +X%；不再依目標 HP */
   execute_rage: (s, p) => ({
     ...s,
     executeBelowHpPercent: undefined, executeMultiplier: undefined,
     rageCost: undefined, rageCostAll: true, rageMin: s.rageCost, rageDamagePerPoint: p.perPoint,
-    description: `消耗全部怒氣，每消耗 1 點傷害 +${p.perPoint}%`,
+    description: `躍至目標相鄰格後斬擊；消耗全部怒氣，每消耗 1 點傷害 +${p.perPoint}%`,
   }),
   /** 狂暴原支：每點怒氣攻擊力 +X%、持續 +Y */
   berserk_boost: (s, p) => {

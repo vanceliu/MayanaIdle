@@ -9,6 +9,7 @@ export const ITEM_DEFINITIONS: ItemDefinition[] = [
   { id: 134, name: '強化綠色藥水', category: 'potion', description: '攻速+33%（900秒）', weight: 10, buyPrice: 1000, icon: 'items/bubbling-flask', iconColor: '#4ADE80' },
   { id: 173, name: '回魔藥水', category: 'potion', description: '回魔量+15（300秒）', weight: 5, buyPrice: 5000, icon: 'items/bubbling-flask', iconColor: '#60A5FA' },
   { id: 174, name: '爆擊藥水', category: 'potion', description: '爆擊率+10%（300秒）', weight: 5, buyPrice: 5000, icon: 'items/bubbling-flask', iconColor: '#FB923C' },
+  { id: 230, name: '幸運藥水', category: 'potion', description: '掉寶倍率×2（上線時間 2 小時，可累加）', weight: 5, noSell: true, noTrade: true, icon: 'items/bubbling-flask', iconColor: '#22C55E' },
   { id: 175, name: '回血藥水', category: 'potion', description: '回血量+15（300秒）', weight: 5, buyPrice: 5000, icon: 'items/bubbling-flask', iconColor: '#F472B6' },
   { id: 177, name: '減重紅色藥水', category: 'potion', description: '回復 20~25 HP', weight: 1, buyPrice: 50, healMin: 20, healMax: 25, cooldown: 600, icon: 'items/standing-potion', iconColor: '#DC2626' },
   { id: 178, name: '減重橙色藥水', category: 'potion', description: '回復 40~55 HP', weight: 2.5, buyPrice: 160, healMin: 40, healMax: 55, cooldown: 900, icon: 'items/bubbling-flask', iconColor: '#F59E0B' },

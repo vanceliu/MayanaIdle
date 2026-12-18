@@ -74,8 +74,8 @@ export interface LoopState {
   abilityRage?: number;
   abilityRageAt?: number;
   abilityCalmSince?: number;
-  /** 戰士脫離戰鬥的累計毫秒（`23-class-magic.md` § 23.9 怒氣減少），不存檔 */
-  rageOutOfCombatMs?: number;
+  /** 戰士距上次獲得怒氣的累計毫秒（`23-class-magic.md` § 23.9 怒氣減少），不存檔 */
+  rageIdleMs?: number;
   /** 引導技結束的時間（`23-class-magic.md` § 23.9 旋風斬）；之前不能施放其他技能，不存檔 */
   channelUntil?: number;
   /** 戰士雙持：下一次出手輪到副手（`21-combat-formula.md` § 21.3），不存檔 */

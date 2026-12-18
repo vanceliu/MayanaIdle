@@ -91,6 +91,8 @@ export interface Character {
    * 選填是為了相容 DB v22 以前的角色，讀取一律 `?? 0`。
    */
   restedExpMs?: number;
+  /** 幸運藥水剩餘存量（毫秒，`30-items.md` § 30.4b）。讀取一律 `?? 0` */
+  luckyPotionMs?: number;
   /**
    * 上次在線時間戳，離線時長由它與上線時間的差值換算（`18-data-schema.md` § 18.11）。
    * 選填是為了相容 DB v22 以前的角色；缺值時視為無離線時間，不追溯發放。

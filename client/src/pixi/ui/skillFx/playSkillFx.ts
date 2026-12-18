@@ -369,6 +369,20 @@ export function playSkillFx(fx: SkillFxManager, o: PlaySkillFxOpts): number {
       cursor += art.burst.durationMs;
       break;
 
+    case 'whirl':
+      /* 刃光與衝擊波是整段引導一個實例（`whirl`），由呼叫端起動；這裡只演這一下 */
+      o.onWeaponAction?.('spin');
+      for (const t of targets) {
+        const cb = hitCallback(t, 0);
+        if (!cb) continue;
+        fx.spawn({
+          prototype: 'impact', x: t.x, y: t.y, color: plan.color, crit: t.crit,
+          accent: plan.accent, delayMs: cursor, onStart: cb,
+        });
+      }
+      cursor += art.impact.durationMs;
+      break;
+
     case 'nova':
       fx.spawn({
         prototype: 'nova',

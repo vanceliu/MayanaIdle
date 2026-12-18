@@ -24,8 +24,8 @@ export const KEYSTONE_CAP = 3;
 export const STAR_SKILL_LEVEL_CAP = 3;
 
 export const starPoints = (level: number): number => Math.max(0, level - STAR_CHART_UNLOCK_LEVEL + 1);
-/** 洗點費用：每退一點＝角色等級 × 1000 金幣（§ 56.7） */
-export const starRefundCostPerPoint = (level: number): number => level * 1000;
+/** 洗點費用：每退一點＝角色等級 × 200 金幣（§ 56.7） */
+export const starRefundCostPerPoint = (level: number): number => level * 200;
 export const starStartNodeId = (cls: ClassName): string => `${cls}-start`;
 
 /** 盤面資料：節點與連線 */

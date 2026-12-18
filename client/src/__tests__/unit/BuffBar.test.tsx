@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { BuffBar } from '../../components/BuffBar';
 import { useGameStore } from '../../stores/gameStore';
@@ -246,5 +246,38 @@ describe('堅毅、平靜顯示當下數值（`07-affix-ability.md` § 7S.7）',
     expect(timers).toContain('80');
     expect(timers).toContain('35');
     expect(screen.getAllByTestId('player-buff-icon').every(e => !e.classList.contains('expiring'))).toBe(true);
+  });
+});
+
+describe('幸運藥水倒數（§ 24.8.7）', () => {
+  const char = (over: Record<string, unknown>) => ({ name: 'T', className: 'knight', lastSeenAt: Date.now(), ...over }) as never;
+
+  beforeEach(() => {
+    layout.rowsPerColumn = null;
+    layout.isMobile = false;
+  });
+
+  afterEach(() => {
+    useGameStore.setState({ character: null, activeEffects: [] });
+  });
+
+  it('存量 > 0 才顯示，排在回鍋加倍之後、buff 之前；顯示 H:MM:SS', () => {
+    useGameStore.setState({
+      character: char({ restedExpMs: 60_000, luckyPotionMs: 2 * 60 * 60 * 1000 }),
+      activeEffects: [createBuff({ id: 'b1' })],
+    });
+    const { container } = render(<BuffBar />);
+    const icons = [...container.querySelectorAll('.buff-icon')].map(e => e.className);
+    expect(icons[0]).toContain('is-rested');
+    expect(icons[1]).toContain('is-lucky');
+    expect(icons[2]).toContain('is-buff');
+    expect(screen.getByTestId('lucky-potion-icon').textContent).toContain('2:00:00');
+    expect(screen.getByTestId('icon-items/bubbling-flask')).toBeTruthy();
+  });
+
+  it('存量為 0 不顯示', () => {
+    useGameStore.setState({ character: char({ luckyPotionMs: 0 }), activeEffects: [] });
+    const { container } = render(<BuffBar />);
+    expect(container.querySelector('.is-lucky')).toBeNull();
   });
 });

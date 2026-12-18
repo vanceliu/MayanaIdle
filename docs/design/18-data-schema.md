@@ -421,6 +421,7 @@ seed 資料，運行期不查 DB。一律**用 id 查表，不可用名字查**�
 | `lastSeenAt` | 上次在線時間戳。上線時以 `now - lastSeenAt` 換算離線時長 |
 | `huntGold` | 本次登入累計的狩獵金幣（§ 4.12） |
 | `huntMs` | 本次登入累計的狩獵時長（毫秒，§ 4.12） |
+| `luckyPotionMs` | 幸運藥水剩餘存量（毫秒，`30-items.md` § 30.4b）；與 `restedExpMs` 同一落帳週期扣減，離線不扣 |
 
 - `lastSeenAt` 在遊戲迴圈中定期寫入，離線時長取兩次寫入的差值
 - 欄位存於 `characters` 列（§ 18.7）
@@ -449,9 +450,10 @@ SQLite（WAL）。靜態模板隨程式碼發布，不進資料庫（§ 18.8）�
 | `guild_members` | `characterId`（PK） | `guildId`、`joinedAt`、`name`／`className`／`level`（最後一次在線時的值，供離線名單顯示）；以 `characterId` 為主鍵保證一個角色只屬一個公會（`11-guild.md` § 11.5） |
 | `legacy_archives` | `id` | 遺產快照（`45-legacy-archive.md` § 45.2） |
 | `legacy_star_boards` | `season` | 各季封存的星盤盤面（`45-legacy-archive.md` § 45.2「星盤盤面」） |
+| `account_mail_keys` | (`userId`, `key`) | 帳號獎勵的寄送紀錄、寄出時間（`52-mailbox.md` § 52.2.5）；換季不清 |
 | `auction_listings` | `id` | 拍賣場上架中的物品與標價（`57-auction.md` § 57.9）；上架中的裝備放 `equipment_instances`，`storageType = 'auction'`、`ownerId` 為賣家角色 id；信件中的裝備 `storageType = 'mail'`、`ownerId` 為收件角色 id |
 | `server_meta` | `key` | 世界層級的固定資訊，目前只有 `mode`（單機／開放，`97-selfhosted-server.md` § 97.1） |
 | `schema_version` | — | 遷移版本（`97-selfhosted-server.md` § 97.4） |
 
 - 隊伍、地圖實例、怪物、Pressure、公會邀請為 server 記憶體狀態，不持久化；server 重啟即消失
-- 聊天訊息**不持久化**（`97-selfhosted-server.md` § 97.7.2）：只即時轉發，不進資料庫
+- 聊天訊息**不進資料庫**（`97-selfhosted-server.md` § 97.7.2）：server 只即時轉發，紀錄只存在玩家的瀏覽器

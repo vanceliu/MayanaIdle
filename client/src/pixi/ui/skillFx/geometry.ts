@@ -19,7 +19,7 @@ import { ELEMENT_COLORS } from '../projectileStyle';
  */
 export const SKILL_FX_PROTOTYPES = [
   'cast', 'travel', 'impact', 'burst', 'nova', 'drop', 'heal',
-  'aura', 'emblem', 'mark', 'shield', 'dotTick', 'bolt', 'crack', 'pillar',
+  'aura', 'emblem', 'mark', 'shield', 'dotTick', 'bolt', 'crack', 'pillar', 'whirl',
 ] as const;
 
 export type SkillFxPrototype = (typeof SKILL_FX_PROTOTYPES)[number];
@@ -242,6 +242,50 @@ export interface NovaParams {
   radiusMul: number;
   /** 高光：環的內緣往白混多少 */
   light: number;
+}
+
+/**
+ * 引導旋轉斬（旋風斬）：引導期間角色周圍持續旋轉的刃光，每一下命中加一圈衝擊波。
+ * 長度與每下的時點由技能的引導段數／間隔決定，不在這裡。
+ */
+export interface WhirlParams {
+  /** 刃光每秒轉幾圈 */
+  rps: number;
+  /** 刃光條數（平均分布在一圈上） */
+  blades: number;
+  /** 每條刃光的弧長（度） */
+  arcDeg: number;
+  /** 刃光根部線寬（往尾端漸細） */
+  bladeW: number;
+  bladeAlpha: number;
+  /** 刃光半徑 ＝ 判定半徑 × 此倍率 */
+  radiusMul: number;
+  /** 內圈刃光的半徑佔外圈幾成；0 ＝ 不畫內圈 */
+  innerRatio: number;
+  /** 刃光離地高度 px（畫在腰部高度，往上抬） */
+  lift: number;
+  /** 判定範圍地面環的透明度；0 ＝ 不畫 */
+  floorAlpha: number;
+  floorW: number;
+  /** 出現與收掉各佔多久 ms */
+  fadeMs: number;
+  /** 最後一下之後再留多久 ms（衝擊波收尾） */
+  tailMs: number;
+  /** 每下衝擊波的長度 ms */
+  pulseMs: number;
+  pulseRings: number;
+  pulseRingDelay: number;
+  pulseW: number;
+  /** 衝擊波半徑 ＝ 判定半徑 × 此倍率 */
+  pulseRadiusMul: number;
+  /** 每下中心閃光半徑 */
+  pulseFlashR: number;
+  /** 高光：往白混多少 */
+  light: number;
+  /** 每一下武器繞身體轉幾圈；0 ＝ 不轉，照一般揮擊 */
+  weaponTurns: number;
+  /** 每一下武器轉完要多久 ms */
+  weaponSpinMs: number;
 }
 
 /** 落下型：從畫面上方掉下來，落點先亮預示環 */
@@ -579,6 +623,18 @@ export const DASH_ART: DashArt = {
   afterimageAlpha: 0.35,
 };
 
+/** 躍擊（戰士斬殺）：同一套突進演出，離地跳起再落下 */
+export const LEAP_DASH_ART: DashArt = {
+  windupMs: 90,
+  windupPullPx: 6,
+  travelMs: 240,
+  easePower: 2,
+  hopPx: 22,
+  afterimageCount: 3,
+  afterimageGapMs: 30,
+  afterimageAlpha: 0.3,
+};
+
 /** 突進演出全長（ms）。命中回饋掛在這個時間點 */
 export function dashTotalMs(p: DashArt): number {
   return p.windupMs + p.travelMs;
@@ -811,6 +867,7 @@ export interface SkillFxArt {
   mark: MarkParams;
   shield: ShieldParams;
   dotTick: DotTickParams;
+  whirl: WhirlParams;
 }
 
 /**
@@ -1022,6 +1079,29 @@ export const SKILL_FX_ART: SkillFxArt = {
     moteR: 2,
     rise: 16,
     spread: 8,
+  },
+  whirl: {
+    rps: 1.6,
+    blades: 3,
+    arcDeg: 110,
+    bladeW: 5,
+    bladeAlpha: 0.85,
+    radiusMul: 0.45,
+    innerRatio: 0.6,
+    lift: 14,
+    floorAlpha: 0.25,
+    floorW: 2,
+    fadeMs: 180,
+    tailMs: 500,
+    pulseMs: 420,
+    pulseRings: 2,
+    pulseRingDelay: 0.15,
+    pulseW: 4,
+    pulseRadiusMul: 1,
+    pulseFlashR: 16,
+    light: 0.55,
+    weaponTurns: 1,
+    weaponSpinMs: 600,
   },
 };
 

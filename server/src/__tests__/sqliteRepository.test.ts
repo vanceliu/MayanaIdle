@@ -157,4 +157,16 @@ describe('世界形態鎖定（`97-selfhosted-server.md` § 97.1）', () => {
     resolveWorldMode(db, 'open');
     expect(() => resolveWorldMode(db, 'solo')).toThrow(/不能以單機形態啟動/);
   });
+
+  it('帳號層級信件的寄送紀錄（52-mailbox § 52.2.5）：重複寫入不重複', async () => {
+    const db = openDatabase(':memory:');
+    migrate(db);
+    const repo = new SqliteRepository(db);
+    expect(await repo.listAccountMailKeys(1)).toEqual([]);
+    await repo.addAccountMailKey(1, 'season1-return');
+    await repo.addAccountMailKey(1, 'season1-return');
+    await repo.addAccountMailKey(2, 'other');
+    expect(await repo.listAccountMailKeys(1)).toEqual(['season1-return']);
+    expect(await repo.listAccountMailKeys(2)).toEqual(['other']);
+  });
 });

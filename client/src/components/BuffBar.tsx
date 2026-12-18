@@ -5,6 +5,7 @@ import { GameIcon } from './GameIcon';
 import { Tooltip } from './Tooltip';
 import { getEffectIcon } from '../models/iconMap';
 import { getRestedExpRemaining } from '../systems/restedExp';
+import { getLuckyPotionRemaining, LUCKY_DROP_MULTIPLIER } from '../models/luckyPotion';
 import { UNTIMED_EFFECT_MS, type ActiveEffect } from '../models/effect';
 import { gameNow } from '../core/clock';
 import { useIsMobile } from '../hooks/useViewport';
@@ -31,11 +32,11 @@ function formatTime(ms: number): string {
 }
 
 type BuffSlot =
-  | { kind: 'rested'; remainingMs: number }
+  | { kind: 'rested' | 'lucky'; remainingMs: number }
   | { kind: 'buff' | 'debuff'; effect: ActiveEffect };
 
 function slotKey(slot: BuffSlot): string {
-  return slot.kind === 'rested' ? 'rested' : slot.effect.id;
+  return 'effect' in slot ? slot.effect.id : slot.kind;
 }
 
 export function BuffBar() {
@@ -55,12 +56,14 @@ export function BuffBar() {
     e => e.target === 'player' && (e.type === 'buff' || e.type === 'debuff')
   );
   const restedMs = character ? getRestedExpRemaining(character, now) : 0;
+  const luckyMs = character ? getLuckyPotionRemaining(character, now) : 0;
 
-  if (playerEffects.length === 0 && restedMs <= 0) return null;
+  if (playerEffects.length === 0 && restedMs <= 0 && luckyMs <= 0) return null;
 
-  // § 24.8.1：回鍋加倍 → buff → debuff 依序排入兩欄
+  // § 24.8.1：回鍋加倍 → 幸運藥水 → buff → debuff 依序排入兩欄
   const slots: BuffSlot[] = [
     ...(restedMs > 0 ? [{ kind: 'rested' as const, remainingMs: restedMs }] : []),
+    ...(luckyMs > 0 ? [{ kind: 'lucky' as const, remainingMs: luckyMs }] : []),
     ...playerEffects.filter(e => e.type === 'buff').map(effect => ({ kind: 'buff' as const, effect })),
     ...playerEffects.filter(e => e.type === 'debuff').map(effect => ({ kind: 'debuff' as const, effect })),
   ];
@@ -74,9 +77,11 @@ export function BuffBar() {
 
   return (
     <div className="buff-bar" ref={barRef} style={gridStyle}>
-      {visible.map(slot => slot.kind === 'rested'
-        ? <RestedExpIcon key={slotKey(slot)} remainingMs={slot.remainingMs} iconSize={iconSize} />
-        : <EffectIcon key={slotKey(slot)} effect={slot.effect} now={effectNow} iconSize={iconSize} />)}
+      {visible.map(slot => 'effect' in slot
+        ? <EffectIcon key={slotKey(slot)} effect={slot.effect} now={effectNow} iconSize={iconSize} />
+        : slot.kind === 'rested'
+          ? <RestedExpIcon key={slotKey(slot)} remainingMs={slot.remainingMs} iconSize={iconSize} />
+          : <LuckyPotionIcon key={slotKey(slot)} remainingMs={slot.remainingMs} iconSize={iconSize} />)}
       {overflow > 0 && <div className="buff-overflow">+{overflow}</div>}
     </div>
   );
@@ -98,6 +103,28 @@ function RestedExpIcon({ remainingMs, iconSize }: { remainingMs: number; iconSiz
     >
       <div className="buff-icon is-rested" data-testid="rested-exp-icon">
         <GameIcon name="items/hourglass" size={iconSize} />
+        <span className="buff-timer">{formatTime(remainingMs)}</span>
+      </div>
+    </Tooltip>
+  );
+}
+
+/** 幸運藥水倒數（§ 24.8.7）。存量制、只在上線時扣，不進 `activeEffects` */
+function LuckyPotionIcon({ remainingMs, iconSize }: { remainingMs: number; iconSize: number }) {
+  return (
+    <Tooltip
+      position="bottom"
+      content={
+        <div className="buff-tooltip-content">
+          <div className="buff-tooltip-name lucky">幸運</div>
+          <div className="buff-tooltip-desc">掉寶倍率 ×{LUCKY_DROP_MULTIPLIER}</div>
+          <div className="buff-tooltip-time">剩餘: {formatTime(remainingMs)}</div>
+          <div className="buff-tooltip-source">來源: 幸運藥水</div>
+        </div>
+      }
+    >
+      <div className="buff-icon is-lucky" data-testid="lucky-potion-icon">
+        <GameIcon name="items/bubbling-flask" size={iconSize} />
         <span className="buff-timer">{formatTime(remainingMs)}</span>
       </div>
     </Tooltip>

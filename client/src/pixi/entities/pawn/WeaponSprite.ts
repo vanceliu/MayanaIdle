@@ -43,9 +43,15 @@ export class WeaponSprite {
     });
   }
 
+  /** 主手當下的螢幕角度；`followDepth` 的動作用它決定上下層 */
+  private poseAngle: number | null = null;
+
   /** 這次演出要畫在角色之下嗎（往上的三個方向，§ 48.6.3） */
   get behindPawn(): boolean {
-    return this.attack ? weaponAxis(this.attack.aim).behind : false;
+    if (!this.attack) return false;
+    const motion = this.attack.motion ?? WEAPON_ART[this.attack.type].motion;
+    if (motion.followDepth && this.poseAngle !== null) return weaponAxis(this.poseAngle).behind;
+    return weaponAxis(this.attack.aim).behind;
   }
 
   get playing(): boolean {
@@ -92,6 +98,7 @@ export class WeaponSprite {
 
       const h = hand as 0 | 1;
       const pose = weaponPose(motion, art.geom, t, h, attack.aim);
+      if (hand === 0) this.poseAngle = pose.angle - motion.tilt;
       sprite.visible = pose.visible && pose.alpha > 0;
       if (!sprite.visible) continue;
 
@@ -107,6 +114,7 @@ export class WeaponSprite {
   /** 收招或角色離場時清乾淨 —— 留著會在下一次出手前閃一格舊姿勢 */
   stop(): void {
     this.attack = null;
+    this.poseAngle = null;
     this.elapsed = 0;
     for (const s of this.hands) s.visible = false;
   }

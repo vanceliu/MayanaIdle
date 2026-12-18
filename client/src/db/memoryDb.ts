@@ -13,7 +13,7 @@ import type { EquipmentInstance, EquipmentTemplate } from '../models/equipment';
 import type { MonsterTemplate } from '../models/monster';
 import type { TalentSlotRecord } from '../models/talent';
 import type { Mail } from '../models/mailbox';
-import type { UserEntry, WarehouseEntry, DropTableEntry, BossDropTableEntry, CharacterBagEntry } from './rowTypes';
+import type { UserEntry, WarehouseEntry, DropTableEntry, BossDropTableEntry, CharacterBagEntry, AccountMailKeyEntry } from './rowTypes';
 import type { ItemDefinition } from '../models/items';
 import { MONSTER_SEEDS } from './seed/monsterSeeds';
 import { EQUIPMENT_SEEDS } from './seed/equipmentSeeds';
@@ -224,6 +224,8 @@ export class MemoryDb {
   readonly talentSlots = new MemoryTable<TalentSlotRecord>();
   /** (characterId, sourceKey) 唯一（`52-mailbox.md` § 52.7.1），與 SQLite 的唯一索引一致 */
   readonly mailbox = new MemoryTable<Mail>([], m => `${m.characterId}/${m.sourceKey}`);
+  /** (userId, key) 唯一，與 SQLite 的主鍵一致 */
+  readonly accountMailKeys = new MemoryTable<AccountMailKeyEntry>([], r => `${r.userId}/${r.key}`);
   readonly equipmentTemplates = new MemoryTable<EquipmentTemplate>(EQUIPMENT_SEEDS as EquipmentTemplate[]);
   readonly monsterTemplates = new MemoryTable<MonsterTemplate>(MONSTER_SEEDS as MonsterTemplate[]);
   readonly dropTables = new MemoryTable<DropTableEntry>(DROP_TABLE_SEEDS as DropTableEntry[]);
@@ -234,7 +236,7 @@ export class MemoryDb {
   get playerTables(): MemoryTable<Row>[] {
     return [
       this.users, this.characters, this.equipmentInstances, this.characterBag,
-      this.warehouses, this.talentSlots, this.mailbox,
+      this.warehouses, this.talentSlots, this.mailbox, this.accountMailKeys,
     ] as unknown as MemoryTable<Row>[];
   }
 }

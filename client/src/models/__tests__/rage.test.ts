@@ -1,7 +1,7 @@
 /** 戰士怒氣（`23-class-magic.md` § 23.9） */
 import { describe, it, expect } from 'vitest';
 import {
-  RAGE_DECAY_DELAY_MS, RAGE_MAX, RAGE_PER_HP_PERCENT, applyRageCostReduction, hasSkillRage, rageFromDamageTaken,
+  RAGE_DECAY_DELAY_MS, RAGE_DECAY_PER_SECOND, RAGE_MAX, markRageGain, RAGE_PER_HP_PERCENT, applyRageCostReduction, hasSkillRage, rageFromDamageTaken,
   resolveRageAfterAttack, resolveRageOnSelfCast, tickRageDecay, usesRage,
 } from '../rage';
 import { CLASS_SKILLS } from '../classSkills';
@@ -53,11 +53,19 @@ describe('怒氣', () => {
     expect(applyRageCostReduction(skill('whirlwind'), []).rageCost).toBe(30);
   });
 
-  it('減少：戰鬥中不減少；脫離戰鬥 2 秒後每秒 10', () => {
-    expect(tickRageDecay(50, 0, 1000, true)).toEqual({ rage: 50, outOfCombatMs: 0 });
+  it('減少：本 tick 有獲得怒氣不減並重置計時；距上次獲得 1.5 秒後每秒 5', () => {
+    expect(RAGE_DECAY_DELAY_MS).toBe(1500);
+    expect(RAGE_DECAY_PER_SECOND).toBe(5);
+    expect(tickRageDecay(50, 3000, 1000, true)).toEqual({ rage: 50, idleMs: 0 });
     expect(tickRageDecay(50, 0, RAGE_DECAY_DELAY_MS, false).rage).toBe(50);
-    expect(tickRageDecay(50, RAGE_DECAY_DELAY_MS, 1000, false).rage).toBe(40);
-    expect(tickRageDecay(50, 1500, 1000, false).rage).toBe(45);
-    expect(tickRageDecay(5, RAGE_DECAY_DELAY_MS, 1000, false).rage).toBe(0);
+    expect(tickRageDecay(50, RAGE_DECAY_DELAY_MS, 1000, false).rage).toBe(45);
+    expect(tickRageDecay(50, 1000, 1000, false).rage).toBe(47.5);
+    expect(tickRageDecay(3, RAGE_DECAY_DELAY_MS, 1000, false).rage).toBe(0);
+  });
+
+  it('記一次獲得：計時歸零', () => {
+    const loop = { rageIdleMs: 5000 };
+    markRageGain(loop);
+    expect(loop.rageIdleMs).toBe(0);
   });
 });

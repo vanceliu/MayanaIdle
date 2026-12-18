@@ -54,11 +54,18 @@ describe('resolveSkillFxPlan：每個技能都要有演出', () => {
     }
   });
 
-  it('只有近戰技能不演起手（起手環會蓋掉揮擊的前搖）', () => {
+  it('近戰技能與旋轉刃光不演起手（起手環會蓋掉揮擊的前搖）', () => {
     for (const skill of ALL_SKILLS) {
       const plan = resolveSkillFxPlan(skill);
-      expect(plan.cast, skill.name).toBe(plan.delivery !== 'melee');
+      expect(plan.cast, skill.name).toBe(plan.delivery !== 'melee' && plan.landing !== 'whirl');
     }
+  });
+
+  it('旋風斬：引導的自身中心技能演旋轉刃光，每下武器轉圈，半徑＝判定半徑，無屬性白色（§ 48.7.9）', () => {
+    const plan = resolveSkillFxPlan(byId('whirlwind'));
+    expect(plan).toMatchObject({ landing: 'whirl', delivery: 'none', weapon: 'spin', cast: false, radiusTiles: 3, color: 0xffffff });
+    /* 不引導的自身中心技能維持範圍爆 */
+    expect(resolveSkillFxPlan(byId('earth-shatter')).landing).toBe('nova');
   });
 
   it('治癒走 heal，沒有飛行段', () => {
@@ -417,6 +424,7 @@ describe('resolveSkillFxPlan：每個技能都要有演出', () => {
       const plan = resolveSkillFxPlan(skill);
       const expected = plan.delivery === 'melee'
         ? 'swing'
+        : plan.landing === 'whirl' ? 'spin'
         : skill.requiredWeaponType === 'bow' ? 'shoot' : 'none';
       expect(plan.weapon, skill.name).toBe(expected);
     }
@@ -514,10 +522,10 @@ describe('resolveSkillFxPlan：每個技能都要有演出', () => {
     }
   });
 
-  it('只有 burst／nova 帶半徑，其餘一律 0', () => {
+  it('只有 burst／nova／whirl 帶半徑，其餘一律 0', () => {
     for (const skill of ALL_SKILLS) {
       const plan = resolveSkillFxPlan(skill);
-      if (plan.landing === 'burst' || plan.landing === 'nova') {
+      if (plan.landing === 'burst' || plan.landing === 'nova' || plan.landing === 'whirl') {
         expect(plan.radiusTiles, skill.name).toBeGreaterThan(0);
         expect(plan.volley, skill.name).toBe(false);
       } else {

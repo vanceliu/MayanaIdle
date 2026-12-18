@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { BUFF_POTION_CONFIG, BUFF_POTION_DURATION_MS, getBuffPotionType, type BuffPotionType } from '../models/buffPotion';
+import { LUCKY_POTION_ITEM_ID, addLuckyPotion, getLuckyDropMultiplier } from '../models/luckyPotion';
 import { monsterDropMultiplier, monsterGoldExpMultiplier, monsterLogName } from '../models/monsterAffix';
 import { normalizeAppearance, type Appearance } from '../models/appearance';
 import type { Character, ClassName, Attributes } from '../models/character';
@@ -9,7 +10,7 @@ import { BOSS_DROP_ONLY_TIER, elfArmGuardBlock, isOffhandDefenseType, isWeaponEq
 import type { Skill } from '../models/skill';
 import { rates } from '../core/rates';
 import { settleKillExp } from '../systems/globalRates';
-import { syncTalentSlotGrants, syncCompensations, sendOfflineGoldMail } from '../systems/mailbox';
+import { syncTalentSlotGrants, syncCompensations, syncAccountRewards, sendOfflineGoldMail } from '../systems/mailbox';
 import { addHuntGold, isHunting, settleOfflineGold } from '../systems/offlineGold';
 import { rollTalentSlotDrop } from '../systems/talentDrops';
 import { purgeClaimedMailOnVersionChange } from '../systems/mailbox';
@@ -37,7 +38,7 @@ import { calculatePressure, getPressureDropMultiplier } from '../systems/pressur
 import { accrueRestedExp, getRestedExpMultiplier } from '../systems/restedExp';
 import { SKILL_WIND_BLADE, buffCategoryOf, canUseSkill, effectiveCooldown, healOverTimeEffect, isSkillHpBlocked, resolveHpRestoreOnSelfCast, resolveMpAfterSelfCast, resolveSelfHpCost } from '../models/skill';
 import { cutCoolingSkills } from '../systems/abilityCombat';
-import { clampRage, hasSkillRage, rageBuffTotal, RAGE_PER_SECOND_STAT, resolveRageOnSelfCast, tickRageDecay, usesRage } from '../models/rage';
+import { clampRage, hasSkillRage, markRageGain, rageBuffTotal, RAGE_PER_SECOND_STAT, resolveRageOnSelfCast, tickRageDecay, usesRage } from '../models/rage';
 import { instantiateFromTemplate } from '../models/skillTemplate';
 import { canDualWield, getRageMax, getRageGainScale, getSkillCooldownReduction, getCombatBonuses, getEquippedWeapon, calculateHealAmount, getSkillSideValue, applyStarShieldPct, MANA_SHIELD_STAT, manaShieldPercent } from '../systems/combat';
 import { getEffectiveGearArray } from '../systems/gear';
@@ -487,6 +488,8 @@ export interface GameState {
   useSpeedPotion: (type: SpeedPotionType) => void;
   /** 增益藥水（`30-items.md` § 30.4a） */
   useBuffPotion: (type: BuffPotionType) => void;
+  /** 幸運藥水（`30-items.md` § 30.4b）：存量 +2 小時 */
+  useLuckyPotion: () => void;
   assignQuickSlot: (slotIdx: number, entry: QuickSlotEntry | null) => void;
   /** § 35.1.3：寫入背包格子位置（拖曳與整理共用），同時持久化到本機 */
   setBagSlotMap: (slotMap: BagSlotMap) => void;
@@ -1205,18 +1208,18 @@ export function createGameStore(session: Session) {
   tickRegen: (elapsedMs) => {
     const loop = session.loop;
     const rageChar = get().character;
-    // 星盤戰吼怒氣分支：buff 期間每秒怒氣（× 怒氣獲得倍率），之後才算脫離戰鬥的減少
+    // 星盤戰吼怒氣分支：buff 期間每秒怒氣（× 怒氣獲得倍率），算一次獲得
     const ragePerSecond = rageChar && usesRage(rageChar.className) ? rageBuffTotal(get().activeEffects, RAGE_PER_SECOND_STAT) : 0;
     const rageGear = rageChar ? getEffectiveGearArray(rageChar, get().activeEffects, get().equippedGear) : [];
     const rageNow = rageChar && ragePerSecond > 0
       ? clampRage((rageChar.rage ?? 0) + ragePerSecond * elapsedMs / 1000 * getRageGainScale(rageChar, rageGear, get().activeEffects), getRageMax(rageGear))
       : rageChar?.rage ?? 0;
     if (rageChar && usesRage(rageChar.className) && rageNow > 0) {
-      const decayed = tickRageDecay(rageNow, loop.rageOutOfCombatMs ?? 0, elapsedMs, get().phase === 'combat' || isInArpgCombat(session), getRageMax(rageGear));
-      loop.rageOutOfCombatMs = decayed.outOfCombatMs;
+      const decayed = tickRageDecay(rageNow, loop.rageIdleMs ?? 0, elapsedMs, ragePerSecond > 0, getRageMax(rageGear));
+      loop.rageIdleMs = decayed.idleMs;
       if (decayed.rage !== rageChar.rage) set({ character: { ...rageChar, rage: decayed.rage } });
     } else {
-      loop.rageOutOfCombatMs = 0;
+      loop.rageIdleMs = 0;
     }
     loop.regenHpAcc += elapsedMs;
     loop.regenMpAcc += elapsedMs;
@@ -1503,6 +1506,20 @@ export function createGameStore(session: Session) {
     get().saveState();
   },
 
+  useLuckyPotion: () => {
+    const state = get();
+    if (!state.character) return;
+    if (blockedByStun(state, set)) return;
+    if (!hasBagItem(state.bagItems, LUCKY_POTION_ITEM_ID)) return;
+    const name = getItemById(LUCKY_POTION_ITEM_ID)?.name ?? '幸運藥水';
+    set({
+      character: addLuckyPotion(state.character),
+      bagItems: consumeBagItem(state.bagItems, LUCKY_POTION_ITEM_ID),
+      combatLogs: addLog(state.combatLogs, { text: `使用${name}（掉寶倍率×2，上線時間 +2 小時）`, type: 'system' }),
+    });
+    get().saveState();
+  },
+
   assignQuickSlot: (slotIdx, entry) => {
     if (slotIdx < 0 || slotIdx >= QUICK_SLOT_COUNT) return;
     const slots = [...get().quickSlots];
@@ -1729,6 +1746,7 @@ export function createGameStore(session: Session) {
     const mpAfter = resolveMpAfterSelfCast(skill, char.mp, effMaxMp);
     const mpRestored = mpAfter - (char.mp - mpCost);
     const rageCast = resolveRageOnSelfCast(skill, char.rage ?? 0, getRageMax(allGear), getRageGainScale(char, allGear, state.activeEffects));
+    if (skill.rageGain) markRageGain(session.loop);
     const hpAfter = resolveHpRestoreOnSelfCast(skill, char.hp - hpCost, getEffectiveMaxHp(char, state.equippedGear, state.activeEffects));
     const newChar = { ...char, mp: mpAfter, hp: hpAfter, ...(char.rage !== undefined || skill.rageGain ? { rage: rageCast.rage } : {}) };
     // 魔力護盾施放時顯示當下減傷 %（`23-class-magic.md` § 23.5）
@@ -3606,6 +3624,7 @@ export function processMonsterDeath(
   const pressureDropMult = getPressureDropMultiplier(
     calculatePressure(char.areaKills ?? 0, undefined, get().pressureMembers).pressure,
   );
+  const luckyDropMult = getLuckyDropMultiplier(char);
   const defeatedMonsterName = dead.name;
   const rank = monsterRank(dead);
   const killArea = options.killArea ?? { regionId: char.currentRegion, floor: char.currentFloor, areaId: char.currentArea };
@@ -3635,8 +3654,8 @@ export function processMonsterDeath(
     const drops = !withDrops
       ? noDrops
       : rank !== 'normal'
-        ? await rollBossDrops(defeatedMonsterName, char.id!, areaLevel, { drop_rate: dropBonuses.drop_rate, gold_rate: dropBonuses.gold_rate, pressure_mult: pressureDropMult, affix_drop_mult: affixDropMult, affix_gold_mult: affixGoldExpMult }, session.repo, takeBetter, char.className)
-        : await rollDrops(dropAreaId, char.id!, { drop_rate: dropBonuses.drop_rate, gold_rate: dropBonuses.gold_rate, pressure_mult: pressureDropMult, affix_drop_mult: affixDropMult, affix_gold_mult: affixGoldExpMult }, false, dead.level, session.repo, takeBetter, char.className);
+        ? await rollBossDrops(defeatedMonsterName, char.id!, areaLevel, { drop_rate: dropBonuses.drop_rate, gold_rate: dropBonuses.gold_rate, pressure_mult: pressureDropMult, affix_drop_mult: affixDropMult, affix_gold_mult: affixGoldExpMult, lucky_mult: luckyDropMult }, session.repo, takeBetter, char.className)
+        : await rollDrops(dropAreaId, char.id!, { drop_rate: dropBonuses.drop_rate, gold_rate: dropBonuses.gold_rate, pressure_mult: pressureDropMult, affix_drop_mult: affixDropMult, affix_gold_mult: affixGoldExpMult, lucky_mult: luckyDropMult }, false, dead.level, session.repo, takeBetter, char.className);
     // 天賦格走獨立實例表，不進 characterBag（`51-auto-talent.md` § 51.11）。
     // 不佔背包格，所以不需要容量檢查，撿不到的情況不存在。
     // 條件與動作不掉落 —— 一律內建（§ 51.4.1）
@@ -3766,6 +3785,7 @@ export function waitForPendingDrops(session: Session = defaultSession): Promise<
  * 1. 換版清理先做，只刪已領取的（§ 52.7.1）
  * 2. 補發天賦格信（走發放計數）
  * 3. 這一版的補償
+ * 3-1. 帳號獎勵（每帳號一次）
  * 4. 起始配置只在完全沒有資料時發
  */
 export function talentInitReady(session: Session = defaultSession): Promise<void> {
@@ -3781,6 +3801,7 @@ async function initTalentAndMailbox(characterId: number, level: number, session:
     await purgeClaimedMailOnVersionChange(characterId, BUILD_INFO.version);
     await syncTalentSlotGrants(characterId, level);
     await syncCompensations(characterId, BUILD_INFO.version);
+    await syncAccountRewards(characterId);
     await session.talent.getState().grantStartingIfEmpty(characterId);
   } catch {
     // 發放失敗不可中斷載入，否則面板會停在空的
@@ -3839,6 +3860,8 @@ function consumeItemById(get: () => GameState, itemId: number): void {
   const buffPotion = getBuffPotionType(itemId);
   if (buffPotion) { get().useBuffPotion(buffPotion); return; }
 
+  if (itemId === LUCKY_POTION_ITEM_ID) { get().useLuckyPotion(); return; }
+
   if (getTownScrollByItemId(itemId)) { get().useTownScroll(itemId); return; }
 
   get().useCureItem(itemId);
@@ -3888,6 +3911,7 @@ async function writeSave(state: GameState, mapPos: { x: number; y: number }, ses
     areaKills: char.areaKills ?? 0,
     // 這兩個漏掉的話離線時長永遠算不出來（`18-data-schema.md` § 18.11）
     restedExpMs: char.restedExpMs ?? 0,
+    luckyPotionMs: char.luckyPotionMs ?? 0,
     lastSeenAt: char.lastSeenAt ?? Date.now(),
     huntGold: char.huntGold ?? 0,
     huntMs: char.huntMs ?? 0,

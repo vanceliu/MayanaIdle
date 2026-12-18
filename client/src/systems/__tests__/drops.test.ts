@@ -59,6 +59,22 @@ describe('drops system', () => {
       expect(boosted.gold).toBe(105);
     });
 
+    it('幸運藥水倍率乘在掉寶倍率、不影響金幣（30 § 30.4b）', async () => {
+      // 基礎 1%（掉落值 10）；roll 固定 15 → 無加成不掉，×2 = 20 就掉
+      vi.spyOn(Math, 'random').mockReturnValue(0.015);
+      await db.dropTables.bulkAdd([
+        { area: 'snow-field', itemType: 'item', itemTemplateId: 147, dropValue: 10 },
+        { area: 'snow-field', itemType: 'gold', dropValue: 1000, minAmount: 100, maxAmount: 100 },
+      ] as never);
+
+      const plain = await rollDrops('snow-field', 1, { drop_rate: 0, gold_rate: 0 });
+      expect(plain.items).toHaveLength(0);
+
+      const lucky = await rollDrops('snow-field', 1, { drop_rate: 0, gold_rate: 0, lucky_mult: 2 });
+      expect(lucky.items).toHaveLength(1);
+      expect(lucky.gold).toBe(plain.gold);
+    });
+
     it('should drop gold at face value (no multiplier)', async () => {
       vi.spyOn(Math, 'random').mockReturnValue(0);
       await db.dropTables.bulkAdd([

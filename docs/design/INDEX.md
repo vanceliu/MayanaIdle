@@ -173,10 +173,12 @@
 | **系統信箱／更新公告（發放與領取）** | `52-mailbox.md` | 全文 |
 | 起始畫面改版資訊（只留最新 5 版） | `52-mailbox.md` § 52.6 | 版面見 `19-account-character.md` § 19.3 |
 | **補償的版本範圍（單版／到某版之前／全版本）** | `52-mailbox.md` | § 52.2.4 |
+| **帳號獎勵（每帳號一次；Season 1 回流獎勵）** | `52-mailbox.md` | § 52.2.5 |
 | **補償寄送紀錄記在角色身上** | `52-mailbox.md` | § 52.2.4.2 |
 | **新增補償前必須先問使用者範圍** | `52-mailbox.md` | § 52.2.4.3 |
 | **防重複發放看角色身上的計數，不看信箱** | `52-mailbox.md` | § 52.2.3 |
 | **增益藥水（回魔／爆擊／回血／慎重，雜貨店與 Boss 共通掉落）** | `30-items.md` | § 30.4a |
+| **幸運藥水（掉寶 ×2、上線 2 小時／瓶、可累加、不可交易可存倉庫；BuffBar 綠框倒數）** | `30-items.md` § 30.4b、`24-buff-debuff.md` § 24.8.7 | — |
 | 怪物種族/體型/元素 | `25-monster-system.md` | 全文 |
 | **怪物球大小依體型（地圖顯示）** | `25-monster-system.md` | § 25.2.1 |
 | **怪物美術（AI 四方向素材、人形用角色剪影底圖、產圖與打包腳本、外框與外框色、頭頂物件位置、Wiki 正面圖、demo）** | `25-monster-system.md` | § 25.2.2 |
@@ -268,7 +270,7 @@
 | **帳號／host 帳號／session／同帳號重複進場／斷線重連回原角色／救援碼／登入嘗試限制／註冊限制／同 IP 同時在場與放行名單** | `97-selfhosted-server.md` | § 97.5 |
 | **決定性要求（seeded PRNG／tick 時間／純函數）** | `97-selfhosted-server.md` | § 97.6 |
 | **地圖實例／換區載圖中／隊伍怪物上限／怪物目標／掉落經驗分配** | `97-selfhosted-server.md` | § 97.7.1 |
-| **聊天頻道** | `97-selfhosted-server.md` | § 97.7.2 |
+| **聊天頻道／聊天紀錄存本機（每角色 300 則、7 天）** | `97-selfhosted-server.md` | § 97.7.2 |
 | **組隊（邀請／隊長／離線／跨地圖）** | `97-selfhosted-server.md` | § 97.7.3 |
 | **社群視窗（隊伍／公會／在線分頁、邀請徽章）** | `97-selfhosted-server.md` | § 97.7.5 |
 | **管理介面** | `97-selfhosted-server.md` | § 97.8 |
@@ -276,7 +278,7 @@
 | 雲端全域架構（保留備查，不採用） | `98-online-architecture.md` | § 2 tick 對齊、§ 10 頻寬、§ 13 模板 |
 | Pixi 渲染（分層／theme palette／RenderTexture） | `40-pixijs-migration.md` | 全文 |
 | In-App Wiki 系統（架構／頁面清單／資料來源／路由） | `43-wiki-system.md` | 全文 |
-| **Wiki 改版資訊（版本列表、各季改動）** | `43-wiki-system.md` | § 4.15 |
+| **Wiki 改版資訊（每次發版加一列；詳細頁每版由使用者決定；分類為賽季）** | `43-wiki-system.md` | § 4.15 |
 | **Wiki 新手開始頁（章節、推薦職業）** | `43-wiki-system.md` | § 4.0 |
 | **Wiki 職業頁（總覽、職業特性、可用武器）** | `43-wiki-system.md` | § 4.0.1 |
 | **Wiki 詳細頁返回連結（站內返回上一頁／直接開啟連列表）** | `43-wiki-system.md` | § 4 |
@@ -298,6 +300,8 @@
 | 裝備強化的成功／失敗演出 | `48-vfx.md` | § 48.4（機率與安定值見 `06-equipment.md` § 6.9~6.10） |
 | **特殊強化卷軸（＋／－）** | `06-equipment.md` | § 6.12（圖示描邊見 `34-ui-guidelines.md` § 34.13） |
 | **技能特效（原型／技能對應／AoE 一發／通用戰鬥特效）** | `48-vfx.md` | § 48.7（元素色見 `42-element-system.md` § 42.4） |
+| **旋風斬旋轉刃光（跟著施法者、每下衝擊波、武器轉圈、中斷收掉）** | `48-vfx.md` | § 48.7.9 |
+| **突進與躍擊演出（斬殺離地跳起，其餘貼地）** | `48-vfx.md` | § 48.7.8 |
 | **Buff／Debuff 場上特效（施加閃光／染色／頭頂標記／DoT 粒子）** | `48-vfx.md` | § 48.8（規則與 icon 見 `24-buff-debuff.md`） |
 
 ### 依限制查找
@@ -437,10 +441,11 @@
 【自架私服】
 97-selfhosted-server.md
   ←→ 19-account-character.md § 19.1 / § 19.4 / § 19.9
-  ←→ 18-data-schema.md § 18.1 / § 18.6 / § 18.7 / § 18.12
+  ←→ 18-data-schema.md § 18.1 / § 18.6 / § 18.7 / § 18.12（§ 97.7.2 聊天不進資料庫）
   ←→ 37-statistics.md § 37.4
   ←→ 26-spawn-pressure.md § 26.2 / § 26.3（§ 97.7.1）
-  ←→ 27-drop-table.md § 27.1（§ 97.7.1）
+  ←→ 27-drop-table.md § 27.1（§ 97.7.1 掉落分配與掉寶倍率）
+  ←→ 30-items.md § 30.4b（§ 97.7.1 幸運藥水只算被抽中的成員）
   ←→ 25-monster-system.md § 25.8 / 41-arpg-combat.md § 5.2（§ 97.7.1）
   ←→ 38-map-control.md § 38.14（§ 97.7.1）
   ←→ 16-tech.md / 16-tech-frontend-architecture.md § 32.5 / § 32.6 / § 32.10
@@ -500,6 +505,12 @@
        ↕
 27-drop-table.md / 28-monster-stats.md ←→ 09-dungeon.md
        ↕
+30-items.md § 30.4b（幸運藥水）
+  ←→ 27-drop-table.md § 27.1（掉寶倍率因子）
+  ←→ 52-mailbox.md § 52.2.5（取得方式）
+  ←→ 18-data-schema.md § 18.11（luckyPotionMs）
+  ←→ 24-buff-debuff.md § 24.8.7（BuffBar 倒數格）
+
 53-bounty-contract.md
   ←→ 36-quest-system.md § 36.10.3 / § 36.11 / § 36.12
   ←→ 13-town.md § 13.10
@@ -577,7 +588,9 @@
        ↕
 52-mailbox.md
   ←→ 57-auction.md § 57.5
+  ←→ 30-items.md § 30.4b / 45-legacy-archive.md § 45.1 / 18-data-schema.md § 18.12（§ 52.2.5 帳號獎勵、幸運藥水、account_mail_keys）
   ←→ 19-account-character.md § 19.3（§ 52.6 起始畫面改版資訊）
+  ←→ 43-wiki-system.md § 4.15（§ 52.6 精簡版 ↔ Wiki 改版資訊，每次發版兩邊都寫）
   ←→ 51-auto-talent.md § 51.3.3~51.3.4
   ←→ 35-inventory-constraints.md § 35.21
   ←→ 19-account-character.md § 19.9

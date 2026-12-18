@@ -1,6 +1,6 @@
 /**
  * 系統信箱的發放與領取（`52-mailbox.md`）。
- * 天賦格、補償、拍賣場交付（道具／金幣／裝備）；里程碑不做（§ 52.0）。
+ * 天賦格、補償、帳號獎勵、拍賣場交付（道具／金幣／裝備）；里程碑不做（§ 52.0）。
  */
 import type { GameRepository } from '../db/repository';
 import type { Character } from '../models/character';
@@ -17,6 +17,8 @@ import {
 } from '../models/talent';
 import { talentSlotGrantKey, type Mail, type MailItem } from '../models/mailbox';
 import { COMPENSATIONS, isCompensationActive } from '../db/seed/compensations';
+import { ACCOUNT_REWARDS, type AccountReward } from '../db/seed/accountRewards';
+import { CURRENT_SEASON } from '../models/legacyArchive';
 
 /** 到這個等級為止應該收到幾封天賦格信 */
 export function expectedTalentSlotGrants(level: number): number {
@@ -103,6 +105,47 @@ export async function syncCompensations(
     });
   });
   return fresh.length;
+}
+
+/**
+ * 發放帳號獎勵（§ 52.2.5）。回傳新發的封數。
+ *
+ * 發放 ＝ 當季的獎勵、帳號有指定季的封存角色、帳號寄送紀錄沒有這個 key；
+ * 寄給這次進遊戲的角色，發信與記 key 同一個交易。
+ */
+export async function syncAccountRewards(
+  characterId: number,
+  repo: GameRepository = defaultSession.repo,
+  rewards: readonly AccountReward[] = ACCOUNT_REWARDS,
+  season: number = CURRENT_SEASON,
+): Promise<number> {
+  const character = await repo.getCharacter(characterId);
+  if (!character) return 0;
+  const seasonal = rewards.filter(r => r.season === season);
+  if (seasonal.length === 0) return 0;
+
+  const archivedSeasons = new Set((await repo.listLegacyArchives(character.userId))
+    .filter(a => a.type === 'character')
+    .map(a => a.season));
+  const eligible = seasonal.filter(r => archivedSeasons.has(r.legacySeason));
+  if (eligible.length === 0) return 0;
+
+  return repo.transaction(async () => {
+    const sent = new Set(await repo.listAccountMailKeys(character.userId));
+    const due = eligible.filter(r => !sent.has(r.id));
+    if (due.length === 0) return 0;
+    const fresh = await withoutExistingKeys(characterId, due.map(r => ({
+      characterId,
+      sourceKey: r.id,
+      title: r.title,
+      items: r.items,
+      createdAt: Date.now(),
+      claimedAt: null,
+    })), repo);
+    if (fresh.length > 0) await repo.bulkAddMail(fresh);
+    for (const r of due) await repo.addAccountMailKey(character.userId, r.id);
+    return fresh.length;
+  });
 }
 
 /**

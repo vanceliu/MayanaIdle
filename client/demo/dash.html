@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>突進位移 Dash Demo — MayanaIdle</title>
 <!--
-  突進位移調校頁（騎士 5 級衝鋒突進）—— 只看動作，不接遊戲邏輯。
+  突進位移調校頁（騎士衝鋒突進、戰士斬殺躍擊）—— 只看動作，不接遊戲邏輯。
 
   用 Vite dev server 開：`npm run dev` 後開 http://localhost:5173/MayanaIdle/demo/dash.html
 
   判定是瞬間跳到落點（`41-arpg-combat.md` § 3.6），畫面落後演出路程（`48-vfx.md` § 48.7.8）。
   演出函式與數字在 `client/src/pixi/ui/skillFx/geometry.ts`（`DASH_ART`、`dashOffset()`、`dashAfterimages()`），
-  遊戲跑同一份。「匯出參數」的 JSON 即 `DASH_ART` 的定案值。
+  遊戲跑同一份。「匯出參數」的 JSON 即 `DASH_ART`（突進）與 `LEAP_DASH_ART`（躍擊）的定案值。
 -->
 <link rel="stylesheet" href="../src/App.css">
 <style>
@@ -92,7 +92,11 @@ textarea {
     </div>
 
     <div class="demo-card">
-      <h2>動作參數（DASH_ART）</h2>
+      <h2 id="artTitle">動作參數</h2>
+      <div class="row"><label>動作</label><select id="kind">
+        <option value="leap">斬殺躍擊（LEAP_DASH_ART）</option>
+        <option value="dash">衝鋒突進／背刺（DASH_ART）</option>
+      </select></div>
       <div id="artRows"></div>
       <div style="display:flex; gap:8px; margin-top:6px">
         <button id="export">匯出參數</button>
@@ -108,7 +112,7 @@ import { TILE_W, TILE_H, PRESETS, drawPawn, drawTile } from './pawnDemo.ts';
 import { PAWN_DIRECTION_BY_ID } from '../src/pixi/entities/pawn/geometry';
 import { facingFromScreen } from '../src/pixi/entities/pawn/facing';
 import {
-  DASH_ART, dashTotalMs, dashOffset, dashAfterimages,
+  DASH_ART, LEAP_DASH_ART, dashTotalMs, dashOffset, dashAfterimages,
   HIT_REACTION_ART, SKILL_FX_ART, hitFlashAlpha, hitShakeOffset,
 } from '../src/pixi/ui/skillFx';
 
@@ -135,7 +139,10 @@ const DIRECTIONS = [
 const LEAD_MS = 400;
 const HOLD_MS = 700;
 
-const art = structuredClone(DASH_ART);
+const DEFAULTS = { dash: DASH_ART, leap: LEAP_DASH_ART };
+const arts = { dash: structuredClone(DASH_ART), leap: structuredClone(LEAP_DASH_ART) };
+let kind = 'leap';
+let art = arts[kind];
 let dist = 6;
 let dirIdx = 0;
 let presetIdx = 0;
@@ -349,9 +356,17 @@ $('once').addEventListener('click', () => {
 });
 $('tLoop').addEventListener('change', () => { loop = $('tLoop').checked; });
 $('tSnap').addEventListener('change', () => { snap = $('tSnap').checked; render(); });
-$('export').addEventListener('click', () => { $('out').value = JSON.stringify({ DASH_ART: art }, null, 2); });
+$('export').addEventListener('click', () => {
+  $('out').value = JSON.stringify({ DASH_ART: arts.dash, LEAP_DASH_ART: arts.leap }, null, 2);
+});
 $('reset').addEventListener('click', () => {
-  Object.assign(art, structuredClone(DASH_ART));
+  Object.assign(art, structuredClone(DEFAULTS[kind]));
+  buildArtRows();
+  render();
+});
+$('kind').addEventListener('change', () => {
+  kind = $('kind').value;
+  art = arts[kind];
   buildArtRows();
   render();
 });

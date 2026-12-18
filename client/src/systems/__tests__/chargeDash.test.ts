@@ -165,3 +165,40 @@ describe('星盤神聖懲擊強化（`56-star-chart.md` § 56.5「技能延伸�
     expect(useMapControlStore.getState().playerPosition).toEqual({ x: 2, y: 5 });
   });
 });
+
+describe('斬殺躍擊（`23-class-magic.md` § 23.9）', () => {
+  function castExecute(): CombatVisual[] {
+    for (let i = 0; i < 6; i++) {
+      defaultSession.combatCommand.getState().requestSkill('execute');
+      const visuals = tickCombat(300, defaultSession);
+      if (visuals.some(v => v.kind === 'player_attack')) return visuals;
+    }
+    return [];
+  }
+
+  beforeEach(() => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    setup();
+    const sword = {
+      id: 9, templateId: 1, name: '劍', type: 'sword', slot: 'rightHand', isTwoHanded: false,
+      smallMonsterDamage: 10, largeMonsterDamage: 10, quality: 0, enhancement: 0, affixes: [], ownerId: 1, equipped: true,
+    };
+    const execute = { ...getSkillTemplate('execute')!, lastUsedAt: 0 };
+    useGameStore.setState({
+      character: { ...character(), className: 'warrior', level: 60, mp: 0, rage: 100 },
+      skills: [execute], equippedGear: { rightHand: sword } as never,
+    });
+  });
+
+  it('8 格內躍到相鄰格再斬，演出事件標為躍擊', () => {
+    const visuals = castExecute();
+    expect(useMapControlStore.getState().playerPosition).toEqual({ x: 7, y: 5 });
+    expect(visuals.find(v => v.kind === 'dash')).toMatchObject({ from: { x: 2, y: 5 }, to: { x: 7, y: 5 }, leap: true });
+  });
+
+  it('衝鋒突進不是躍擊', () => {
+    setup();
+    const visuals = castCharge();
+    expect(visuals.find(v => v.kind === 'dash')).not.toHaveProperty('leap');
+  });
+});

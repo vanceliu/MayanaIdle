@@ -23,6 +23,8 @@ export interface SkillFxInput {
   target: SkillTarget;
   range?: number;
   aoeCenter?: 'target' | 'self';
+  /** 引導段數（旋風斬）；> 1 的自身中心技能演旋轉刃光 */
+  channelTicks?: number;
   aoeRadius?: number;
   requiredWeaponType?: string;
   /** buff 的分類。決定要不要在頭上放徽記（§ 48.8.1） */
@@ -53,11 +55,11 @@ export type SkillFxDelivery = 'none' | 'travel' | 'drop' | 'melee' | 'chain';
  * 法杖類的遠程魔法**不算** —— 那是把魔法丟出去，不是用武器打人；
  * § 48.6.1 說武器「只在攻擊的那一次演出中出現」，施法不是攻擊動作。
  */
-export type SkillFxWeaponAction = 'none' | 'swing' | 'shoot';
+export type SkillFxWeaponAction = 'none' | 'swing' | 'shoot' | 'spin';
 
 /** 落點演什麼。`none` ＝ 沿用普攻的演出，技能自己不加東西 */
 export type SkillFxLanding =
-  | 'none' | 'impact' | 'burst' | 'nova' | 'heal' | 'aura' | 'pillar';
+  | 'none' | 'impact' | 'burst' | 'nova' | 'heal' | 'aura' | 'pillar' | 'whirl';
 
 /** 飛行途中額外跟著演的東西（目前只有地裂術的地縫） */
 export type SkillFxTrailFx = 'crack';
@@ -440,6 +442,11 @@ function derivePlan(skill: SkillFxInput, ctx: SkillFxContext): SkillFxPlan {
    * AoE 排在近戰之前：範圍技能不管 `range` 多短都不是一次武器揮擊。
    * 目前沒有 `range <= 1.5` 的 AoE，但這個順序讓之後加一個也不會突然變成揮刀。
    */
+  if (skill.aoeCenter === 'self' && (skill.channelTicks ?? 1) > 1) {
+    /* 引導旋轉斬：刃光由呼叫端在第 1 下起動、跟著施法者；每一下演命中與武器轉圈 */
+    return { ...base, cast: false, delivery: 'none', landing: 'whirl', weapon: 'spin', radiusTiles };
+  }
+
   if (skill.aoeCenter === 'self') {
     /* 自身中心從腳下擴出去，沒有東西可以齊射 */
     return { ...base, delivery: 'none', landing: 'nova', radiusTiles };

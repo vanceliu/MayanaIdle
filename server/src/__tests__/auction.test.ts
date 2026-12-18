@@ -15,6 +15,7 @@ import { addBagItem, getBagItemAmount } from '../../../client/src/models/bagItem
 import { loadTemplateCache } from '../../../client/src/systems/templateSync';
 import { EQUIPMENT_SEEDS } from '../../../client/src/db/seed/equipmentSeeds';
 import { ITEM_DEFINITIONS } from '../../../client/src/db/seed';
+import { LUCKY_POTION_ITEM_ID } from '../../../client/src/models/luckyPotion';
 import type { EquipmentInstance } from '../../../client/src/models/equipment';
 import {
   AUCTION_CLOSED_MESSAGE, AUCTION_ENABLED, AUCTION_LISTING_FEE, AUCTION_MAX_LISTINGS, AUCTION_PAGE_SIZE, AUCTION_SOLD_OUT_MESSAGE, DEFAULT_AUCTION_QUERY,
@@ -139,7 +140,7 @@ describe('拍賣場', () => {
       expect(world.auction.mine(idOf(a))[0]).toMatchObject({ kind: 'item', itemId: SILVER_ORE, amount: 6 });
     });
 
-    it('數量不足、上架費不足、新手裝、損毀裝備、綁定道具都擋下，且不扣費', async () => {
+    it('數量不足、上架費不足、新手裝、損毀裝備、綁定與不可交易道具都擋下，且不扣費', async () => {
       const a = await enter(1, 'Alice');
       giveItem(a, SILVER_ORE, 1);
       giveItem(a, BOUND_ITEM, 1);
@@ -150,6 +151,9 @@ describe('拍賣場', () => {
       expect((await act(a, 'list', { kind: 'item', itemId: SILVER_ORE, amount: 2, price: gold(1) })).message).toBe('數量不足');
       expect((await act(a, 'list', { kind: 'equipment', equipmentId: starter, price: gold(1) })).ok).toBe(false);
       expect((await act(a, 'list', { kind: 'item', itemId: BOUND_ITEM, amount: 1, price: gold(1) })).message).toBe('綁定角色的道具不可上架');
+      giveItem(a, LUCKY_POTION_ITEM_ID, 1);
+      expect((await act(a, 'list', { kind: 'item', itemId: LUCKY_POTION_ITEM_ID, amount: 1, price: gold(1) })).message).toBe('不可交易的道具不可上架');
+      expect((await act(a, 'list', { kind: 'item', itemId: SILVER_ORE, amount: 1, price: { kind: 'item', itemId: LUCKY_POTION_ITEM_ID, amount: 1 } })).ok).toBe(false);
       expect((await act(a, 'list', { kind: 'item', itemId: SILVER_ORE, amount: 1, price: { kind: 'item', itemId: BOUND_ITEM, amount: 1 } })).ok).toBe(false);
       expect(goldOf(a)).toBe(GOLD);
 

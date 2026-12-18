@@ -20,7 +20,7 @@ import { resolveCapCfg } from '../src/pixi/entities/pawn/hairRender';
 import type { PawnLook } from '../src/pixi/entities/pawn/drawPawn';
 import { PawnSprite } from '../src/pixi/entities/pawn/PawnSprite';
 import {
-  weaponAimFromDelta, weaponPlaybackMs, WEAPON_ART, type PawnWeaponType,
+  spinWeaponMotion, weaponAimFromDelta, weaponPlaybackMs, WEAPON_ART, type PawnWeaponType,
 } from '../src/pixi/entities/pawn/weaponGeometry';
 import { MonsterEntity } from '../src/pixi/entities/MonsterEntity';
 import { DamageNumberManager } from '../src/pixi/ui/DamageNumber';
@@ -33,7 +33,7 @@ import {
   DROP_FX_SKILL_IDS, SKILL_FX_OVERRIDES, resolveChainStyle,
   EMBLEM_KINDS,
   BUFF_EMBLEM_BY_CATEGORY, BUFF_SHIELD_BY_CATEGORY,
-  resolveMuzzleOffset, HIT_REACTION_ART,
+  resolveMuzzleOffset, HIT_REACTION_ART, whirlDurationMs,
   type EmblemKind, type MarkKind, type ShieldKind,
   type SkillFxContext, type SkillFxPlan, type SkillFxPrototype,
 } from '../src/pixi/ui/skillFx';
@@ -99,7 +99,7 @@ export const SHIELD_LABEL: Record<string, string> = {
 
 export const LANDING_LABEL: Record<string, string> = {
   none: '（同普攻）', impact: '命中', burst: '範圍爆',
-  nova: '自身爆', heal: '治癒', aura: '施加', pillar: '火柱',
+  nova: '自身爆', heal: '治癒', aura: '施加', pillar: '火柱', whirl: '旋轉刃光',
 };
 
 export const TRAIL_LABEL: Record<string, string> = {
@@ -698,6 +698,29 @@ export const SKILL_FX_PARAM_META: Record<SkillFxPrototype, Record<string, Slider
     rise: PX('上升距離', 50),
     spread: PX('散開距離', 30),
   },
+  whirl: {
+    rps: { label: '刃光每秒圈數', min: 0.2, max: 5, step: 0.1 },
+    blades: COUNT('刃光條數', 8),
+    arcDeg: { label: '刃光弧長 度', min: 20, max: 300, step: 5 },
+    bladeW: PX('刃光寬', 14),
+    bladeAlpha: RATIO('刃光透明度'),
+    radiusMul: { label: '刃光半徑倍率', min: 0.2, max: 1.2, step: 0.05 },
+    innerRatio: RATIO('內圈佔外圈（0＝關）'),
+    lift: PX('刃光離地 px', 40),
+    floorAlpha: RATIO('範圍環透明度（0＝關）'),
+    floorW: PX('範圍環寬', 6),
+    fadeMs: { label: '出現／收掉 ms', min: 0, max: 600, step: 10 },
+    tailMs: MS('最後一下後收尾 ms', 1200),
+    pulseMs: MS('每下衝擊波 ms', 1000),
+    pulseRings: COUNT('衝擊波環數', 5),
+    pulseRingDelay: RATIO('環間延遲'),
+    pulseW: PX('衝擊波環寬', 12),
+    pulseRadiusMul: { label: '衝擊波半徑倍率', min: 0.3, max: 1.5, step: 0.05 },
+    pulseFlashR: PX('每下中心閃光半徑', 50),
+    light: RATIO('高光（往白混）'),
+    weaponTurns: { label: '每下武器轉幾圈（0＝一般揮擊）', min: 0, max: 3, step: 0.5 },
+    weaponSpinMs: MS('武器轉完 ms', 1000),
+  },
 };
 
 /* ═══════════════════════════════════════════════════════════
@@ -729,6 +752,13 @@ const MELEE_TILE = { x: 1, y: 0 };
  * 距離也要夠近，不然放大之後右邊那隻會跑出畫面。
  */
 const AB_TILE = { x: 5, y: -1 };
+
+/** 旋風斬：怪圍在角色身邊、都在 3 格判定內，才看得出刃光掃過與每下命中 */
+const WHIRL_TILES = [
+  { x: 1, y: 0 }, { x: -1, y: 1 }, { x: 0, y: -2 },
+  { x: 2, y: 1 }, { x: -2, y: -1 }, { x: 1, y: 2 },
+];
+const WHIRLWIND = CLASS_SKILLS.find(s => s.id === 'whirlwind')!.skill;
 
 const DEMO_LOOK: PawnLook = {
   hair: 'twin',
@@ -773,6 +803,8 @@ export class SkillFxStage {
   private replay: Replay | null = null;
   private elapsed = 0;
   private duration = 1;
+  /** 依時間軸觸發的動作（武器出手）；倒帶重播時一併重排 */
+  private timed: { at: number; fn: () => void }[] = [];
 
   /** 怪物數量：AoE 要看得出「一發打一片」，單體只留一隻比較乾淨 */
   private monsterCount = MONSTER_TILES.length;
@@ -910,6 +942,16 @@ export class SkillFxStage {
   }
 
   private meleeStance = false;
+  private whirlStance = false;
+
+  /** 旋風斬：前幾隻怪挪到角色身邊，其餘收起來 */
+  private setWhirlStance(on: boolean): void {
+    this.whirlStance = on;
+    this.monsters.forEach((m, i) => {
+      m.updatePosition(this.monsterTile(i));
+      m.container.visible = on ? i < WHIRL_TILES.length : i < this.monsterCount;
+    });
+  }
 
   private setMeleeStance(on: boolean): void {
     this.meleeStance = on;
@@ -952,8 +994,14 @@ export class SkillFxStage {
 
   /** 播一個技能的完整序列 */
   playSkill(skillId: string, targets?: number): void {
+    this.setWhirlStance(false);
     const row = SKILL_ROWS.find(r => r.skill.id === skillId);
     if (!row) return;
+    /* 引導旋轉斬是整段演出，走與原型按鈕同一份 */
+    if (row.plan.landing === 'whirl') {
+      this.playPrototype({ prototype: 'whirl' });
+      return;
+    }
     /*
      * 打幾隻看**技能的 `maxTargets`**，不看 `plan.radiusTiles` ——
      * 齊射的 plan 沒有半徑（那是範圍爆才有的東西），拿它判會退回單體，
@@ -978,6 +1026,7 @@ export class SkillFxStage {
    * 顏色吃「武器元素刻印 → 附魔 → 白」—— 冰刻印的劍砍下去命中點是淺藍的。
    */
   playNormalAttack(crit = false): void {
+    this.setWhirlStance(false);
     this.replay = { kind: 'normal', bow: this.weaponType === 'bow', crit };
     this.setMeleeStance(this.weaponType !== 'bow');
     this.restart();
@@ -993,6 +1042,7 @@ export class SkillFxStage {
     shieldKind?: ShieldKind;
     emblemKind?: EmblemKind;
   }): void {
+    this.setWhirlStance(o.prototype === 'whirl');
     this.replay = {
       kind: 'proto',
       prototype: o.prototype,
@@ -1007,6 +1057,7 @@ export class SkillFxStage {
   }
 
   private restart(): void {
+    this.timed = [];
     this.fx.clear();
     this.damage.clear();
     /* clear 把常駐的也收了，handle 一併作廢 —— 留著會讓下一次 stop 打到別人 */
@@ -1022,6 +1073,9 @@ export class SkillFxStage {
   private spawnReplay(): number {
     const r = this.replay;
     if (!r) return 1;
+
+    /* 顏色照技能本身的元素（無屬性＝白），不跟元素選單 */
+    if (r.kind === 'proto' && r.prototype === 'whirl') return this.spawnWhirl(ELEMENT_COLORS[WHIRLWIND.element]);
 
     if (r.kind === 'proto') {
       const proto = r.prototype;
@@ -1171,6 +1225,63 @@ export class SkillFxStage {
   }
 
   /**
+   * 旋風斬整段：刃光＋每一下的衝擊波（`whirl`）、範圍內每隻怪每一下的命中、每一下武器轉圈。
+   * 段數、間隔、半徑、目標上限讀技能本身（`23-class-magic.md` § 23.9）。
+   */
+  private spawnWhirl(color: number): number {
+    const ticks = WHIRLWIND.channelTicks ?? 1;
+    const tickMs = WHIRLWIND.channelIntervalMs ?? 0;
+    const radius = WHIRLWIND.aoeRadius ?? 3;
+    const self = worldToScreen(PLAYER_TILE.x, PLAYER_TILE.y);
+    this.fx.spawn({ prototype: 'whirl', x: self.sx, y: self.sy, color, radiusTiles: radius, ticks, tickMs });
+
+    const lift = TILE_H * 0.9;
+    const targets = WHIRL_TILES
+      .map((tile, idx) => ({ tile, idx }))
+      .filter(({ tile }) => Math.hypot(tile.x - PLAYER_TILE.x, tile.y - PLAYER_TILE.y) <= radius)
+      .slice(0, WHIRLWIND.maxTargets ?? WHIRL_TILES.length);
+    for (let k = 0; k < ticks; k++) {
+      const at = k * tickMs;
+      this.timed.push({ at, fn: () => this.spinWeapon(tickMs) });
+      for (const { tile, idx } of targets) {
+        const p = worldToScreen(tile.x, tile.y);
+        const crit = k === ticks - 1 && idx === 0;
+        this.fx.spawn({
+          prototype: 'impact', x: p.sx, y: p.sy - lift, color, crit, delayMs: at,
+          onStart: () => {
+            this.spawnDemoNumber(WHIRLWIND, p.sx, p.sy - lift, crit);
+            if (this.hitShake) this.startShake(idx, self, p);
+          },
+        });
+      }
+    }
+    return estimatePrototypeMs('whirl');
+  }
+
+  /** 旋風斬每一下的武器動作：轉圈（`weaponTurns` > 0）或一般揮擊 */
+  private spinWeapon(tickMs: number): void {
+    const art = SKILL_FX_ART.whirl;
+    if (art.weaponTurns <= 0) {
+      this.playWeapon('swing', WHIRL_TILES[0]);
+      return;
+    }
+    const base = WEAPON_ART[this.weaponType].motion;
+    this.weaponActions.push('spin');
+    this.player.attack({
+      type: this.weaponType,
+      material: 'iron',
+      aim: 90,
+      attackIntervalMs: Math.max(tickMs, art.weaponSpinMs * 2),
+      motion: spinWeaponMotion(base, art.weaponTurns, art.weaponSpinMs),
+    });
+  }
+
+  /** 推進時間軸上的動作：跨過觸發點的那一幀執行 */
+  private runTimed(from: number, to: number): void {
+    for (const e of this.timed) if (e.at >= from && e.at < to) e.fn();
+  }
+
+  /**
    * 起動 § 48.6 的武器演出 —— 這頁不另做動作，
    * 直接叫既有的 `PawnSprite.attack()`，跟遊戲裡是同一支。
    *
@@ -1207,6 +1318,7 @@ export class SkillFxStage {
 
   /** 這隻怪現在站哪（世界格） */
   private monsterTile(idx: number): { x: number; y: number } {
+    if (this.whirlStance && idx < WHIRL_TILES.length) return WHIRL_TILES[idx];
     if (idx === 0 && this.meleeStance) return MELEE_TILE;
     if (idx === 1 && this.abCompare) return AB_TILE;
     return MONSTER_TILES[idx];
@@ -1258,6 +1370,7 @@ export class SkillFxStage {
 
   /** 往前推。`speed` 由呼叫端先乘好 */
   step(deltaMs: number): void {
+    this.runTimed(this.elapsed === 0 ? -1 : this.elapsed, this.elapsed + deltaMs);
     this.elapsed += deltaMs;
     this.fx.update(deltaMs);
     this.damage.update(deltaMs);
@@ -1274,13 +1387,16 @@ export class SkillFxStage {
    * 一大步會讓「起手還沒演完就接飛行」這種接力全部擠在同一幀，看不出時序。
    */
   seek(ms: number): void {
+    this.timed = [];
     this.fx.clear();
     this.damage.clear();
+    this.player.update(1e9);
     this.elapsed = 0;
     this.duration = this.spawnReplay();
     const STEP = 16;
     for (let t = 0; t < ms; t += STEP) {
       const dt = Math.min(STEP, ms - t);
+      this.runTimed(t === 0 ? -1 : this.elapsed, this.elapsed + dt);
       this.elapsed += dt;
       this.fx.update(dt);
       this.damage.update(dt);
@@ -1354,5 +1470,6 @@ function estimatePrototypeMs(proto: SkillFxPrototype): number {
     case 'dotTick': return a.dotTick.durationMs;
     case 'mark': return a.mark.orbitMs;
     case 'shield': return a.shield.durationMs;
+    case 'whirl': return whirlDurationMs(a.whirl, WHIRLWIND.channelTicks ?? 1, WHIRLWIND.channelIntervalMs ?? 0);
   }
 }

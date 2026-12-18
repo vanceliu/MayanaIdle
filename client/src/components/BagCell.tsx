@@ -34,6 +34,8 @@ export interface BagGridItem {
   speedPotionType?: SpeedPotionType;
   /** 增益藥水（`30-items.md` § 30.4a） */
   buffPotionType?: BuffPotionType;
+  /** 幸運藥水（`30-items.md` § 30.4b） */
+  luckyPotion?: boolean;
   cureItemId?: number;
   equipment?: EquipmentInstance;
   /**
@@ -124,7 +126,7 @@ export function BagItemTooltipBody({ item, templates, activeEffects = [], hint }
     );
   }
 
-  if (item.speedPotionType || item.buffPotionType) {
+  if (item.speedPotionType || item.buffPotionType || item.luckyPotion) {
     return (
       <div className="bag-tooltip-content">
         <div className="tooltip-name">{item.name}</div>

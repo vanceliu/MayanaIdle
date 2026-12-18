@@ -2,7 +2,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import '../components/WikiTable.css';
 import { WikiBackLink } from '../components/WikiBackLink';
-import { KEYSTONE_CAP, STAR_CHART_UNLOCK_LEVEL, STAR_SKILL_LEVEL_CAP, starPoints } from '../../models/starChart';
+import { KEYSTONE_CAP, STAR_CHART_UNLOCK_LEVEL, STAR_SKILL_LEVEL_CAP, starPoints, starRefundCostPerPoint } from '../../models/starChart';
 import { RAGE_DECAY_DELAY_MS, RAGE_DECAY_PER_SECOND, RAGE_MAX } from '../../models/rage';
 import { EQUIP_ATTACH_GOLD_COST } from '../../models/equipAttach';
 import { ABILITY_CRYSTAL_COST_PER_TIER } from '../../models/abilityCrystal';
@@ -20,14 +20,16 @@ const WRAP_TEXT = { whiteSpace: 'normal', textAlign: 'left' } as const;
 
 /** Season 1 星盤開放等級（Lv N 共 N − 29 點） */
 const SEASON1_STAR_UNLOCK_LEVEL = 30;
+/** Season 1 洗點費用：每點＝等級 × 此值 */
+const SEASON1_STAR_REFUND_PER_LEVEL = 1000;
 /** Season 2 新增的隨機技能（`07-affix-ability.md` § 7S.5） */
 const NEW_ABILITIES: AbilityType[] = ['momentum', 'crit_frenzy', 'executioner', 'kill_heal', 'riposte'];
 const ROMAN = ['I', 'II', 'III'];
 
 /** 改版資訊列表，新版本加在最前面（`43-wiki-system.md` § 4.15） */
-interface ChangeLog { path: string; version: string; title: string; summary: string }
+interface ChangeLog { version: string; category: string; summary: string }
 const CHANGE_LOGS: ChangeLog[] = [
-  { path: '/wiki/changes/season2', version: '1.0.0', title: 'Season 2', summary: '新職業戰士、星盤全面改版、職業魔法改由星盤取得、隨機技能改版、裝備附著、印記與掉落調整、拍賣場開放、自動天賦跟隨隊長' },
+  { version: '1.0.0', category: 'Season 2', summary: '新職業戰士、星盤全面改版、職業魔法改由星盤取得、隨機技能改版、裝備附著、印記與掉落調整、拍賣場開放、自動天賦跟隨隊長' },
 ];
 
 export function ChangesPage() {
@@ -36,12 +38,12 @@ export function ChangesPage() {
       <h2 className="wiki-page-title">改版資訊</h2>
       <div className="wiki-table-wrap">
         <table className="wiki-table">
-          <thead><tr><th>版本</th><th>名稱</th><th>摘要</th></tr></thead>
+          <thead><tr><th>版本</th><th>分類</th><th>摘要</th></tr></thead>
           <tbody>
             {CHANGE_LOGS.map(log => (
-              <tr key={log.path}>
-                <td>{log.version}</td>
-                <td><Link className="wiki-link" to={log.path}>{log.title}</Link></td>
+              <tr key={log.version}>
+                <td>{log.version in CHANGE_LOG_DETAILS ? <Link className="wiki-link" to={`/wiki/changes/${log.version}`}>{log.version}</Link> : log.version}</td>
+                <td>{log.category}</td>
                 <td style={WRAP_TEXT}>{log.summary}</td>
               </tr>
             ))}
@@ -78,7 +80,7 @@ function season2Sections(): ChangeSection[] {
     ] },
     { title: '新職業：戰士', see: [['/wiki/classes', '職業'], ['/wiki/skills', '技能']], items: [
       '職業 5 → 6，新增戰士；裝備範圍同騎士，可持盾',
-      `沒有 MP，改用怒氣（上限 ${RAGE_MAX}）：被命中依實際傷害佔最大 HP 的比例得怒氣（每 1% 得 3 點），脫離戰鬥 ${RAGE_DECAY_DELAY_MS / 1000} 秒後每秒 −${RAGE_DECAY_PER_SECOND}`,
+      `沒有 MP，改用怒氣（上限 ${RAGE_MAX}）：被命中依實際傷害佔最大 HP 的比例得怒氣（每 1% 得 3 點），${RAGE_DECAY_DELAY_MS / 1000} 秒沒有獲得怒氣就每秒 −${RAGE_DECAY_PER_SECOND}`,
       '不能學基礎魔法；職業魔法 7 招：戰吼、怒擊、旋風斬、嗜血、破甲、斬殺、狂暴',
       '職業盤 Lv30 開放雙持（左右手輪流出手、攻速 +10%）',
       `戰吼為全隊技能：同地圖的隊友拿到施放者版本（含星盤強化與分支）${shoutScale}% 的效果，多個戰吼以最後施放的為準`,
@@ -88,6 +90,7 @@ function season2Sections(): ChangeSection[] {
     { title: '星盤', see: [['/wiki/star-chart', '星盤']], items: [
       `開放等級 Lv${SEASON1_STAR_UNLOCK_LEVEL} → Lv${STAR_CHART_UNLOCK_LEVEL}；Lv100 共 ${s1Points(100)} → ${starPoints(100)} 點；點數只有升級取得`,
       '一張盤 → 共通盤＋職業盤（兩個分頁），兩盤共用點數',
+      `洗點費用每點：等級 × ${SEASON1_STAR_REFUND_PER_LEVEL.toLocaleString()} → 等級 × ${starRefundCostPerPoint(1).toLocaleString()} 金幣`,
       '職業起點不再給主屬性，改為攻擊路、防禦路兩條路線',
       '新增節點數值：攻速、爆擊率、爆擊傷害、治癒量、護盾吸收量、格擋率',
       '新增條件型節點：持某類武器、對帶某減益的目標、對 Boss、對某元素怪、元素傷害、普攻／技能／持續傷害',
@@ -128,7 +131,7 @@ function season2Sections(): ChangeSection[] {
     { title: '鐵匠鋪', see: [['/wiki/crafting', '鐵匠鋪']], items: [
       `新增「裝備附著」（${EQUIP_ATTACH_GOLD_COST.toLocaleString()}G）：用同階、同類、剛好 4 條詞綴的裝備當材料，抽詞綴補進目標的空洞（有幾個空洞抽幾條），Tier 與數值原樣帶過去，材料銷毀`,
       '不可附著：腐化裝備、製作品、擬態品、商店裝、新手裝、T7，以及帶隨機技能或封印詞綴的材料',
-      `隨機技能更換費用 500,000 → ${ABILITY_CRYSTAL_COST_PER_TIER.toLocaleString()} × 裝備階級`,
+      `隨機技能更換費用（× 裝備階級）每階 500,000 → ${ABILITY_CRYSTAL_COST_PER_TIER.toLocaleString()}`,
     ] },
     { title: '掉落', see: [['/wiki/monsters', '怪物']], items: [
       '一般怪裝備掉率加倍：T2／T3 0.05～0.5% → 0.1～1%、T4／T5 0.02～0.1% → 0.04～0.2%、T6 0.02～0.05% → 0.04～0.1%',
@@ -178,9 +181,20 @@ function Season2ChangesPage() {
   );
 }
 
-/** 版本詳細頁（`/wiki/changes/:version`）；未知版本回列表 */
+/** 有詳細頁的版本；不在表內的版本只列在列表、版本號不連結 */
+const CHANGE_LOG_DETAILS: Record<string, () => ReactNode> = {
+  '1.0.0': Season2ChangesPage,
+};
+
+/** 舊網址 → 版本號 */
+const LEGACY_VERSION_PATHS: Record<string, string> = { season2: '1.0.0' };
+
+/** 版本詳細頁（`/wiki/changes/:version`）；舊網址導向版本號網址，未知版本回列表 */
 export function ChangeLogPage() {
   const { version } = useParams();
-  if (version === 'season2') return <Season2ChangesPage />;
+  const Detail = version ? CHANGE_LOG_DETAILS[version] : undefined;
+  if (Detail) return <Detail />;
+  const legacy = version && LEGACY_VERSION_PATHS[version];
+  if (legacy) return <Navigate to={`/wiki/changes/${legacy}`} replace />;
   return <Navigate to="/wiki/changes" replace />;
 }

@@ -14,7 +14,7 @@ import {
 import { getEquipmentInstanceTierColor } from '../../models/equipmentTier';
 import { getEquipIcon, resolveItemIcon } from '../../models/iconMap';
 import { ITEM_DEFINITIONS } from '../../db/seed';
-import { getItemById, isBoundItem } from '../../models/items';
+import { getItemById, isTradeRestricted } from '../../models/items';
 import type { BagItem } from '../../models/bagItem';
 import { getCachedTemplates } from '../../systems/templateSync';
 import {
@@ -33,8 +33,8 @@ type Source = 'bag' | 'personal' | 'shared';
 const SOURCES: readonly Source[] = ['bag', 'personal', 'shared'];
 const SOURCE_LABEL: Record<Source, string> = { bag: '背包', personal: '個人倉庫', shared: '帳號倉庫' };
 
-/** 可當標價的道具：綁角色的除外（§ 57.2） */
-const PRICE_ITEMS = ITEM_DEFINITIONS.filter(i => !i.bound);
+/** 可當標價的道具：綁角色與不可交易的除外（§ 57.2） */
+const PRICE_ITEMS = ITEM_DEFINITIONS.filter(i => !isTradeRestricted(i.id));
 
 function EquipmentLabel({ item }: { item: EquipmentInstance }) {
   const templates = getCachedTemplates();
@@ -269,7 +269,7 @@ function useListingStock() {
     shared: sharedEquipment.filter(e => !e.isStarterGear),
   };
   const amountAt = (source: Source, itemId: number) => materials[source].find(b => b.itemId === itemId)?.amount ?? 0;
-  const itemIds = [...new Set(SOURCES.flatMap(s => materials[s].map(b => b.itemId)))].filter(id => !isBoundItem(id));
+  const itemIds = [...new Set(SOURCES.flatMap(s => materials[s].map(b => b.itemId)))].filter(id => !isTradeRestricted(id));
   const total = (itemId: number) => SOURCES.reduce((n, s) => n + amountAt(s, itemId), 0);
   return { equipment, itemIds, amountAt, total };
 }

@@ -19,7 +19,7 @@ import {
 import {
   drawAura, drawBolt, drawBurst, drawCast, drawCrack, drawDotTick, drawDrop,
   drawEmblem, drawHeal, drawImpact, drawMark, drawNova, drawPillar, drawShield,
-  drawTravel,
+  drawTravel, drawWhirl, whirlDurationMs,
 } from './drawSkillFx';
 
 /** 飛行段的長度下限／上限，與 `Projectile.ts` 同一組數字 */
@@ -78,6 +78,9 @@ export interface SkillFxSpawnOpts {
   shieldKind?: ShieldKind;
   /** `emblem` 的種類 */
   emblemKind?: EmblemKind;
+  /** `whirl` 的引導段數與間隔（技能的 `channelTicks`／`channelIntervalMs`） */
+  ticks?: number;
+  tickMs?: number;
   /**
    * 覆寫設計時長。攻擊間隔壓縮走這裡（§ 48.6.4 同一個道理）——
    * 原型的設計時長是常速手感，不是播放時長。
@@ -120,6 +123,8 @@ interface Instance {
   markKind: MarkKind;
   shieldKind: ShieldKind;
   emblemKind: EmblemKind;
+  ticks: number;
+  tickMs: number;
   elapsed: number;
   duration: number;
   loop: boolean;
@@ -161,6 +166,8 @@ export class SkillFxManager {
       markKind: o.markKind ?? 'stun',
       shieldKind: o.shieldKind ?? 'shield',
       emblemKind: o.emblemKind ?? 'sword',
+      ticks: o.ticks ?? 1,
+      tickMs: o.tickMs ?? 0,
       /* 負的 elapsed ＝ 還在等 delayMs。等待期間 sprite 隱藏，不佔畫面也不吃繪製 */
       elapsed: -(o.delayMs ?? 0),
       duration: resolveDuration(o, dx, dy),
@@ -184,6 +191,11 @@ export class SkillFxManager {
     if (!inst) return;
     inst.g.x = x;
     inst.g.y = y;
+  }
+
+  /** 這個實例還在不在（演完或被收掉都算不在） */
+  isActive(handle: number): boolean {
+    return this.active.some(i => i.handle === handle);
   }
 
   /** 收掉一個常駐標記。找不到就當作已經收過了，不報錯 */
@@ -290,6 +302,9 @@ export class SkillFxManager {
       case 'dotTick':
         drawDotTick(g, SKILL_FX_ART.dotTick, color, t);
         break;
+      case 'whirl':
+        drawWhirl(g, SKILL_FX_ART.whirl, color, t, inst.radiusTiles, inst.ticks, inst.tickMs);
+        break;
     }
   }
 
@@ -340,5 +355,6 @@ function resolveDuration(o: SkillFxSpawnOpts, dx: number, dy: number): number {
     case 'dotTick': return art.dotTick.durationMs;
     case 'mark': return art.mark.orbitMs;
     case 'shield': return art.shield.durationMs;
+    case 'whirl': return whirlDurationMs(art.whirl, o.ticks ?? 1, o.tickMs ?? 0);
   }
 }

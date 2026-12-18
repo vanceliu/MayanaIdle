@@ -56,6 +56,8 @@ export interface DropBonuses {
   affix_drop_mult?: number;
   /** 怪物強化詞綴金幣與經驗倍率（§ 25.12.4），乘在金幣。預設 1 */
   affix_gold_mult?: number;
+  /** 幸運藥水倍率（`30-items.md` § 30.4b），乘在掉寶倍率。預設 1 */
+  lucky_mult?: number;
 }
 
 export const DROP_ROLL_MAX = 1000;
@@ -153,7 +155,7 @@ function getDropRateMultiplier(bonuses?: DropBonuses): number {
 }
 
 function getDropRateMultiplierWithoutPressure(bonuses?: DropBonuses): number {
-  return (1 + (bonuses?.drop_rate ?? 0) / 100) * rates.drop * (bonuses?.affix_drop_mult ?? 1);
+  return (1 + (bonuses?.drop_rate ?? 0) / 100) * rates.drop * (bonuses?.affix_drop_mult ?? 1) * (bonuses?.lucky_mult ?? 1);
 }
 
 /** 金幣**不吃** `pressure_mult`（`26-spawn-pressure.md` § 26.3）；全域倍率在 `settleGoldDrop` */

@@ -8,7 +8,7 @@ import type { EquipmentInstance, EquipSlot } from '../../client/src/models/equip
 import type { Mail } from '../../client/src/models/mailbox';
 import type { BagItemType } from '../../client/src/models/bagItem';
 import { getBagItemAmount, isPositiveCount } from '../../client/src/models/bagItem';
-import { getItemById, isBoundItem } from '../../client/src/models/items';
+import { getItemById, isBoundItem, isTradeRestricted } from '../../client/src/models/items';
 import {
   AUCTION_LISTING_FEE, AUCTION_MAX_LISTINGS, AUCTION_PAGE_SIZE, AUCTION_SOLD_OUT_MESSAGE,
   auctionMailKey, auctionMailTitle, compareAuctionListings, listingMailItems,
@@ -53,7 +53,7 @@ function asRecord(raw: unknown): Record<string, unknown> {
 }
 
 function isTradableItem(itemId: unknown): itemId is number {
-  return Number.isSafeInteger(itemId) && !!getItemById(itemId as number) && !isBoundItem(itemId as number);
+  return Number.isSafeInteger(itemId) && !!getItemById(itemId as number) && !isTradeRestricted(itemId as number);
 }
 
 /** client 送來的內容一律重新檢查（`97-selfhosted-server.md` § 97.2 參數驗證） */
@@ -72,6 +72,7 @@ function parseListInput(raw: unknown): AuctionListInput {
   if (v.kind === 'equipment' && isPositiveCount(v.equipmentId)) return { kind: 'equipment', equipmentId: v.equipmentId, price };
   if (v.kind === 'item') {
     if (Number.isSafeInteger(v.itemId) && isBoundItem(v.itemId as number)) throw new AuctionError('bound', '綁定角色的道具不可上架');
+    if (Number.isSafeInteger(v.itemId) && isTradeRestricted(v.itemId as number)) throw new AuctionError('no_trade', '不可交易的道具不可上架');
     if (isTradableItem(v.itemId) && isPositiveCount(v.amount)) return { kind: 'item', itemId: v.itemId, amount: v.amount, price };
   }
   throw new AuctionError('bad_listing', '上架內容不正確');

@@ -101,7 +101,7 @@ export function ChatPanelContent() {
           </div>
         )}
         {shown.map(m => (
-          <div key={m.id} className={`log-entry chat-line chat-${m.channel}${whisperDirection(m, myId)}${m.from.characterId === myId ? ' is-mine' : ''}`}>
+          <div key={`${m.at}-${m.id}`} className={`log-entry chat-line chat-${m.channel}${whisperDirection(m, myId)}${m.from.characterId === myId ? ' is-mine' : ''}`}>
             <span className="chat-channel">[{CHAT_CHANNEL_LABELS[m.channel]}]</span>
             <button
               className="chat-name chat-name-btn"

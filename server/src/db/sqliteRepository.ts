@@ -356,6 +356,15 @@ export class SqliteRepository implements GameRepository {
     const row = this.db.prepare('SELECT version FROM mail_purge WHERE character_id = ?').get(characterId) as { version: string } | undefined;
     return row?.version ?? null;
   }
+  async listAccountMailKeys(userId: number) {
+    const rows = this.db.prepare('SELECT key FROM account_mail_keys WHERE user_id = ?').all(userId) as { key: string }[];
+    return rows.map(r => r.key);
+  }
+  async addAccountMailKey(userId: number, key: string) {
+    return this.gate.write(() => {
+      this.db.prepare('INSERT OR IGNORE INTO account_mail_keys (user_id, key, sent_at) VALUES (?, ?, ?)').run(userId, key, Date.now());
+    });
+  }
   async setMailPurgeVersion(characterId: number, version: string) {
     return this.gate.write(() => {
       this.db.prepare('INSERT INTO mail_purge (character_id, version) VALUES (?, ?) ON CONFLICT(character_id) DO UPDATE SET version = excluded.version').run(characterId, version);

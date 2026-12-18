@@ -31,7 +31,7 @@ import { tickCombat, resetCombat, loadAreaTemplates, type CombatVisual } from '.
 import { defaultSession } from '../stores/session';
 import { getEquippedWeapon } from '../systems/combat';
 import {
-  isPawnWeaponType, weaponAimFromDelta, weaponPlaybackMs, WEAPON_ART,
+  isPawnWeaponType, spinWeaponMotion, weaponAimFromDelta, weaponPlaybackMs, WEAPON_ART,
 } from '../pixi/entities/pawn/weaponGeometry';
 import { castProgress } from '../systems/monsterCombatFSM';
 import type { MapMonster } from '../stores/mapMonsterStore';
@@ -43,9 +43,10 @@ import {
   monsterAxeColor, monsterGemColor, monsterWeaponMaterial, monsterWeaponMuzzle, monsterWeaponStrikeMs,
 } from '../pixi/entities/monster/monsterWeapon';
 import {
-  HIT_LIFT, DASH_ART, dashTotalMs, playSkillFx, resolveAttackFxContext,
+  HIT_LIFT, DASH_ART, LEAP_DASH_ART, dashTotalMs, playSkillFx, resolveAttackFxContext,
   resolveMonsterAttackFxPlan, resolveMuzzleOffset, resolvePlayerAttackFxPlan,
   resolveAuraColor, resolveSkillFxPlan, resolveStatusTint, StatusMarkTracker,
+  SKILL_FX_ART, WhirlTracker,
   type SkillFxPlan, type SkillFxTarget, type StatusFxTarget,
 } from '../pixi/ui/skillFx';
 import { clearSelfCastFx, drainSelfCastFx } from '../systems/selfCastFx';
@@ -86,6 +87,7 @@ export function PixiGame() {
   const hudPublishTimerRef = useRef(0);
   /** 暈眩標記是常駐原型，要記住誰身上已經有一個（§ 48.8.3） */
   const statusMarksRef = useRef(new StatusMarkTracker());
+  const whirlsRef = useRef(new WhirlTracker());
 
   // Initialize PixiJS
   useEffect(() => {
@@ -153,7 +155,7 @@ export function PixiGame() {
           if (isOnline() && !isTrainingSandbox()) {
             alpha = Math.min(1, (performance.now() - mirrorLastTickAt()) / TICK_MS);
             syncTeammates(usePartyStore.getState().teammates, map, scene!, teammateMapRef.current, delta, alpha);
-            renderCombatVisuals(drainMirrorVisuals(), scene!.effectLayer, playerEntityRef.current, monsterMapRef.current, teammateMapRef.current);
+            renderCombatVisuals(drainMirrorVisuals(), scene!.effectLayer, playerEntityRef.current, monsterMapRef.current, teammateMapRef.current, whirlsRef.current);
             for (const [id, entity] of monsterMapRef.current) {
               entity.updateCast(mirrorCastProgress(id) ?? 0);
             }
@@ -163,7 +165,7 @@ export function PixiGame() {
 
             // 2. ARPG combat：模擬在 session，演出由回傳的 CombatVisual 畫
             const visuals = tickCombat(delta);
-            renderCombatVisuals(visuals, scene!.effectLayer, playerEntityRef.current, monsterMapRef.current, teammateMapRef.current);
+            renderCombatVisuals(visuals, scene!.effectLayer, playerEntityRef.current, monsterMapRef.current, teammateMapRef.current, whirlsRef.current);
             for (const [id, m] of defaultSession.combat.engine.monsters) {
               monsterMapRef.current.get(id)?.updateCast(castProgress(m.combatCtx));
             }
@@ -195,6 +197,14 @@ export function PixiGame() {
 
         /* 常駐腳本放的 buff／治癒在 store 那一層，只能靠佇列傳過來（線上模式由 server 以 `self_cast` 推送） */
         if (!isOnline() || isTrainingSandbox()) drainSelfCastFxInto(scene!.effectLayer, map, playerPos);
+
+        /* 旋風斬刃光跟著施法者；引導中斷就收掉（§ 48.7.9） */
+        whirlsRef.current.sync(scene!.effectLayer.skillFx, performance.now(), memberId => {
+          const entity = memberId === 0 || memberId === useGameStore.getState().character?.id
+            ? playerEntityRef.current
+            : teammateMapRef.current.get(memberId);
+          return entity ? { x: entity.container.x, y: entity.container.y } : null;
+        });
 
         /* 染色與暈眩標記跟著 debuff 存續，所以每幀對一次帳（§ 48.8.2、§ 48.8.3） */
         syncStatusFx(
@@ -293,6 +303,7 @@ export function PixiGame() {
        * 標記就永遠不會再出現（而且不會報錯）。
        */
       statusMarksRef.current.clear(sceneRef.current.effectLayer.skillFx);
+      whirlsRef.current.clear(sceneRef.current.effectLayer.skillFx);
       /* 還沒演的自身技能是上一張地圖的事，丟掉 */
       clearSelfCastFx();
       monsterMapRef.current.forEach(m => {
@@ -629,6 +640,10 @@ function playPlayerAttackFx(o: {
   attackIntervalMs: number;
   /** 突進技能等位移演完才出手（`48-vfx.md` § 48.7.8） */
   startDelayMs?: number;
+  /** 旋風斬刃光（§ 48.7.9）：第 1 下起動、之後每下續命 */
+  whirls: WhirlTracker;
+  memberId: number;
+  channelTick: boolean;
 }): void {
   const { effectLayer, map, playerPos, result } = o;
   const fx = effectLayer.skillFx;
@@ -646,6 +661,31 @@ function playPlayerAttackFx(o: {
     playSelfCastFxAt(effectLayer, plan, from, result.healAmount ?? 0);
     return;
   }
+
+  if (plan.landing === 'whirl' && skill) {
+    const tickMs = skill.channelIntervalMs ?? 0;
+    if (o.channelTick) {
+      o.whirls.tick(o.memberId, performance.now());
+    } else {
+      const handle = fx.spawn({
+        prototype: 'whirl', x: from.sx, y: from.sy, color: plan.color,
+        radiusTiles: plan.radiusTiles, ticks: skill.channelTicks ?? 1, tickMs,
+      });
+      o.whirls.start(fx, o.memberId, handle, tickMs, performance.now());
+    }
+  }
+  /** 旋風斬每一下的武器轉圈；`weaponTurns` 為 0 時照一般揮擊 */
+  const spinWeapon = (): void => {
+    if (!o.player || !isPawnWeaponType(o.weaponType)) return;
+    const art = SKILL_FX_ART.whirl;
+    const base = WEAPON_ART[o.weaponType].motion;
+    o.player.playAttack(playerPos, { x: playerPos.x + 1, y: playerPos.y }, {
+      type: o.weaponType,
+      material: o.weaponMaterial,
+      attackIntervalMs: Math.max(o.attackIntervalMs, art.weaponSpinMs * 2),
+      ...(art.weaponTurns > 0 ? { motion: spinWeaponMotion(base, art.weaponTurns, art.weaponSpinMs) } : {}),
+    });
+  };
 
   /*
    * 命中點各一個。座標來自演出事件（判定當下抄下來的），**不可回頭查 store** ——
@@ -703,7 +743,10 @@ function playPlayerAttackFx(o: {
       }),
     });
   }
-  if (!firstTarget) return;
+  if (!firstTarget) {
+    if (plan.landing === 'whirl') spinWeapon();
+    return;
+  }
 
   /*
    * 吸血與魔力奪取回的血演在自己身上（§ 48.7 的 `heal` 原型）——
@@ -738,7 +781,11 @@ function playPlayerAttackFx(o: {
     targets,
     speed: PLAYER_PROJECTILE_SPEED,
     startDelayMs: o.startDelayMs,
-    onWeaponAction: () => {
+    onWeaponAction: kind => {
+      if (kind === 'spin') {
+        spinWeapon();
+        return;
+      }
       if (!o.player || !isPawnWeaponType(shownWeapon)) return;
       o.player.playAttack(playerPos, target, {
         type: shownWeapon,
@@ -787,6 +834,7 @@ function renderCombatVisuals(
   player: PlayerEntity | null,
   monsterEntities: Map<string, MonsterEntity>,
   teammates: Map<number, PlayerEntity>,
+  whirls: WhirlTracker,
 ): void {
   if (visuals.length === 0) return;
   const map = useMapControlStore.getState().currentMap;
@@ -807,8 +855,8 @@ function renderCombatVisuals(
       case 'dash': {
         const from = mapPositionToScreen(map, v.from);
         const to = mapPositionToScreen(map, v.to);
-        actor.entity?.playDash(from.sx - to.sx, from.sy - to.sy);
-        dashDelayMs.set(v.memberId, dashTotalMs(DASH_ART));
+        actor.entity?.playDash(from.sx - to.sx, from.sy - to.sy, v.leap ?? false);
+        dashDelayMs.set(v.memberId, dashTotalMs(v.leap ? LEAP_DASH_ART : DASH_ART));
         break;
       }
       case 'player_attack': {
@@ -827,6 +875,9 @@ function renderCombatVisuals(
           activeEffects: gs.activeEffects,
           attackIntervalMs: v.attackIntervalMs,
           startDelayMs: dashDelayMs.get(v.memberId),
+          whirls,
+          memberId: v.memberId,
+          channelTick: v.channelTick ?? false,
         });
         break;
       }

@@ -8,6 +8,14 @@ export interface UserEntry {
   createdAt: number;
 }
 
+/** 帳號層級信件的寄送紀錄（`52-mailbox.md` § 52.2.5）；(userId, key) 唯一 */
+export interface AccountMailKeyEntry {
+  id?: number;
+  userId: number;
+  key: string;
+  sentAt: number;
+}
+
 export interface WarehouseEntry {
   id?: number;
   userId: number;

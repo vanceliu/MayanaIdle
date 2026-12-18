@@ -398,11 +398,11 @@ interface PlayerDotEffect {
   （城鎮不另做 canvas，`.town-view` 左側讓出欄位寬度）
 - **組件**：`<BuffBar>`
 - **滑鼠事件**：容器 `pointer-events: none`（不擋地圖點擊移動），icon 自身開啟 hover
-- **顯示方式**：直向兩欄，依序排回鍋加倍（§ 24.8.6）→ buff → debuff（§ 24.8.2），第一欄排滿換第二欄
+- **顯示方式**：直向兩欄，依序排回鍋加倍（§ 24.8.6）→ 幸運藥水（§ 24.8.7）→ buff → debuff（§ 24.8.2），第一欄排滿換第二欄
   - 每欄格數不固定：從 BuffBar 上緣往下排到界線為止，至少 1 格
     - 界線：戰鬥紀錄與兩欄的橫向範圍重疊、且在 BuffBar 下方時，取戰鬥紀錄上緣；否則取下方 HUD 帶上緣
     - 量測在 BuffBar 每秒重繪時進行（`useBuffRowsPerColumn`）；量不到時單欄全部顯示
-  - 兩欄都排滿時，最後一格改成 `+N`（N＝沒顯示的個數，回鍋加倍／buff／debuff 合計）
+  - 兩欄都排滿時，最後一格改成 `+N`（N＝沒顯示的個數，回鍋加倍／幸運藥水／buff／debuff 合計）
   - icon 尺寸（`BUFF_ICON_SIZE`／`BUFF_ICON_SIZE_MOBILE` 與 `.buff-icon` 寬度要一起改）：
 
     | 版面 | icon | 外框 | 秒數字級 | 格間距 |
@@ -501,6 +501,17 @@ interface PlayerDotEffect {
   —— 存量每 10 秒落帳一次，直接顯示 `restedExpMs` 會每 10 秒跳一次
 - **時間格式**：與 buff 共用，但存量以小時計，≥60 分時顯示 `H:MM:SS`
 - **Tooltip**：狀態名稱、倍率、剩餘時間、累積規則一句話
+
+### 24.8.7 幸運藥水倒數
+
+規格見 `30-items.md` § 30.4b。與回鍋加倍同樣是存量制角色欄位（`luckyPotionMs`），**不進 `activeEffects`**。
+
+- **位置**：BuffBar 內，排在回鍋加倍之後、buff 之前（§ 24.8.1）
+- **顯示方式**：圖示 `items/bubbling-flask` ＋ 下方倒數，存量為 0 時不顯示
+- **框色**：綠色 `#22C55E`
+- **倒數來源**：`luckyPotionMs` 扣掉「距上次落帳經過的時間」（同 § 24.8.6）
+- **時間格式**：≥60 分時顯示 `H:MM:SS`
+- **Tooltip**：「幸運」、掉寶倍率 ×2、剩餘時間、來源: 幸運藥水
 
 ## 24.9 效果上限
 

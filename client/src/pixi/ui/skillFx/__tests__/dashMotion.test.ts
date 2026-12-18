@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  DASH_ART, dashAfterimages, dashFrame, dashOffset, dashRemaining, dashTotalMs, type DashArt,
+  DASH_ART, LEAP_DASH_ART, dashAfterimages, dashFrame, dashOffset, dashRemaining, dashTotalMs, type DashArt,
 } from '../geometry';
 
 const ART: DashArt = { ...DASH_ART, windupMs: 50, travelMs: 100, windupPullPx: 4, hopPx: 10, afterimageCount: 3, afterimageGapMs: 20 };
@@ -70,5 +70,14 @@ describe('dashAfterimages', () => {
       expect(list[i].elapsedMs).toBeLessThan(list[i - 1].elapsedMs);
       expect(list[i].alpha).toBeLessThan(list[i - 1].alpha);
     }
+  });
+});
+
+describe('躍擊（斬殺）', () => {
+  it('突進貼地、躍擊路程中離地，到點落回地面', () => {
+    const mid = (art: DashArt) => art.windupMs + art.travelMs / 3;
+    expect(dashFrame(mid(DASH_ART), DASH_ART).liftPx).toBe(0);
+    expect(dashFrame(mid(LEAP_DASH_ART), LEAP_DASH_ART).liftPx).toBeGreaterThan(0);
+    expect(dashFrame(dashTotalMs(LEAP_DASH_ART), LEAP_DASH_ART).liftPx).toBe(0);
   });
 });

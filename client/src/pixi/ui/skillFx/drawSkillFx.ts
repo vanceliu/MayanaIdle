@@ -22,7 +22,7 @@ import {
   type CrackParams, type DotTickParams, type PillarParams,
   type DropParams, type EmblemKind, type EmblemParams, type HealParams,
   type ImpactParams, type MarkKind, type MarkParams, type NovaParams,
-  type ShieldKind, type ShieldParams, type TravelParams,
+  type ShieldKind, type ShieldParams, type TravelParams, type WhirlParams,
 } from './geometry';
 
 /** 地面上的圈一律 2:1 橢圓（§ 48.7.5） */
@@ -400,6 +400,79 @@ export function drawNova(
     groundRing(g, 0, 0, maxR * k, p.ringW * 0.35, lighten(color, p.light), ra * 0.9);
   }
   g.circle(0, 0, p.flashR * (1 - easeOutCubic(t) * 0.8)).fill({ color, alpha: fadeAfter(t, 0.1) });
+}
+
+/** 刃光切成幾段畫：段數少會看得出折線，多了只是多畫 */
+const WHIRL_BLADE_SEGMENTS = 14;
+
+/** 引導旋轉斬的總長：最後一下的時點加上收尾 */
+export function whirlDurationMs(p: WhirlParams, ticks: number, tickMs: number): number {
+  return Math.max(0, ticks - 1) * tickMs + Math.max(p.tailMs, p.pulseMs, p.fadeMs);
+}
+
+/**
+ * 引導旋轉斬。錨點＝角色腳下。
+ *
+ * 三層：判定範圍的地面環、繞著角色轉的刃光（外圈＋內圈）、每一下命中的衝擊波。
+ * 刃光順時針轉，頭亮尾淡；最後一下之後再轉 `fadeMs` 才收掉。
+ */
+export function drawWhirl(
+  g: Graphics, p: WhirlParams, color: number, t: number,
+  radiusTiles: number, ticks: number, tickMs: number,
+): void {
+  const totalMs = whirlDurationMs(p, ticks, tickMs);
+  const ms = t * totalMs;
+  const spinEnd = Math.max(0, ticks - 1) * tickMs + p.fadeMs;
+  const env = clamp01(ms / p.fadeMs) * (ms < spinEnd ? 1 : 1 - clamp01((ms - spinEnd) / p.fadeMs));
+  const light = lighten(color, p.light);
+
+  if (p.floorAlpha > 0) groundRing(g, 0, 0, radiusTiles, p.floorW, color, p.floorAlpha * env);
+
+  if (env > 0) {
+    const outer = tilesToGroundRadius(radiusTiles * p.radiusMul);
+    const head = (ms / 1000) * p.rps * Math.PI * 2;
+    const arc = (p.arcDeg * Math.PI) / 180;
+    const rings = p.innerRatio > 0 ? [1, p.innerRatio] : [1];
+    rings.forEach((scale, ring) => {
+      const rx = outer.rx * scale;
+      const ry = outer.ry * scale;
+      /* 內圈錯開半個間隔，兩圈的刃光才不會疊在同一個角度 */
+      const offset = ring === 0 ? 0 : Math.PI / Math.max(1, p.blades);
+      const ringAlpha = p.bladeAlpha * env * (ring === 0 ? 1 : 0.7);
+      for (let b = 0; b < p.blades; b++) {
+        const a0 = head + offset + (b * Math.PI * 2) / p.blades;
+        for (let i = 0; i < WHIRL_BLADE_SEGMENTS; i++) {
+          const u0 = i / WHIRL_BLADE_SEGMENTS;
+          const u1 = (i + 1) / WHIRL_BLADE_SEGMENTS;
+          const x0 = Math.cos(a0 - arc * u0) * rx;
+          const y0 = Math.sin(a0 - arc * u0) * ry - p.lift;
+          const x1 = Math.cos(a0 - arc * u1) * rx;
+          const y1 = Math.sin(a0 - arc * u1) * ry - p.lift;
+          const fade = 1 - u0;
+          g.moveTo(x0, y0).lineTo(x1, y1).stroke({
+            width: Math.max(0.6, p.bladeW * scale * fade),
+            color: i < 2 ? light : color,
+            alpha: ringAlpha * fade,
+            cap: 'round',
+          });
+        }
+      }
+    });
+  }
+
+  for (let k = 0; k < ticks; k++) {
+    const u = (ms - k * tickMs) / p.pulseMs;
+    if (u <= 0 || u >= 1) continue;
+    const maxR = radiusTiles * p.pulseRadiusMul;
+    for (let i = 0; i < p.pulseRings; i++) {
+      const tt = (u - i * p.pulseRingDelay) / (1 - i * p.pulseRingDelay);
+      if (tt <= 0) continue;
+      const ra = fadeAfter(tt, 0.2) * (1 - i * 0.22);
+      groundRing(g, 0, 0, maxR * easeOutCubic(tt), p.pulseW, color, ra);
+      groundRing(g, 0, 0, maxR * easeOutCubic(tt), p.pulseW * 0.35, light, ra * 0.9);
+    }
+    g.circle(0, -p.lift, p.pulseFlashR * (1 - easeOutCubic(u) * 0.8)).fill({ color: light, alpha: fadeAfter(u, 0.1) });
+  }
 }
 
 /**

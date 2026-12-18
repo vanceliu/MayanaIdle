@@ -125,6 +125,11 @@ describe('戰士技能延伸（等級 III）', () => {
 
   it('斬殺：原支門檻 40%；怒氣分支消耗全部（至少 30），不看目標 HP', () => {
     expect(resolved('execute', line(5, 'o')).executeBelowHpPercent).toBe(40);
+    /* 斬殺是躍擊：三條線都保留突進與 8 格射程 */
+    for (const l of [line(5, 'o'), line(5, 'branch'), line(5, 'rage')]) {
+      expect([resolved('execute', l).dash, resolved('execute', l).range]).toEqual([true, 8]);
+      expect(resolved('execute', l).description).toContain('躍至目標相鄰格後斬擊');
+    }
     const rage = resolved('execute', line(5, 'rage'));
     expect([rage.rageCostAll, rage.rageMin, rage.rageDamagePerPoint, rage.executeBelowHpPercent]).toEqual([true, 30, 1, undefined]);
   });

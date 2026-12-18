@@ -11,7 +11,7 @@ export {
   tilesToGroundRadius, lighten,
   hitShakeOffset,
   HIT_REACTION_ART, hitFlashAlpha, deathFadeState,
-  DASH_ART, dashTotalMs, dashRemaining, dashFrame, dashOffset, dashAfterimages,
+  DASH_ART, LEAP_DASH_ART, dashTotalMs, dashRemaining, dashFrame, dashOffset, dashAfterimages,
 } from './geometry';
 export type {
   SkillFxPrototype, SkillFxArt, MarkKind, ShieldKind, EmblemKind,
@@ -38,9 +38,10 @@ export {
 export type { SkillFxSpawnOpts } from './SkillFxManager';
 
 export { playSkillFx } from './playSkillFx';
+export { WhirlTracker } from './whirlTracker';
 export type { PlaySkillFxOpts, SkillFxTarget } from './playSkillFx';
 
-export { drawProjectileHead } from './drawSkillFx';
+export { drawProjectileHead, whirlDurationMs } from './drawSkillFx';
 
 export {
   HIT_LIFT,

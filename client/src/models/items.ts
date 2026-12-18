@@ -21,6 +21,8 @@ export interface ItemDefinition {
   shortName?: string;
   /** 綁角色：不可交易、不可存倉庫（`55-arena.md` § 55.8） */
   bound?: true;
+  /** 不可交易：不可交易、拍賣、放公會倉庫；可存個人／帳號倉庫（`30-items.md` § 30.4b） */
+  noTrade?: true;
   healMin?: number;
   healMax?: number;
   cooldown?: number;
@@ -79,4 +81,10 @@ export function getItemBuyPrice(name: string): number {
 /** 綁角色的道具（`55-arena.md` § 55.8） */
 export function isBoundItem(itemId: number): boolean {
   return !!getItemById(itemId)?.bound;
+}
+
+/** 不能轉給別人的道具：綁角色或不可交易（交易、拍賣、公會倉庫共用） */
+export function isTradeRestricted(itemId: number): boolean {
+  const def = getItemById(itemId);
+  return !!def?.bound || !!def?.noTrade;
 }

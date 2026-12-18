@@ -13,7 +13,7 @@ import {
 } from './protocol';
 import { FIELD_ENCODING, applyAppend, fromMonsterWire } from './syncCodec';
 import type { MapMonster } from '../stores/mapMonsterStore';
-import { useChatStore } from '../stores/chatStore';
+import { removeStoredChatLog, useChatStore } from '../stores/chatStore';
 import { useNoticeStore } from '../stores/noticeStore';
 import '../stores/guildStore';
 import '../stores/auctionStore';
@@ -160,7 +160,10 @@ const SPECIAL_GAME_ACTIONS: Record<string, (conn: GameConnection, args: unknown[
   loadCharacter: () => undefined,
   loadCharacterList: conn => conn.send({ t: 'characters' }),
   selectCharacter: (conn, [id]) => conn.send({ t: 'select_character', id: id as number }),
-  deleteCharacter: (conn, [id]) => conn.send({ t: 'delete_character', id: id as number }),
+  deleteCharacter: (conn, [id]) => {
+    removeStoredChatLog(id as number);
+    conn.send({ t: 'delete_character', id: id as number });
+  },
   createCharacter: (conn, [name, className, bonusAttrs, appearance]) =>
     conn.send({ t: 'create_character', name: name as string, className: className as string, bonusAttrs: bonusAttrs as Record<string, number>, appearance }),
   logout: conn => conn.send({ t: 'leave_character' }),
@@ -214,5 +217,9 @@ export function installOnlineProxies(conn: GameConnection): void {
   // 聊天：送出走 RPC，收訊由 `applyServerMessage` 進 chatStore
   const chat = useChatStore as unknown as StoreApi<Record<string, unknown>>;
   chat.setState({ send: (channel: unknown, text: unknown, target?: unknown) => conn.rpc('chat', 'send', [channel, text, target]) });
+  // 聊天紀錄跟著目前角色讀回與寫入（§ 97.7.2）
+  const bindChat = () => useChatStore.getState().bindCharacter(defaultSession.game.getState().character?.id ?? null);
+  bindChat();
+  defaultSession.game.subscribe(bindChat);
   captureRemoteActions();
 }

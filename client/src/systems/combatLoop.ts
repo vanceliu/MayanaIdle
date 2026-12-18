@@ -79,7 +79,7 @@ export { createCombatState };
 export type CombatVisual =
   | { kind: 'face'; memberId: number; target: Position }
   /** 突進／後退位移（`48-vfx.md` § 48.7.8）：判定已在 `to`，畫面從 `from` 演過去 */
-  | { kind: 'dash'; memberId: number; from: Position; to: Position }
+  | { kind: 'dash'; memberId: number; from: Position; to: Position; leap?: boolean }
   | {
       kind: 'player_attack';
       memberId: number;
@@ -95,6 +95,8 @@ export type CombatVisual =
        */
       targetPositions: Record<string, Position>;
       attackIntervalMs: number;
+      /** 引導技第 2 下以後（`23-class-magic.md` § 23.9 旋風斬）；第 1 下為 undefined */
+      channelTick?: boolean;
     }
   | {
       kind: 'monster_attack';
@@ -514,6 +516,7 @@ function resolvePlayerStrike(o: {
     playerPos: attackerPos,
     targetPositions,
     attackIntervalMs: getPlayerAttackInterval(allGear, activeEffects, character),
+    ...(event.channelTick ? { channelTick: true } : {}),
   });
 
   for (const heal of result.partyHeals ?? []) visuals.push({ kind: 'heal', memberId: heal.memberId, amount: heal.healed });
@@ -701,7 +704,7 @@ export function tickMemberCombat(deltaMs: number, session: Session): CombatVisua
         let attackerPos = playerPos;
         if (event.dashTo) {
           applyDash(session, memberId, event.dashTo);
-          visuals.push({ kind: 'dash', memberId, from: playerPos, to: event.dashTo });
+          visuals.push({ kind: 'dash', memberId, from: playerPos, to: event.dashTo, ...(event.skill?.dashLeap ? { leap: true } : {}) });
           attackerPos = event.dashTo;
         }
 

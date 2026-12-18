@@ -13,8 +13,7 @@ export const LEGACY_RESET_VERSION = 15;
 export const SEASON2_RESET_VERSION = 18;
 /** 會清檔的 schema 版本 */
 export const SEASON_RESET_VERSIONS: readonly number[] = [LEGACY_RESET_VERSION, SEASON2_RESET_VERSION];
-/** 當季編號；建角寫入 `characters.season_id` */
-export const CURRENT_SEASON = 2;
+export { CURRENT_SEASON } from '../../../client/src/models/legacyArchive';
 
 /** 從 `schemaBefore` 遷移到 `latest` 之間會不會清檔（清檔前要備份） */
 export function needsResetBackup(schemaBefore: number, latest: number): boolean {

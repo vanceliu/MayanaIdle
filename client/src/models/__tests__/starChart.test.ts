@@ -58,7 +58,7 @@ describe('點數（§ 56.1）', () => {
   });
 
   it('洗點每點＝等級 × 1000', () => {
-    expect(starRefundCostPerPoint(75)).toBe(75000);
+    expect(starRefundCostPerPoint(75)).toBe(15000);
   });
 
   it('未點點數：未滿 Lv10 為 0；起點算已點', () => {

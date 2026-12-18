@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { ITEM_DEFINITIONS } from '../../db/seed';
 import { useDropSourceForItem, useRegions, getAreaDisplayName, getAreaDropRateText, getDropRate } from '../hooks/useWikiData';
 import { BUFF_POTION_BOSS_DROP_VALUE, BUFF_POTION_ITEM_IDS } from '../../models/buffPotion';
+import { ACCOUNT_REWARDS } from '../../db/seed/accountRewards';
 import { DROP_TABLE_SEEDS, BOSS_DROP_TABLE_SEEDS, MONSTER_SEEDS } from '../../db/seed';
 import { monsterRank } from '../../models/monster';
 import { MONSTER_RANK_LABEL } from '../monsterRankMark';
@@ -195,6 +196,7 @@ function ItemDetail({ name }: { name: string }) {
   }, [regions]);
   const dropAreas = useMemo(() => new Set(dropSources.map(d => d.area)), [dropSources]);
   const isAllAreas = dropSources.length > 0 && [...nonTownAreas].every(a => dropAreas.has(a));
+  const accountRewardSources = ACCOUNT_REWARDS.filter(r => r.items.some(i => i.type === 'item' && i.itemId === item?.id));
 
   if (!item) {
     return <p className="wiki-empty">找不到道具：{name}</p>;
@@ -277,6 +279,12 @@ function ItemDetail({ name }: { name: string }) {
         </p>
       )}
 
+      {accountRewardSources.map(r => (
+        <p key={r.id} style={{ color: 'var(--text-secondary)', marginBottom: 12 }}>
+          信箱：{r.title}（擁有 Season {r.legacySeason} 角色的帳號限領一次）
+        </p>
+      ))}
+
       {isAllAreas ? (
         <p style={{ color: 'var(--text-secondary)', marginBottom: 12 }}>
           怪物掉落：所有區域怪物皆可掉落（{getDropRate(dropSources[0].dropValue)}）
@@ -310,7 +318,7 @@ function ItemDetail({ name }: { name: string }) {
           </div>
         </>
       ) : (
-        !item.buyPrice && bossDropSources.length === 0 && <p style={{ color: 'var(--text-dim)' }}>無掉落資料（可能為任務獎勵或特殊取得）</p>
+        !item.buyPrice && bossDropSources.length === 0 && accountRewardSources.length === 0 && <p style={{ color: 'var(--text-dim)' }}>無掉落資料（可能為任務獎勵或特殊取得）</p>
       )}
 
       {bossDropSources.length > 0 && (

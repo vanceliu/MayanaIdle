@@ -6199,6 +6199,24 @@ button.active {
   color: #F59E0B;
 }
 
+/* § 24.8.7 幸運藥水倒數：綠框 */
+.buff-icon.is-lucky .game-icon {
+  border: 1px solid #22C55E;
+  border-radius: var(--radius-sm);
+  box-sizing: content-box;
+  color: #22C55E;
+}
+
+.buff-icon.is-lucky {
+  width: auto;
+  min-width: 44px;
+  padding-inline: 5px;
+}
+
+.buff-tooltip-name.lucky {
+  color: #22C55E;
+}
+
 .buff-timer {
   font-size: var(--fs-sm);
   color: var(--text-secondary);
@@ -7680,7 +7698,8 @@ button.active {
     width: 36px;
   }
 
-  .buff-icon.is-rested {
+  .buff-icon.is-rested,
+  .buff-icon.is-lucky {
     min-width: 36px;
   }
 

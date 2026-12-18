@@ -311,6 +311,32 @@ export interface WeaponMotionCfg {
   push: number;
   /** 第二把慢多久出手（0~1，dual 用）。0 = 兩把同時，看起來像一把 */
   handDelay: number;
+  /** 揮擊段等速前進（旋轉斬）；預設加速揮下 */
+  steady?: boolean;
+  /** 武器畫在角色上下層跟著當下角度換（轉整圈時要繞到身後）；預設由揮擊方向決定一次 */
+  followDepth?: boolean;
+}
+
+/**
+ * 旋轉斬的武器動作：沿用該武器的造型，弧線改成繞身體 `turns` 圈、等速、深度跟著角度。
+ * 一下（引導一段）播一次。
+ */
+export function spinWeaponMotion(base: WeaponMotionCfg, turns: number, durationMs: number): WeaponMotionCfg {
+  return {
+    ...base,
+    motion: 'swing',
+    durationMs,
+    arcFrom: 0,
+    arcTo: -360 * turns,
+    pre: 0,
+    over: 0,
+    reach: 0,
+    tWindup: 0.04,
+    tStrike: 0.96,
+    tRecover: 0.96,
+    steady: true,
+    followDepth: true,
+  };
 }
 
 /**
@@ -905,7 +931,7 @@ export function weaponPose(
    */
   const f =
     tt < tWindup ? lerp(-cfg.pre, 0, easeOut(seg(tt, 0, tWindup)))
-    : tt < tStrike ? lerp(0, 1, easeIn(seg(tt, tWindup, tStrike)))
+    : tt < tStrike ? lerp(0, 1, cfg.steady ? seg(tt, tWindup, tStrike) : easeIn(seg(tt, tWindup, tStrike)))
     : lerp(1, 1 + cfg.over, easeOut(seg(tt, tStrike, 1)));
 
   /* 第二把把旋轉方向反過來，兩把才交叉 */

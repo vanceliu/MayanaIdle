@@ -1,5 +1,5 @@
 import type { PlayerAttackEvent, MonsterAttackEvent } from './arpgEngine';
-import { clampRage, rageFromDamageTaken, resolveRageAfterAttack, resolveRageOnSelfCast, skillRageCost, usesRage } from '../models/rage';
+import { clampRage, markRageGain, rageFromDamageTaken, resolveRageAfterAttack, resolveRageOnSelfCast, skillRageCost, usesRage } from '../models/rage';
 import { applyStarLevel, resolveSkills } from '../models/skillStar';
 import { starTotalsOf } from '../models/starChart';
 import { applyDamageToMonster, bloodthirstHeal, monsterLogName } from '../models/monsterAffix';
@@ -681,6 +681,7 @@ export function processPlayerAttack(
       const mpAfter = resolveMpAfterSelfCast(skill, character.mp, effMaxMp);
       if (skill.mpRestorePercent) logs.push({ text: `${skill.name} 回復 ${mpAfter - Math.max(0, character.mp - skill.mpCost)} MP`, type: 'player' });
       const rageCast = resolveRageOnSelfCast(skill, character.rage ?? 0, getRageMax(equippedGear), getRageGainScale(character, equippedGear, gs.activeEffects));
+      if (skill.rageGain) markRageGain(session.loop);
       const hpAfter = resolveHpRestoreOnSelfCast(skill, character.hp - hpCost, getEffectiveMaxHp(character, gs.equippedGear, gs.activeEffects));
       if (skill.hpRestorePercent) logs.push({ text: `${skill.name} 消耗 ${character.mp - mpAfter} MP，回復 ${hpAfter - (character.hp - hpCost)} HP`, type: 'player' });
       const newChar = { ...character, mp: mpAfter, hp: hpAfter, ...(character.rage !== undefined || skill.rageGain ? { rage: rageCast.rage } : {}) };
@@ -1305,6 +1306,7 @@ export function processPlayerAttack(
     if (landedTargets > 0 && rageGs.character) {
       const gain = landedTargets * skill.rageGainPerTarget * getRageGainScale(rageGs.character, equippedGear, rageGs.activeEffects);
       session.game.setState({ character: { ...rageGs.character, rage: clampRage((rageGs.character.rage ?? 0) + gain, getRageMax(equippedGear)) } });
+      markRageGain(session.loop);
     }
   }
 
@@ -1339,6 +1341,7 @@ export function processPlayerAttack(
       }
 
       const landed = damages.some(d => !d.isMiss);
+      if (landed && skill.rageGain) markRageGain(session.loop);
       const rage = gs.character!.rage;
       const rageAfter = rage !== undefined || skill.rageGain
         ? resolveRageAfterAttack(skill, rage ?? 0, landed, getRageMax(equippedGear), getRageGainScale(character, equippedGear, gs.activeEffects))
@@ -1476,6 +1479,7 @@ export function processMonsterAttack(
       const gain = rageFromDamageTaken(actualDamage, getEffectiveMaxHp(hitGs.character, hitGs.equippedGear, hitGs.activeEffects))
         * getRageGainScale(hitGs.character, equippedGear, hitGs.activeEffects);
       session.game.setState({ character: { ...hitGs.character, rage: clampRage((hitGs.character.rage ?? 0) + gain, getRageMax(equippedGear)) } });
+      markRageGain(session.loop);
     }
     const rage = gainRage(session.loop, equippedGear, result.damage, now);
     if (rage) session.game.setState({ activeEffects: applyPlayerBuff(session.game.getState().activeEffects, rage, now).effects });
@@ -1491,6 +1495,7 @@ export function processMonsterAttack(
   if (dodgeRage > 0 && dodgeGs.character && usesRage(dodgeGs.character.className)) {
     const gain = dodgeRage * getRageGainScale(dodgeGs.character, equippedGear, dodgeGs.activeEffects);
     session.game.setState({ character: { ...dodgeGs.character, rage: clampRage((dodgeGs.character.rage ?? 0) + gain, getRageMax(equippedGear)) } });
+    markRageGain(session.loop);
   }
 
   // § 7S.5 閃避回復：迴避成功（含絕對迴避）時回 HP

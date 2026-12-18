@@ -90,6 +90,9 @@ export interface GameRepository {
    */
   getTalentBagLayout(characterId: number): Promise<unknown | null>;
   putTalentBagLayout(characterId: number, data: unknown): Promise<void>;
+  /** 帳號層級信件的寄送紀錄（`52-mailbox.md` § 52.2.5）：已寄過的 key */
+  listAccountMailKeys(userId: number): Promise<string[]>;
+  addAccountMailKey(userId: number, key: string): Promise<void>;
   /** 換版清理戳記（`52-mailbox.md` § 52.7.1）；無資料回 null */
   getMailPurgeVersion(characterId: number): Promise<string | null>;
   setMailPurgeVersion(characterId: number, version: string): Promise<void>;

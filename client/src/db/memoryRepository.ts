@@ -263,6 +263,14 @@ export class MemoryRepository implements GameRepository {
     return localStorage.getItem(mailPurgeStorageKey(characterId));
   }
 
+  async listAccountMailKeys(userId: number) {
+    return this.db.accountMailKeys.rows().filter(r => r.userId === userId).map(r => r.key);
+  }
+  async addAccountMailKey(userId: number, key: string) {
+    if (this.db.accountMailKeys.rows().some(r => r.userId === userId && r.key === key)) return;
+    await this.db.accountMailKeys.add({ userId, key, sentAt: Date.now() });
+  }
+
   async setMailPurgeVersion(characterId: number, version: string) {
     localStorage.setItem(mailPurgeStorageKey(characterId), version);
   }

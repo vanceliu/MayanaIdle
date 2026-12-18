@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { getBuffPotionType } from '../models/buffPotion';
+import { LUCKY_POTION_ITEM_ID } from '../models/luckyPotion';
 import { useGameStore, type PendingDiscard } from '../stores/gameStore';
 import { buildBagLayout, moveBagSlot, moveBagSlots, sortBagLayout, type BagDragPayload, type BagSlotMap } from '../models/bagLayout';
 import {
@@ -119,6 +120,7 @@ function buildBagCells(
         count: item.amount,
         speedPotionType: spt,
         buffPotionType: getBuffPotionType(item.itemId),
+        luckyPotion: item.itemId === LUCKY_POTION_ITEM_ID || undefined,
         cureItemId: isCureItem(item.itemId) ? item.itemId : undefined,
       });
     }
@@ -493,6 +495,8 @@ export function BagPanel() {
       useGameStore.getState().useSpeedPotion(item.speedPotionType);
     } else if (item.buffPotionType) {
       useGameStore.getState().useBuffPotion(item.buffPotionType);
+    } else if (item.luckyPotion) {
+      useGameStore.getState().useLuckyPotion();
     } else if (item.equippedSlot) {
       // § 35.9.2：裝備中的格子第二下是卸下（容量／腰帶溢出保護在 store 內）
       unequipItem(item.equippedSlot);
@@ -755,6 +759,9 @@ export function BagPanel() {
     const selected = selectedId === item.id;
     if (item.potionType || item.speedPotionType || item.buffPotionType) {
       return <div className="tooltip-hint">{selected ? '再點一次使用' : '點擊選取'} / 右鍵設為快捷鍵</div>;
+    }
+    if (item.luckyPotion) {
+      return <div className="tooltip-hint">{selected ? '再點一次使用' : '點擊選取'}</div>;
     }
     if (item.cureItemId != null) {
       const def = getCureItem(item.cureItemId);

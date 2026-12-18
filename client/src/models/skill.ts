@@ -114,6 +114,8 @@ export interface Skill {
   requiredWeaponType?: string;
   /** 突進至主目標相鄰格後結算（`41-arpg-combat.md` § 3.6） */
   dash?: boolean;
+  /** 突進演出用躍擊（離地跳起，`48-vfx.md` § 48.7.8）；只影響畫面 */
+  dashLeap?: boolean;
   /** 找不到突進落點時原地施放（`07-affix-ability.md` § 7S.5 神聖懲擊強化） */
   dashOptional?: boolean;
   /** 直接傷害 ×(1 + X%)，作用於最終傷害（星盤技能延伸） */

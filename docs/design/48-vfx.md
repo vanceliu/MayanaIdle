@@ -313,6 +313,7 @@ seed 的 `rangedWeapon` 未填時 `ranged` 拿弓、`magic` 拿雙手杖。
 | `impact` | 單體技能命中、普攻命中 | 中心閃點＋放射火花＋擴散環 |
 | `burst` | `aoeCenter: 'target'`，不在齊射名單 | 落點地面環擴到 `aoeRadius` 格＋中心閃光 |
 | `nova` | `aoeCenter: 'self'` | 角色腳下地面環擴出去，**無飛行段** |
+| `whirl` | `aoeCenter: 'self'` 且引導多段（旋風斬） | 角色周圍持續旋轉的刃光＋每下衝擊波，見 § 48.7.9 |
 | `drop` | 從天而降的四個技能 | 投射物**斜著**自畫面上方落下，落點先亮預示環 |
 | `heal` | 治癒與吸血 | 目標身上光點上升 |
 
@@ -337,6 +338,7 @@ seed 的 `rangedWeapon` 未填時 `ranged` 拿弓、`magic` 拿雙手杖。
 | `type: 'heal'` | `cast` → `heal` |
 | `hits > 1`（三連射） | `cast` → `travel` ×`hits`，命中沿用普攻 |
 | 在落下名單內 | `cast` → `drop` → `impact`／`burst` |
+| `aoeCenter: 'self'` 且 `channelTicks > 1` | `whirl`（不演起手），每下 `impact` ×N ＋武器轉圈 |
 | `aoeCenter: 'self'` | `cast` → `nova` |
 | `target: 'aoe'` 且在連鎖名單內 | `cast` → 一隻接一隻跳 → `impact` ×N |
 | `target: 'aoe'` 且在齊射名單內 | `cast` → `travel` ×N → `impact` ×N |
@@ -619,7 +621,23 @@ Boss 光暈與衝擊波需要 `pixi-filters`，**不在本輪**；要做時對�
 - 路程中畫殘影（`afterimageCount` 個，每個落後 `afterimageGapMs`，越舊越淡）
 - 命中回饋（爆點、傷害數字、目標白閃）掛在演出全長 `dashTotalMs()` 的時間點
 - 位移方向用螢幕座標（§ 48.7.6）；朝向由起點 → 落點的螢幕位移決定（`facingFromScreen()`）
-- 數字只有一個出處：`skillFx/geometry.ts` 的 `DASH_ART`；調校頁 `client/demo/dash.html`
+- 躍擊（技能標 `dashLeap`，目前只有戰士斬殺）改用 `LEAP_DASH_ART`：起手較長、路程較慢、離地跳起再落下；衝鋒突進、背刺、後退維持 `DASH_ART` 貼地
+- 數字只有一個出處：`skillFx/geometry.ts` 的 `DASH_ART`、`LEAP_DASH_ART`；調校頁 `client/demo/dash.html`（「動作」切換兩組）
+
+### 48.7.9 引導旋轉斬（旋風斬）
+
+| 項目 | 規則 |
+|---|---|
+| 刃光 | 第 1 下起動一個 `whirl` 實例，錨在施法者腳下、每幀跟著施法者移動；外圈＋內圈刃光順時針轉，頭亮尾淡；腳下畫判定範圍環 |
+| 長度 | 最後一下的時點（`(channelTicks − 1) × channelIntervalMs`）＋收尾 |
+| 中斷 | 超過 1.5 個間隔沒收到下一下（被暈眩打斷）就收掉；換地圖一併清掉 |
+| 每一下 | 衝擊波擴到判定半徑＋中心閃光（畫在 `whirl` 實例內，時點與引導同步）；範圍內每個被打到的目標一個 `impact` |
+| 武器 | 每一下武器沿用該武器造型繞身體轉圈（`spinWeaponMotion()`），等速，上下層跟著當下角度換；`weaponTurns` 為 0 時改回一般揮擊 |
+| 顏色 | 技能元素色（無屬性＝白，§ 42.4） |
+| 半徑 | 判定半徑（星盤原支擴大後的值） |
+| 已知限制 | 刃光一律畫在特效層，轉到角色背後時不被身體遮住 |
+
+數字只有一個出處：`skillFx/geometry.ts` 的 `SKILL_FX_ART.whirl`；調校頁 `client/demo/skill-fx.html` 的「旋風斬 whirl」。
 
 ## 48.8 Buff／Debuff 場上特效
 

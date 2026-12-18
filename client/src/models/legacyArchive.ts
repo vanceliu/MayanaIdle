@@ -6,6 +6,9 @@ import type { StarNode } from './starChart';
  */
 export type LegacyArchiveType = 'character' | 'sharedWarehouse' | 'guild';
 
+/** 當季編號（`45-legacy-archive.md` § 45.1）；建角寫入 `characters.season_id` */
+export const CURRENT_SEASON = 2;
+
 export interface LegacyArchiveSummary {
   id: number;
   type: LegacyArchiveType;

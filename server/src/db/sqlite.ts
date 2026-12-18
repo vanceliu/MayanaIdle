@@ -223,6 +223,20 @@ const MIGRATIONS: ReadonlyArray<{ version: number; up: (db: DatabaseSync) => voi
       });
     },
   },
+  {
+    /** 帳號層級信件的寄送紀錄（`52-mailbox.md` § 52.2.5）；換季不清 */
+    version: SEASON2_RESET_VERSION + 1,
+    up: db => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS account_mail_keys (
+          user_id INTEGER NOT NULL,
+          key TEXT NOT NULL,
+          sent_at INTEGER NOT NULL,
+          PRIMARY KEY (user_id, key)
+        );
+      `);
+    },
+  },
 ];
 
 /** v12 之前追加傷害的區間：A 5~10、B 5~武器值（上限 ≤ 5 時固定 5） */

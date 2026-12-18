@@ -11,9 +11,9 @@ export const usesRage = (cls: ClassName): boolean => cls === 'warrior';
 
 /** 怒氣上限基礎值；詞綴「怒氣上限」另加（`07-affix.md` § 7.6） */
 export const RAGE_MAX = 100;
-/** 脫離戰鬥後開始減少前的延遲 */
-export const RAGE_DECAY_DELAY_MS = 2000;
-export const RAGE_DECAY_PER_SECOND = 10;
+/** 最後一次獲得怒氣後開始減少前的延遲 */
+export const RAGE_DECAY_DELAY_MS = 1500;
+export const RAGE_DECAY_PER_SECOND = 5;
 /** 被命中時每受到有效最大 HP 1% 的傷害得到的怒氣（設計區間 3～5，以模擬決定） */
 export let RAGE_PER_HP_PERCENT = 3;
 /** 模擬調參用（`simulateReaperFight.mts --rage-per-hp=N`） */
@@ -91,12 +91,17 @@ export function rageBuffTotal(activeEffects: readonly ActiveEffect[] | undefined
   return total;
 }
 
-/** 怒氣減少：戰鬥中不減少並重置計時；脫離戰鬥滿延遲後每秒減少 */
+/** 記一次怒氣獲得（任何產生怒氣的事件，含已滿被截掉的），重置減少計時 */
+export function markRageGain(loop: { rageIdleMs?: number }): void {
+  loop.rageIdleMs = 0;
+}
+
+/** 怒氣減少：本 tick 有獲得怒氣則不減少並重置計時；距上次獲得滿延遲後每秒減少 */
 export function tickRageDecay(
-  rage: number, outOfCombatMs: number, elapsedMs: number, inCombat: boolean, max: number = RAGE_MAX,
-): { rage: number; outOfCombatMs: number } {
-  if (inCombat) return { rage: clampRage(rage, max), outOfCombatMs: 0 };
-  const next = outOfCombatMs + elapsedMs;
-  const decayingMs = Math.max(0, next - Math.max(RAGE_DECAY_DELAY_MS, outOfCombatMs));
-  return { rage: clampRage(rage - decayingMs / 1000 * RAGE_DECAY_PER_SECOND, max), outOfCombatMs: next };
+  rage: number, idleMs: number, elapsedMs: number, gainedNow: boolean, max: number = RAGE_MAX,
+): { rage: number; idleMs: number } {
+  if (gainedNow) return { rage: clampRage(rage, max), idleMs: 0 };
+  const next = idleMs + elapsedMs;
+  const decayingMs = Math.max(0, next - Math.max(RAGE_DECAY_DELAY_MS, idleMs));
+  return { rage: clampRage(rage - decayingMs / 1000 * RAGE_DECAY_PER_SECOND, max), idleMs: next };
 }

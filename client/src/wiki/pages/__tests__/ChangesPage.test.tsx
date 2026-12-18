@@ -3,7 +3,8 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ChangesPage, ChangeLogPage } from '../ChangesPage';
 import { WikiHome } from '../WikiHome';
-import { STAR_CHART_UNLOCK_LEVEL, starPoints } from '../../../models/starChart';
+import { STAR_CHART_UNLOCK_LEVEL, starPoints, starRefundCostPerPoint } from '../../../models/starChart';
+import { ABILITY_CRYSTAL_COST_PER_TIER } from '../../../models/abilityCrystal';
 
 /**
  * @vitest-environment jsdom
@@ -30,24 +31,47 @@ describe('ChangesPage', () => {
     expect(screen.getAllByRole('heading', { level: 3 })[0].textContent).toBe('改版資訊');
   });
 
-  it('列表點 Season 2 進詳細頁', () => {
+  it('列表點版本號進詳細頁，分類只顯示不連結', () => {
     renderAt('/wiki/changes');
-    fireEvent.click(screen.getByRole('link', { name: 'Season 2' }));
+    expect(screen.getByRole('columnheader', { name: '分類' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Season 2' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Season 2' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: '1.0.0' }));
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Season 2（1.0.0）');
     expect(screen.getByRole('heading', { name: '新職業：戰士' })).toBeTruthy();
   });
 
   it('星盤點數讀常數', () => {
-    renderAt('/wiki/changes/season2');
+    renderAt('/wiki/changes/1.0.0');
     expect(screen.getByText(new RegExp(`Lv30 → Lv${STAR_CHART_UNLOCK_LEVEL}；Lv100 共 71 → ${starPoints(100)} 點`))).toBeTruthy();
   });
 
+  it('隨機技能更換費用寫每階金額、讀常數', () => {
+    renderAt('/wiki/changes/1.0.0');
+    expect(screen.getByText(`隨機技能更換費用（× 裝備階級）每階 500,000 → ${ABILITY_CRYSTAL_COST_PER_TIER.toLocaleString()}`)).toBeTruthy();
+  });
+
+  it('洗點費用讀常數', () => {
+    renderAt('/wiki/changes/1.0.0');
+    expect(screen.getByText(`洗點費用每點：等級 × 1,000 → 等級 × ${starRefundCostPerPoint(1).toLocaleString()} 金幣`)).toBeTruthy();
+  });
+
   it('本季的鈍器補血效果、戰吼全隊、跟隨隊長讀常數', () => {
-    renderAt('/wiki/changes/season2');
+    renderAt('/wiki/changes/1.0.0');
     expect(screen.getByText(/單手鈍器本體新增補血效果 \+2%～\+10%/)).toBeTruthy();
     expect(screen.getByText(/戰吼為全隊技能.*80% 的效果/)).toBeTruthy();
     expect(screen.getByText(/跟隨隊長.*走回隊長 2 格內.*「純跟隨」或「邊走邊打」/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: '介面' })).toBeTruthy();
+  });
+
+  it('舊網址 /wiki/changes/season2 導向 1.0.0 詳細頁', () => {
+    renderAt('/wiki/changes/season2');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Season 2（1.0.0）');
+  });
+
+  it('沒有詳細頁的版本回列表', () => {
+    renderAt('/wiki/changes/0.9.18');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('改版資訊');
   });
 
   it('未知版本回列表', () => {

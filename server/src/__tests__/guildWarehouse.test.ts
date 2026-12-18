@@ -8,6 +8,7 @@ import { defaultSession } from '../../../client/src/stores/session';
 import { createPlayerSession, syncWorld, type PlayerSession } from '../playerSession';
 import { World } from '../world';
 import { addBagItem, getBagItemAmount } from '../../../client/src/models/bagItem';
+import { LUCKY_POTION_ITEM_ID } from '../../../client/src/models/luckyPotion';
 import type { EquipmentInstance } from '../../../client/src/models/equipment';
 import {
   GUILD_WAREHOUSE_CAPACITY, GUILD_WAREHOUSE_FULL_MESSAGE, GUILD_WAREHOUSE_TAKEN_MESSAGE,
@@ -88,6 +89,16 @@ describe('公會倉庫', () => {
 
     await act(a, 'closeWarehouse');
     expect(a.guild.getState().warehouse).toBeNull();
+  });
+
+  it('不可交易的道具（幸運藥水）不能存入，背包不動', async () => {
+    const a = await enter(1, 'Alice');
+    await guildOf(a);
+    giveItem(a, LUCKY_POTION_ITEM_ID, 3);
+    await act(a, 'depositWarehouse', { materials: [{ itemId: LUCKY_POTION_ITEM_ID, amount: 3 }] });
+    expect(getBagItemAmount(a.game.getState().bagItems, LUCKY_POTION_ITEM_ID)).toBe(3);
+    await act(a, 'openWarehouse');
+    expect(a.guild.getState().warehouse!.items).toEqual([]);
   });
 
   it('沒有公會或不在城鎮不能打開', async () => {

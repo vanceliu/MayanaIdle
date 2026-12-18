@@ -7,7 +7,7 @@ import { PawnSprite } from './pawn/PawnSprite';
 import { toPawnLook } from './pawn/drawPawn';
 import { weaponAimFromDelta, type WeaponAttack } from './pawn/weaponGeometry';
 import { HitReaction } from './hitReaction';
-import { DASH_ART, dashAfterimages, dashOffset, dashTotalMs } from '../ui/skillFx';
+import { DASH_ART, LEAP_DASH_ART, dashAfterimages, dashOffset, dashTotalMs, type DashArt } from '../ui/skillFx';
 
 /** 地面標記沿用原本圓點的藍 —— 剪影本身沒有敵我資訊，那個區分不能消失 */
 const PLAYER_MARKER = 0x4dabf7;
@@ -75,14 +75,18 @@ export class PlayerEntity {
    * 突進（`48-vfx.md` § 48.7.8）。判定已在落點，畫面從起點演過去。
    * `fromSx/fromSy` ＝ 起點減落點的螢幕位移。
    */
-  playDash(fromSx: number, fromSy: number): void {
+  playDash(fromSx: number, fromSy: number, leap = false): void {
     this.dashFromX = fromSx;
     this.dashFromY = fromSy;
     this.dashElapsed = 0;
+    this.dashArt = leap ? LEAP_DASH_ART : DASH_ART;
   }
 
+  /** 這次位移用哪一組演出：突進或躍擊 */
+  private dashArt: DashArt = DASH_ART;
+
   private get dashing(): boolean {
-    return this.dashElapsed < dashTotalMs(DASH_ART);
+    return this.dashElapsed < dashTotalMs(this.dashArt);
   }
 
   /** Debuff 染色（§ 48.8.2）。`null` ＝ 恢復原色 */
@@ -116,11 +120,11 @@ export class PlayerEntity {
     const { sx, sy } = worldToScreen(pos.x, pos.y, elevation);
     const dash = this.dashElapsed === Infinity
       ? { x: 0, y: 0 }
-      : dashOffset(this.dashElapsed, this.dashFromX, this.dashFromY, DASH_ART);
+      : dashOffset(this.dashElapsed, this.dashFromX, this.dashFromY, this.dashArt);
     this.container.x = sx + this.hitReaction.offsetX + dash.x;
     this.container.y = sy + this.hitReaction.offsetY + dash.y;
-    this.pawn.setGhosts(this.dashElapsed === Infinity ? [] : dashAfterimages(this.dashElapsed, DASH_ART).map(g => {
-      const o = dashOffset(g.elapsedMs, this.dashFromX, this.dashFromY, DASH_ART);
+    this.pawn.setGhosts(this.dashElapsed === Infinity ? [] : dashAfterimages(this.dashElapsed, this.dashArt).map(g => {
+      const o = dashOffset(g.elapsedMs, this.dashFromX, this.dashFromY, this.dashArt);
       return { x: o.x - dash.x, y: o.y - dash.y, alpha: g.alpha };
     }));
     this.container.zIndex = getEntityDepth(pos, elevation);
