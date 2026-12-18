@@ -42,11 +42,12 @@ export type ParamField = (
    * | `byTalentType` | 依鑲入的分頁：戰鬥＝攻擊型、常駐＝buff ＋ 治癒（`03-combat.md` § 3.12／§ 3.13） |
    *
    * `optional` ＝ 留空不算「沒選定」，規則照樣進判定（§ 51.3.1）。
+   * `oneOf` ＝ 同名組的欄位至少填一個才算選定（各欄自己都可留空）。
    * `potionBuffs` ＝ 另列藥水 buff（`POTION_BUFF_OPTIONS`），值為效果的 category。
    */
   | {
       key: string; kind: 'skill'; label: string; filter: ParamSkillFilter;
-      optional?: boolean; potionBuffs?: boolean;
+      optional?: boolean; oneOf?: string; potionBuffs?: boolean;
     }
   /** 挑道具，選項依 `pool`（預設任意道具，`systems/talentItemOptions.ts`）。存 id 不存名稱（§ 99.1 第 7 條） */
   | { key: string; kind: 'item'; label: string; pool?: TalentItemPool; optional?: boolean }
@@ -369,11 +370,11 @@ export const TALENT_PARAM_FIELDS: Record<string, readonly ParamField[]> = {
     { key: 'potionType', kind: 'select', label: '藥水', options: POTION_OPTIONS, def: 'red' },
     PERCENT('補到', 80),
   ],
-  // 依序檢查，第一個沒生效的就放。三個上限沿用 `MULTI_GROUP_MAX`
+  // 依序檢查，第一個沒生效的就放；沒選的格子跳過，三格至少選一個。三個上限沿用 `MULTI_GROUP_MAX`
   refill_all_buffs: [
-    { key: 'skillId', kind: 'skill', label: 'Buff 1', filter: 'buff' },
-    { key: 'skillId2', kind: 'skill', label: 'Buff 2', filter: 'buff', optional: true },
-    { key: 'skillId3', kind: 'skill', label: 'Buff 3', filter: 'buff', optional: true },
+    { key: 'skillId', kind: 'skill', label: 'Buff 1', filter: 'buff', optional: true, oneOf: 'buffs' },
+    { key: 'skillId2', kind: 'skill', label: 'Buff 2', filter: 'buff', optional: true, oneOf: 'buffs' },
+    { key: 'skillId3', kind: 'skill', label: 'Buff 3', filter: 'buff', optional: true, oneOf: 'buffs' },
   ],
 };
 

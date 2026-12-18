@@ -34,7 +34,7 @@ describe('ChangesPage', () => {
   it('列表點版本號進詳細頁，分類只顯示不連結', () => {
     renderAt('/wiki/changes');
     expect(screen.getByRole('columnheader', { name: '分類' })).toBeTruthy();
-    expect(screen.getByRole('cell', { name: 'Season 2' })).toBeTruthy();
+    expect(screen.getAllByRole('cell', { name: 'Season 2' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Season 2' })).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: '1.0.0' }));
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Season 2（1.0.0）');
@@ -76,6 +76,21 @@ describe('ChangesPage', () => {
   it('舊網址 /wiki/changes/season2 導向 1.0.0 詳細頁', () => {
     renderAt('/wiki/changes/season2');
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Season 2（1.0.0）');
+  });
+
+  it('1.0.1 詳細頁：攻擊路星座、怒氣分支等級成長、交付印記、依序補滿 buff', () => {
+    renderAt('/wiki/changes/1.0.1');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('1.0.1');
+    expect(screen.getByText(/嗜血・怒氣分支.*I／II／III ＝ \+0\.075%／\+0\.15%／\+0\.25%/)).toBeTruthy();
+    expect(screen.getByText(/狂暴・怒氣分支.*I／II／III ＝ \+30%／\+60%／\+100%/)).toBeTruthy();
+    expect(screen.getByText(/另可交混沌、重刻、新增、封印、刪除、腐化印記，2～3 個換 1 個/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '自動天賦' })).toBeTruthy();
+  });
+
+  it('列表的 1.0.1 版本號連到詳細頁', () => {
+    renderAt('/wiki/changes');
+    fireEvent.click(screen.getByRole('link', { name: '1.0.1' }));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('1.0.1');
   });
 
   it('沒有詳細頁的版本回列表', () => {

@@ -103,6 +103,23 @@ describe('常駐動作（§ 51.4.10）', () => {
     expect(rules).toHaveLength(1);
   });
 
+  it('依序補滿多個 buff：Buff 1 沒選、只選 Buff 2 也進判定', () => {
+    const rules = buildPersistentRules(
+      [slot({ ruleId: 'refill_all_buffs', params: { skillId2: 'bless' } })],
+      TPL,
+    );
+    expect(rules).toHaveLength(1);
+  });
+
+  it('依序補滿多個 buff：沒選的格子跳過，從下一格開始找', () => {
+    const bless = { id: 'bless', name: '祝福', type: 'buff', mpCost: 0, cooldown: 0, lastUsedAt: 0, buffCategory: 'bless' } as never;
+    const haste = { id: 'haste', name: '加速', type: 'buff', mpCost: 0, cooldown: 0, lastUsedAt: 0, buffCategory: 'haste' } as never;
+    const action = { type: 'refill_all_buffs', skillId2: 'bless', skillId3: 'haste' } as const;
+    const result = evaluatePersistentScript([rule(action)], ctx({ skills: [bless, haste] }));
+    expect(result?.type).toBe('refill_all_buffs');
+    expect(nextRefillBuff(action, { skills: [bless, haste], activeEffects: [], now: 0, mp: 0, hp: 1, rage: 0, cooldownReduction: 0 })).toBe('bless');
+  });
+
   it('依序補滿多個 buff 完全沒填就跳過', () => {
     const rules = buildPersistentRules(
       [slot({ ruleId: 'refill_all_buffs', params: {} })],

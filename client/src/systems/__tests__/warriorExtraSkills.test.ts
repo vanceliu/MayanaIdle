@@ -150,3 +150,26 @@ describe('只減魔法傷害（不屈智力分支）', () => {
     expect(run('melee', shield)).toBe(run('melee', []));
   });
 });
+
+describe('怒氣分支的每點加成隨技能等級成長（`56-star-chart.md` § 56.5）', () => {
+  const rageLine = (i: number, nodes: number) => line(i, 'rage').slice(0, nodes);
+
+  it('嗜血怒氣分支：每點普攻回血 I 0.075%／II 0.15%／III 0.25%，說明文字同步', () => {
+    const at = (n: number) => resolved('bloodthirst', rageLine(3, n));
+    expect([at(2).rageBonusPerPoint, at(3).rageBonusPerPoint, at(4).rageBonusPerPoint]).toEqual([0.075, 0.15, 0.25]);
+    expect(at(2).buffEffect).toContain('+0.075%');
+    expect(at(4).buffEffect).toContain('+0.25%');
+  });
+
+  it('狂暴怒氣分支：期間獲得的怒氣 I +30%／II +60%／III +100%；每點攻擊力不打折', () => {
+    const at = (n: number) => resolved('berserk', rageLine(6, n));
+    expect([at(2).rageGainBonusPercent, at(3).rageGainBonusPercent, at(4).rageGainBonusPercent]).toEqual([30, 60, 100]);
+    expect([at(2).rageBonusPerPoint, at(4).rageBonusPerPoint]).toEqual([0.5, 0.5]);
+    expect(at(2).buffEffect).toContain('×1.3');
+    expect(at(4).buffEffect).toContain('×2');
+  });
+
+  it('狂暴原支的每點攻擊力也不打折', () => {
+    expect(resolved('berserk', ['warrior-m6-learn']).rageBonusPerPoint).toBe(0.5);
+  });
+});

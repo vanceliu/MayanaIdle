@@ -7,18 +7,16 @@ import {
   AFFIX_SIGIL_UNIT_VALUE, BOSS_QUEST_POTION_REWARD_CAP, CRAFT_SIGIL_UNIT_VALUE, QUEST_CRAFTING_MATERIAL_REWARD_CAP,
   QUEST_POTION_REWARD_CAP, QUEST_SIGIL_REWARD_CAP, QUEST_AFFIX_SIGIL_REWARD_CAP,
   QUEST_BUFF_POTION_REWARD_CAP, QUEST_UNIQUE_MATERIAL_REWARD_RANGE, UNIQUE_MATERIAL_REWARD_WEIGHT,
-  MAX_ACTIVE_ADVENTURER_QUESTS, QUEST_BOARD_REFRESH_COST, REWARD_WEIGHTS, SIGIL_QUEST_TABLE,
+  MAX_ACTIVE_ADVENTURER_QUESTS, QUEST_BOARD_REFRESH_COST, REWARD_WEIGHTS, SIGIL_QUEST_EXCHANGE_RATE, SIGIL_QUEST_REWARD_COUNT,
   type GuildRank, type RewardType,
 } from '../../models/adventurerQuest';
 import { QUEST_GOLD_REWARD_CAP } from '../../systems/globalRates';
 
-/** 交付印記任務的交付數量範圍（§ 36.2.7）：給金幣的分頁看 `deliverCount`，換印記的分頁是兌換比 × 換幾個 */
-const SIGIL_DELIVER_RANGES = Object.values(SIGIL_QUEST_TABLE).map(t => t.deliverCount ?? {
-  min: t.exchangeRate!.min * t.rewardCount!.min,
-  max: t.exchangeRate!.max * t.rewardCount!.max,
-});
-const SIGIL_DELIVER_COUNT_MIN = Math.min(...SIGIL_DELIVER_RANGES.map(r => r.min));
-const SIGIL_DELIVER_COUNT_MAX = Math.max(...SIGIL_DELIVER_RANGES.map(r => r.max));
+/** 交付印記任務的交付數量範圍（§ 36.2.7）：兌換率 × 換幾個 */
+const sigilDeliverRange = (rate: { min: number; max: number }) =>
+  `${rate.min * SIGIL_QUEST_REWARD_COUNT.min}~${rate.max * SIGIL_QUEST_REWARD_COUNT.max}`;
+const SIGIL_DELIVER_COUNT_MIN = SIGIL_QUEST_EXCHANGE_RATE.affix.min * SIGIL_QUEST_REWARD_COUNT.min;
+const SIGIL_DELIVER_COUNT_MAX = SIGIL_QUEST_EXCHANGE_RATE.common.max * SIGIL_QUEST_REWARD_COUNT.max;
 
 /** 獎勵出現權重表（§ 36.5.2）的欄位，順序同表頭 */
 const REWARD_WEIGHT_COLUMNS: { type: RewardType; label: string }[] = [
@@ -110,7 +108,7 @@ export function QuestsPage() {
               <tr><td>BOSS 素材收集</td><td>收集指定 BOSS 掉落素材（30% 掉率）</td><td className="cell-number">1~3 個</td><td>B+ 級以上</td></tr>
               <tr><td>多目標殲滅任務</td><td>在同一區域擊殺 2~3 種指定怪物</td><td className="cell-number">總數同殲滅</td><td>全等級</td></tr>
               <tr><td>交付素材任務</td><td>交出指定製作素材，不必打怪</td><td className="cell-number">3~10 個</td><td>全等級</td></tr>
-              <tr><td>交付印記任務</td><td>交出精鍊或工藝印記換取報酬</td><td className="cell-number">{SIGIL_DELIVER_COUNT_MIN}~{SIGIL_DELIVER_COUNT_MAX} 個</td><td>全等級</td></tr>
+              <tr><td>交付印記任務</td><td>交出印記（突破印記除外）換突破印記</td><td className="cell-number">{SIGIL_DELIVER_COUNT_MIN}~{SIGIL_DELIVER_COUNT_MAX} 個</td><td>S 級</td></tr>
             </tbody>
           </table>
         </div>
@@ -123,11 +121,11 @@ export function QuestsPage() {
         <div className="wiki-table-wrap">
           <table className="wiki-table">
             <thead>
-              <tr><th>分頁</th><th>兌換率</th><th>一張最多換</th><th>交付數量</th><th>報酬</th></tr>
+              <tr><th>交付的印記（S 分頁）</th><th>兌換率</th><th>一張最多換</th><th>交付數量</th><th>報酬</th></tr>
             </thead>
             <tbody>
-              <tr><td>D ~ A</td><td>—</td><td>—</td><td className="cell-number">8~12</td><td>金幣（印記賣價 × 數量 × 5）</td></tr>
-              <tr><td>S</td><td className="cell-number">10~15 : 1</td><td className="cell-number">2</td><td className="cell-number">10~30</td><td>突破印記</td></tr>
+              <tr><td>精鍊、工藝</td><td className="cell-number">{SIGIL_QUEST_EXCHANGE_RATE.common.min}~{SIGIL_QUEST_EXCHANGE_RATE.common.max} : 1</td><td className="cell-number">{SIGIL_QUEST_REWARD_COUNT.max}</td><td className="cell-number">{sigilDeliverRange(SIGIL_QUEST_EXCHANGE_RATE.common)}</td><td>突破印記</td></tr>
+              <tr><td>混沌、重刻、新增、封印、刪除、腐化</td><td className="cell-number">{SIGIL_QUEST_EXCHANGE_RATE.affix.min}~{SIGIL_QUEST_EXCHANGE_RATE.affix.max} : 1</td><td className="cell-number">{SIGIL_QUEST_REWARD_COUNT.max}</td><td className="cell-number">{sigilDeliverRange(SIGIL_QUEST_EXCHANGE_RATE.affix)}</td><td>突破印記</td></tr>
             </tbody>
           </table>
         </div>
@@ -143,7 +141,8 @@ export function QuestsPage() {
               <tr><th>適用等級</th><th>殲滅</th><th>素材收集</th><th>持續戰鬥</th><th>多目標</th><th>交付素材</th><th>交付印記</th><th>BOSS殲滅</th><th>BOSS素材</th></tr>
             </thead>
             <tbody>
-              <tr><td>D / C / B / A / S 級</td><td className="cell-number">30</td><td className="cell-number">25</td><td className="cell-number">20</td><td className="cell-number">15</td><td className="cell-number">5</td><td className="cell-number">5</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
+              <tr><td>D / C / B / A 級</td><td className="cell-number">30</td><td className="cell-number">25</td><td className="cell-number">20</td><td className="cell-number">15</td><td className="cell-number">5</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
+              <tr><td>S 級</td><td className="cell-number">30</td><td className="cell-number">25</td><td className="cell-number">20</td><td className="cell-number">15</td><td className="cell-number">5</td><td className="cell-number">5</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
               <tr><td>B+ / A+ / S+ 級</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">50</td><td className="cell-number">50</td></tr>
             </tbody>
           </table>
@@ -214,7 +213,7 @@ export function QuestsPage() {
             一般任務獎勵 = 基準值 × 2<br />
             BOSS任務基準值 = BOSS金幣掉落 × 數量 × 3（收集型再 ÷ 掉率）<br />
             BOSS任務獎勵 = 基準值 × 2<br />
-            交付印記任務的獎勵由分頁固定，不走上列公式
+            交付印記任務（只在 S 分頁）的獎勵固定為突破印記，不走上列公式
           </p>
         </div>
       </section>
@@ -318,11 +317,11 @@ export function QuestsPage() {
               <tr><th>難度</th><th>殲滅</th><th>素材收集</th><th>持續戰鬥</th><th>多目標</th><th>交付素材</th><th>交付印記</th><th>BOSS殲滅</th><th>BOSS素材</th></tr>
             </thead>
             <tbody>
-              <tr><td>D 級</td><td className="cell-number">10</td><td className="cell-number">20</td><td className="cell-number">30</td><td className="cell-number">12</td><td className="cell-number">20</td><td className="cell-number">20</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
-              <tr><td>C 級</td><td className="cell-number">15</td><td className="cell-number">30</td><td className="cell-number">45</td><td className="cell-number">18</td><td className="cell-number">30</td><td className="cell-number">30</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
-              <tr><td>B 級</td><td className="cell-number">30</td><td className="cell-number">45</td><td className="cell-number">60</td><td className="cell-number">36</td><td className="cell-number">45</td><td className="cell-number">45</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
+              <tr><td>D 級</td><td className="cell-number">10</td><td className="cell-number">20</td><td className="cell-number">30</td><td className="cell-number">12</td><td className="cell-number">20</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
+              <tr><td>C 級</td><td className="cell-number">15</td><td className="cell-number">30</td><td className="cell-number">45</td><td className="cell-number">18</td><td className="cell-number">30</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
+              <tr><td>B 級</td><td className="cell-number">30</td><td className="cell-number">45</td><td className="cell-number">60</td><td className="cell-number">36</td><td className="cell-number">45</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
               <tr><td>B+ 級</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">80</td><td className="cell-number">100</td></tr>
-              <tr><td>A 級</td><td className="cell-number">80</td><td className="cell-number">100</td><td className="cell-number">120</td><td className="cell-number">96</td><td className="cell-number">100</td><td className="cell-number">100</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
+              <tr><td>A 級</td><td className="cell-number">80</td><td className="cell-number">100</td><td className="cell-number">120</td><td className="cell-number">96</td><td className="cell-number">100</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
               <tr><td>A+ 級</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">150</td><td className="cell-number">200</td></tr>
               <tr><td>S 級</td><td className="cell-number">150</td><td className="cell-number">160</td><td className="cell-number">180</td><td className="cell-number">180</td><td className="cell-number">160</td><td className="cell-number">160</td><td className="cell-number">—</td><td className="cell-number">—</td></tr>
               <tr><td>S+ 級</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">—</td><td className="cell-number">200</td><td className="cell-number">250</td></tr>

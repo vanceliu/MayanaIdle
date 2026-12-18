@@ -66,10 +66,13 @@ function toRulePart(entry: TalentSlotEntry): Record<string, unknown> | null {
  * 開局三格「施放攻擊技能」都是未選定的，沒選之前這條規則必須跳過（§ 51.7）。
  */
 function isUnresolved(part: Record<string, unknown>, ruleId: string): boolean {
-  return getParamFields(ruleId).some(f =>
-    (f.kind === 'skill' || f.kind === 'item')
-    && !f.optional
-    && (part[f.key] === undefined || part[f.key] === null || part[f.key] === ''));
+  const fields = getParamFields(ruleId);
+  const empty = (key: string) => part[key] === undefined || part[key] === null || part[key] === '';
+  if (fields.some(f => (f.kind === 'skill' || f.kind === 'item') && !f.optional && empty(f.key))) return true;
+  // 同一組（`oneOf`）至少要選一個
+  const groups = new Map<string, string[]>();
+  for (const f of fields) if (f.kind === 'skill' && f.oneOf) groups.set(f.oneOf, [...(groups.get(f.oneOf) ?? []), f.key]);
+  return [...groups.values()].some(keys => keys.every(empty));
 }
 
 /** 這個天賦格不參與判定的原因（§ 51.3.1）。null ＝ 有參與 */

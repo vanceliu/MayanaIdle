@@ -36,6 +36,10 @@ interface SkillLevelOverride {
   /** 技能攻擊力與物理段不打折，改以打擊次數與 HP 消耗區分等級：與 III 的差 */
   randomHitsDelta?: readonly [number, number, number];
   selfHpCostDelta?: readonly [number, number, number];
+  /** 每點怒氣的加成照職業倍率打折（嗜血怒氣分支） */
+  rageBonusPerPoint?: true;
+  /** 期間怒氣獲得 % 照職業倍率打折（狂暴怒氣分支） */
+  rageGainBonus?: true;
 }
 const SKILL_LEVEL_OVERRIDES: Record<string, SkillLevelOverride> = {
   'shield-bash': { debuffDuration: [1 / 3, 2 / 3, 1] },
@@ -49,6 +53,8 @@ const SKILL_LEVEL_OVERRIDES: Record<string, SkillLevelOverride> = {
   'arrow-rain': { ignoreDefense: [0.4, 0.7, 1] },
   'cd-reduce': { buff: [1 / 3, 2 / 3, 1] },
   'dodge-counter': { counterDamage: [0.3, 0.6, 1] },
+  bloodthirst: { rageBonusPerPoint: true },
+  berserk: { rageGainBonus: true },
 };
 
 /** 等級 I 的冷卻＝表列 ÷ 0.8；每升一級 −10%（以 I 的冷卻計） */
@@ -164,6 +170,10 @@ function scaleClassSkill(skill: Skill, f: number, level: number): Skill {
     ...(o.ignoreDefense && skill.ignoreDefensePercent !== undefined
       ? { ignoreDefensePercent: scaleDown(skill.ignoreDefensePercent, o.ignoreDefense[level - 1]) } : {}),
     ...(o.counterDamage ? { counterDamageScale: o.counterDamage[level - 1] } : {}),
+    ...(o.rageBonusPerPoint && skill.rageBonusPerPoint !== undefined
+      ? { rageBonusPerPoint: Math.round(skill.rageBonusPerPoint * f * 1000) / 1000 } : {}),
+    ...(o.rageGainBonus && skill.rageGainBonusPercent !== undefined
+      ? { rageGainBonusPercent: scaleDown(skill.rageGainBonusPercent, f) } : {}),
     applyDebuff: scaleDebuff(skill.applyDebuff, f, o.debuffDuration?.[level - 1]),
     onHitDebuff: scaleDebuff(skill.onHitDebuff, f),
     selfBuff: scaleSelfBuff(skill.selfBuff, at(o.selfBuff)),
@@ -173,6 +183,9 @@ function scaleClassSkill(skill: Skill, f: number, level: number): Skill {
     ...modifierPairs(skill.buffModifiers, next.buffModifiers),
     [skill.shieldPower ?? 0, next.shieldPower ?? 0],
     [ratioPercent(skill.onHitDebuff?.dotDamagePercent), ratioPercent(next.onHitDebuff?.dotDamagePercent)],
+    ...(o.rageBonusPerPoint && skill.rageBonusPerPoint !== undefined ? [[skill.rageBonusPerPoint, next.rageBonusPerPoint ?? 0] as [number, number]] : []),
+    ...(o.rageGainBonus && skill.rageGainBonusPercent !== undefined
+      ? [[1 + skill.rageGainBonusPercent / 100, 1 + (next.rageGainBonusPercent ?? 0) / 100] as [number, number]] : []),
   ];
   return {
     ...next,

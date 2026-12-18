@@ -85,12 +85,12 @@ const START_ATTRS: Record<StarV2Class, [AttrKey, AttrKey]> = {
 
 /** 起點兩路（§ 4.3）：攻擊路 4 星點 → 星座；防禦路 4 星點 → 星座（星點見 `roadPoints`）；起點只接這兩路 */
 const START_ROADS: Record<StarV2Class, { attack: { name: string; effects: StarEffect[] }; defense: { name: string; effects: StarEffect[] } }> = {
-  knight: { attack: { name: '戰意', effects: [atk(1)] }, defense: { name: '鐵壁', effects: [def(4), mp(4)] } },
-  thief: { attack: { name: '迅捷', effects: [atk(1)] }, defense: { name: '身法', effects: [eva(150), hp(3)] } },
-  elf: { attack: { name: '鷹目', effects: [hit(2)] }, defense: { name: '林影', effects: [eva(150), mp(4)] } },
-  elementalist: { attack: { name: '奧識', effects: [matk(1), attr('INT', 1)] }, defense: { name: '靈壁', effects: [mp(6), def(3)] } },
-  priest: { attack: { name: '聖輝', effects: [matk(1), attr('SPI', 1)] }, defense: { name: '庇佑', effects: [hp(4), def(3)] } },
-  warrior: { attack: { name: '怒鋒', effects: [atk(1)] }, defense: { name: '蠻骨', effects: [hp(4), mp(4)] } },
+  knight: { attack: { name: '戰意', effects: [atk(2), hit(2)] }, defense: { name: '鐵壁', effects: [def(4), mp(4)] } },
+  thief: { attack: { name: '迅捷', effects: [atk(2), hit(2)] }, defense: { name: '身法', effects: [eva(150), hp(3)] } },
+  elf: { attack: { name: '鷹目', effects: [atk(2), hit(2)] }, defense: { name: '林影', effects: [eva(150), mp(4)] } },
+  elementalist: { attack: { name: '奧識', effects: [matk(4), attr('INT', 1)] }, defense: { name: '靈壁', effects: [mp(6), def(3)] } },
+  priest: { attack: { name: '聖輝', effects: [matk(4), attr('SPI', 1)] }, defense: { name: '庇佑', effects: [hp(4), def(3)] } },
+  warrior: { attack: { name: '怒鋒', effects: [atk(2), hit(2)] }, defense: { name: '蠻骨', effects: [hp(4), mp(4)] } },
 };
 /** 兩路 4 星點：攻擊路＝主屬性、主路線輸出%、副路線屬性、副路線輸出%；防禦路＝防禦屬性、防禦力%（騎士、妖精為迴避值）、另一項防禦屬性、同第 2 點 */
 const OFF_ROUTE_ROAD: Record<StarV2Class, AttrKey> = { knight: 'INT', warrior: 'INT', thief: 'STR', elf: 'STR', elementalist: 'STR', priest: 'STR' };

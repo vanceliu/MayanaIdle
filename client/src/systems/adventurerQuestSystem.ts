@@ -40,7 +40,9 @@ import {
   QUEST_UNIQUE_MATERIAL_REWARD_RANGE,
   UNIQUE_MATERIAL_REWARD_WEIGHT,
   BREAKTHROUGH_SIGIL_ITEM_ID,
-  SIGIL_QUEST_TABLE,
+  SIGIL_QUEST_DIFFICULTY,
+  SIGIL_QUEST_REWARD_COUNT,
+  sigilQuestExchangeRate,
   MATERIAL_POOLS,
   TOWN_MATERIAL_POOLS,
   AREA_POOLS,
@@ -108,7 +110,8 @@ function pickQuestType(difficulty: AdventurerQuestDifficulty): AdventurerQuestTy
     { type: 'endurance' as const, weight: QUEST_TYPE_WEIGHTS.endurance },
     { type: 'multierrand' as const, weight: QUEST_TYPE_WEIGHTS.multierrand },
     { type: 'deliver' as const, weight: QUEST_TYPE_WEIGHTS.deliver },
-    { type: 'sigil' as const, weight: QUEST_TYPE_WEIGHTS.sigil },
+    // § 36.2.7：交付印記只在 S 分頁
+    ...(difficulty === SIGIL_QUEST_DIFFICULTY ? [{ type: 'sigil' as const, weight: QUEST_TYPE_WEIGHTS.sigil }] : []),
   ];
   return weightedPick(items).type;
 }
@@ -264,7 +267,7 @@ export function generateSingleQuest(
   };
 
   if (type === 'sigil') {
-    return buildSigilQuest(difficulty, base, guildRank, index, areaPool);
+    return buildSigilQuest(difficulty, guildRank, index, areaPool);
   }
 
   if (type === 'deliver') {
@@ -456,42 +459,23 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 /**
- * § 36.2.7 交付印記：交付數量與獎勵都由分頁固定，完全不看區域，也不抽獎勵權重表。
- *
- * D／C 沒有印記可換（Lv.31 前拿不到詞綴印記），改給金幣。
+ * § 36.2.7 交付印記（只在 S 分頁）：隨機指定一種印記，依它的兌換率換突破印記；不看區域，也不抽獎勵權重表。
  */
 function buildSigilQuest(
   difficulty: AdventurerQuestDifficulty,
-  base: ReturnType<typeof getBaseDifficulty>,
   guildRank: GuildRank,
   index: number,
   areaPool: { avgGold: number }[],
 ): AdventurerQuest {
-  const config = SIGIL_QUEST_TABLE[base];
-  const deliverItem = getItem(pickRandom(SIGIL_DELIVER_ITEM_IDS));
-
-  let count: number;
-  let reward: QuestReward;
-
-  if (config.exchangeRate && config.rewardCount && config.rewardType) {
-    const rate = randomInt(config.exchangeRate.min, config.exchangeRate.max);
-    const rewardCount = randomInt(config.rewardCount.min, config.rewardCount.max);
-    count = rate * rewardCount;
-    reward = config.rewardType === 'breakthrough-sigil'
-      ? { type: 'breakthrough-sigil', itemId: BREAKTHROUGH_SIGIL_ITEM_ID, amount: rewardCount }
-      : { type: 'affix-sigil', itemId: pickRandom(AFFIX_SIGIL_ITEM_IDS), amount: rewardCount };
-  } else {
-    count = randomInt(config.deliverCount!.min, config.deliverCount!.max);
-    reward = {
-      type: 'gold',
-      amount: settleQuestGold(Math.floor(deliverItem.sellPrice! * count * config.goldMultiplier!)),
-    };
-  }
-
+  const deliverItemId = pickRandom(SIGIL_DELIVER_ITEM_IDS);
+  const rate = sigilQuestExchangeRate(deliverItemId);
+  const rewardCount = randomInt(SIGIL_QUEST_REWARD_COUNT.min, SIGIL_QUEST_REWARD_COUNT.max);
+  const count = randomInt(rate.min, rate.max) * rewardCount;
+  const reward: QuestReward = { type: 'breakthrough-sigil', itemId: BREAKTHROUGH_SIGIL_ITEM_ID, amount: rewardCount };
   return buildQuest(
     'sigil', difficulty, '', '', undefined, count,
     averageAreaGold(areaPool), guildRank, index,
-    { targetItemId: deliverItem.id, fixedReward: reward },
+    { targetItemId: deliverItemId, fixedReward: reward },
   );
 }
 

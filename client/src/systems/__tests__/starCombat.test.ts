@@ -29,10 +29,10 @@ const monster = { templateId: 1, name: '木樁', level: 60, currentHp: 9999, max
 
 describe('數值節點併入同名加成', () => {
   it('攻擊力%、防禦%、迴避值相加；未帶角色時不含星盤', () => {
-    // 攻擊力 +1%（盜賊攻擊路第 2 點）；鐵壁：防禦力 +4%、最大 MP +4%；迴避值 +50（騎士防禦路第 2 點）；鷹目：命中 +2
+    // 攻擊力 +1%（盜賊攻擊路第 2 點）；鐵壁：防禦力 +4%、最大 MP +4%；迴避值 +50（騎士防禦路第 2 點）；鷹目：攻擊力 +2%、命中 +2
     const c = char('thief', ['thief-attack-p2', 'knight-defense', 'knight-defense-p2', 'elf-attack']);
     const b = getCombatBonuses([], [], c);
-    expect(b.attack_power).toBe(1);
+    expect(b.attack_power).toBe(3);
     expect(b.evasion).toBe(50);
     expect(b.defense).toBe(4);
     expect(getCombatBonuses([], []).attack_power).toBe(0);

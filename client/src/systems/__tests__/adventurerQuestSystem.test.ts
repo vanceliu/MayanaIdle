@@ -1121,21 +1121,16 @@ describe('adventurerQuestSystem', () => {
       return out;
     }
 
-    it('交付的一律是精鍊或工藝印記', () => {
-      for (const q of sigilQuests('B')) {
-        expect(SIGIL_DELIVER_ITEM_IDS).toContain(q.targetItemId!);
-      }
+    it('D～A 分頁不出現交付印記任務', () => {
+      for (const d of ['D', 'C', 'B', 'A'] as const) expect(sigilQuests(d), d).toEqual([]);
     });
 
-    it('D～A 給金幣 = 印記賣價 × 數量 × 5，數量 8~12', () => {
-      const quests = (['D', 'C', 'B', 'A'] as const).flatMap(d => sigilQuests(d));
-      expect(quests.length).toBeGreaterThan(0);
-      for (const q of quests) {
-        expect(q.reward.type).toBe('gold');
-        expect(q.targetCount).toBeGreaterThanOrEqual(8);
-        expect(q.targetCount).toBeLessThanOrEqual(12);
-        expect(q.reward.amount).toBe(100 * q.targetCount * 5);
-      }
+    it('可交付精鍊、工藝與六種詞綴印記；突破、刺針不收', () => {
+      expect([...SIGIL_DELIVER_ITEM_IDS].sort((a, b) => a - b)).toEqual([9, 10, 147, 149, 161, 162, 228, 229]);
+      expect(SIGIL_DELIVER_ITEM_IDS).not.toContain(BREAKTHROUGH_SIGIL_ITEM_ID);
+      const seen = new Set(sigilQuests('S', 400).map(q => q.targetItemId!));
+      for (const id of seen) expect(SIGIL_DELIVER_ITEM_IDS).toContain(id);
+      expect(seen.size).toBeGreaterThan(2);
     });
 
     it('詞綴印記池是混沌／重刻／新增／封印／腐化／刪除（停用的刺針除外）', () => {
@@ -1169,8 +1164,8 @@ describe('adventurerQuestSystem', () => {
       }
     });
 
-    it('S 是 10~15 換 1 個突破印記，一張最多 2 個', () => {
-      const quests = sigilQuests('S');
+    it('S 換突破印記 1～2 個：精鍊／工藝 10~15 個換 1 個，詞綴印記 2~3 個換 1 個', () => {
+      const quests = sigilQuests('S', 400);
       expect(quests.length).toBeGreaterThan(0);
       for (const q of quests) {
         expect(q.reward.type).toBe('breakthrough-sigil');
@@ -1178,8 +1173,9 @@ describe('adventurerQuestSystem', () => {
         expect(q.reward.amount).toBeGreaterThanOrEqual(1);
         expect(q.reward.amount).toBeLessThanOrEqual(2);
         const rate = q.targetCount / q.reward.amount;
-        expect(rate).toBeGreaterThanOrEqual(10);
-        expect(rate).toBeLessThanOrEqual(15);
+        const [min, max] = [9, 10].includes(q.targetItemId!) ? [10, 15] : [2, 3];
+        expect(rate, String(q.targetItemId)).toBeGreaterThanOrEqual(min);
+        expect(rate, String(q.targetItemId)).toBeLessThanOrEqual(max);
       }
     });
   });

@@ -7,7 +7,9 @@ import { RAGE_DECAY_DELAY_MS, RAGE_DECAY_PER_SECOND, RAGE_MAX } from '../../mode
 import { EQUIP_ATTACH_GOLD_COST } from '../../models/equipAttach';
 import { ABILITY_CRYSTAL_COST_PER_TIER } from '../../models/abilityCrystal';
 import { DESTROYED_GEAR_SELL_PRICE } from '../../models/equipment';
-import { CRAFT_SIGIL_UNIT_VALUE } from '../../models/adventurerQuest';
+import { CRAFT_SIGIL_UNIT_VALUE, SIGIL_QUEST_EXCHANGE_RATE } from '../../models/adventurerQuest';
+import { resolveSkill, skillAtStarLevel } from '../../models/skillStar';
+import { instantiateFromTemplate } from '../../models/skillTemplate';
 import { ABILITY_DEFINITIONS, type AbilityType } from '../../models/ability';
 import { CLASS_SKILLS } from '../../models/classSkills';
 import { EQUIPMENT_SEEDS } from '../../db/seed/equipmentSeeds';
@@ -32,6 +34,7 @@ const ROMAN = ['I', 'II', 'III'];
 /** 改版資訊列表，新版本加在最前面（`43-wiki-system.md` § 4.15） */
 interface ChangeLog { version: string; category: string; summary: string }
 const CHANGE_LOGS: ChangeLog[] = [
+  { version: '1.0.1', category: 'Season 2', summary: '起點攻擊路星座加強、嗜血與狂暴怒氣分支隨等級成長、交付印記任務改為只在 S 分頁並可交稀有印記、依序補滿多個 buff 可跳過空格' },
   { version: '1.0.0', category: 'Season 2', summary: '新職業戰士、星盤全面改版、職業魔法改由星盤取得、隨機技能改版、裝備附著、印記與掉落調整、拍賣場開放、自動天賦跟隨隊長、戰士與騎士 10 招、Season 1 回流獎勵（幸運藥水）' },
 ];
 
@@ -180,13 +183,43 @@ function season2Sections(): ChangeSection[] {
   ];
 }
 
-function Season2ChangesPage() {
+/** 戰士某招走滿怒氣分支（等級 III）的技能 */
+function warriorRageBranch(skillId: string) {
+  const index = CLASS_SKILLS.filter(s => s.className === 'warrior').sort((a, b) => a.classLevel - b.classLevel).findIndex(s => s.id === skillId);
+  const line = ['learn', 'rage', 'rage1', 'rage2'].map(n => `warrior-m${index}-${n}`);
+  return resolveSkill({ ...instantiateFromTemplate(skillId)!, lastUsedAt: 0 }, [], { className: 'warrior', starChart: ['warrior-start', ...line] });
+}
+
+/** 1.0.0 → 1.0.1；數值盡量讀常數 */
+function v101Sections(): ChangeSection[] {
+  const BLOODTHIRST_RAGE = warriorRageBranch('bloodthirst');
+  const BERSERK_RAGE = warriorRageBranch('berserk');
+  const affixRate = SIGIL_QUEST_EXCHANGE_RATE.affix;
+  const commonRate = SIGIL_QUEST_EXCHANGE_RATE.common;
+  const lucky = (level: 1 | 2 | 3) => `+${skillAtStarLevel(BLOODTHIRST_RAGE, level).rageBonusPerPoint}%`;
+  const berserkGain = (level: 1 | 2 | 3) => `+${skillAtStarLevel(BERSERK_RAGE, level).rageGainBonusPercent}%`;
+  return [
+    { title: '星盤', see: [['/wiki/star-chart', '星盤']], items: [
+      '起點攻擊路星座：戰意（騎士）、怒鋒（戰士）、迅捷（盜賊）攻擊力 +1% → 攻擊力 +2%、命中 +2',
+      '鷹目（妖精）命中 +2 → 攻擊力 +2%、命中 +2',
+      '奧識（元素師）、聖輝（牧師）魔法攻擊 +1% → +4%（屬性 +1 不變）',
+      `嗜血・怒氣分支：每消耗 1 點怒氣的普攻回血改為隨技能等級成長，I／II／III ＝ ${lucky(1)}／${lucky(2)}／${lucky(3)}（原本各級都是 ${lucky(3)}）`,
+      `狂暴・怒氣分支：期間獲得的怒氣改為隨技能等級成長，I／II／III ＝ ${berserkGain(1)}／${berserkGain(2)}／${berserkGain(3)}（原本各級都是 ${berserkGain(3)}）`,
+    ] },
+    { title: '任務', see: [['/wiki/quests', '任務系統']], items: [
+      '交付印記任務只在 S 分頁出現；D～A 分頁不再出現（原本交印記換金幣）',
+      `S 分頁換突破印記：精鍊／工藝 ${commonRate.min}～${commonRate.max} 個換 1 個（不變），另可交混沌、重刻、新增、封印、刪除、腐化印記，${affixRate.min}～${affixRate.max} 個換 1 個`,
+    ] },
+    { title: '自動天賦', see: [['/wiki/talents', '自動天賦']], items: [
+      '常駐天賦「依序補滿多個 buff」：三格都可以留空，沒選的格子跳過、看下一格（原本 Buff 1 一定要選），至少選一個',
+    ] },
+  ];
+}
+
+function ChangeSectionList({ sections }: { sections: ChangeSection[] }) {
   return (
-    <div>
-      <WikiBackLink listPath="/wiki/changes" listLabel="改版資訊" />
-      <h2 className="wiki-page-title">Season 2（1.0.0）</h2>
-      <p style={{ ...CARD_TEXT, color: 'var(--text-dim)', marginBottom: 16 }}>與 Season 1（0.9.18）相比的改動；箭頭左邊為 Season 1、右邊為 Season 2。</p>
-      {season2Sections().map(sec => (
+    <>
+      {sections.map(sec => (
         <Section key={sec.title} title={sec.title}>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {sec.items.map((item, i) => <li key={i}>{item}</li>)}
@@ -194,6 +227,28 @@ function Season2ChangesPage() {
           {sec.see && <>詳見 {sec.see.map(([to, label], i) => <span key={to}>{i > 0 && '、'}{wikiLink(to, label)}</span>)}。</>}
         </Section>
       ))}
+    </>
+  );
+}
+
+function Season2ChangesPage() {
+  return (
+    <div>
+      <WikiBackLink listPath="/wiki/changes" listLabel="改版資訊" />
+      <h2 className="wiki-page-title">Season 2（1.0.0）</h2>
+      <p style={{ ...CARD_TEXT, color: 'var(--text-dim)', marginBottom: 16 }}>與 Season 1（0.9.18）相比的改動；箭頭左邊為 Season 1、右邊為 Season 2。</p>
+      <ChangeSectionList sections={season2Sections()} />
+    </div>
+  );
+}
+
+function Version101ChangesPage() {
+  return (
+    <div>
+      <WikiBackLink listPath="/wiki/changes" listLabel="改版資訊" />
+      <h2 className="wiki-page-title">1.0.1</h2>
+      <p style={{ ...CARD_TEXT, color: 'var(--text-dim)', marginBottom: 16 }}>與 1.0.0 相比的改動；箭頭左邊為 1.0.0、右邊為 1.0.1。</p>
+      <ChangeSectionList sections={v101Sections()} />
     </div>
   );
 }
@@ -201,6 +256,7 @@ function Season2ChangesPage() {
 /** 有詳細頁的版本；不在表內的版本只列在列表、版本號不連結 */
 const CHANGE_LOG_DETAILS: Record<string, () => ReactNode> = {
   '1.0.0': Season2ChangesPage,
+  '1.0.1': Version101ChangesPage,
 };
 
 /** 舊網址 → 版本號 */

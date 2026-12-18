@@ -35,3 +35,16 @@ describe('騎士鐵壁、戰士蠻骨', () => {
     expect(effects('蠻骨')).toEqual({ hpPct: 4, mpPct: 4 });
   });
 });
+
+describe('起點攻擊路星座', () => {
+  const effects = (name: string) => Object.fromEntries(STAR_NODES.find(x => x.name === name)!.effects.map(e => [e.key, e.value]));
+
+  it('騎士、戰士、盜賊、妖精：攻擊力 +2%、命中 +2', () => {
+    for (const name of ['戰意', '怒鋒', '迅捷', '鷹目']) expect(effects(name)).toEqual({ atkPct: 2, hit: 2 });
+  });
+
+  it('元素師、牧師：魔法攻擊 +4%、主屬性 +1', () => {
+    expect(effects('奧識')).toEqual({ matkPct: 4, 'attr:INT': 1 });
+    expect(effects('聖輝')).toEqual({ matkPct: 4, 'attr:SPI': 1 });
+  });
+});

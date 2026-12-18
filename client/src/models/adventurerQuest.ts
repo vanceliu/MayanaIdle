@@ -168,10 +168,12 @@ export const DELIVER_COUNT_RANGE = { min: 3, max: 10 };
 /** § 36.2.6：交付素材的基準值倍率。低於這個倍率玩家會選擇直接賣掉 */
 export const DELIVER_VALUE_MULTIPLIER = 3;
 
-/** § 36.2.7：可交付的印記（工藝、精鍊），生成時隨機指定一種 */
-export const SIGIL_DELIVER_ITEM_IDS = [9, 10];
 /** § 36.5.1：報酬用的詞綴印記（混沌、重刻、新增、封印、腐化、刪除），發放時隨機一種 */
 export const AFFIX_SIGIL_ITEM_IDS = [147, 149, 161, 162, 228, 229];
+/** § 36.2.7：常見印記（工藝、精鍊） */
+export const COMMON_DELIVER_SIGIL_IDS = [9, 10];
+/** § 36.2.7：可交付的印記（常見＋詞綴印記；突破、刺針不收），生成時隨機指定一種 */
+export const SIGIL_DELIVER_ITEM_IDS = [...COMMON_DELIVER_SIGIL_IDS, ...AFFIX_SIGIL_ITEM_IDS];
 /** § 36.5.1：工藝／精鍊印記獎勵的換算單價（金/個） */
 export const CRAFT_SIGIL_UNIT_VALUE = 2000;
 /** § 36.5.1：詞綴印記獎勵的換算單價（金/個） */
@@ -190,25 +192,18 @@ export const UNIQUE_MATERIAL_REWARD_WEIGHT = 15;
 /** § 36.2.7：突破印記 */
 export const BREAKTHROUGH_SIGIL_ITEM_ID = 150;
 
-/**
- * § 36.2.7 交付印記的分頁對照。
- *
- * `exchangeRate` 是「幾個換一個」，`rewardCount` 是這張任務最多換幾個；
- * D～A 沒有印記可換，改給金幣（`goldMultiplier` × 印記賣價 × 交付數量）。
- */
-export const SIGIL_QUEST_TABLE: Record<BaseQuestDifficulty, {
-  exchangeRate?: { min: number; max: number };
-  rewardCount?: { min: number; max: number };
-  rewardType?: RewardType;
-  deliverCount?: { min: number; max: number };
-  goldMultiplier?: number;
-}> = {
-  D: { deliverCount: { min: 8, max: 12 }, goldMultiplier: 5 },
-  C: { deliverCount: { min: 8, max: 12 }, goldMultiplier: 5 },
-  B: { deliverCount: { min: 8, max: 12 }, goldMultiplier: 5 },
-  A: { deliverCount: { min: 8, max: 12 }, goldMultiplier: 5 },
-  S: { exchangeRate: { min: 10, max: 15 }, rewardCount: { min: 1, max: 2 }, rewardType: 'breakthrough-sigil' },
-};
+/** § 36.2.7：交付印記任務只出現在這個分頁 */
+export const SIGIL_QUEST_DIFFICULTY: BaseQuestDifficulty = 'S';
+/** § 36.2.7：幾個換一個突破印記（依交付的印記） */
+export const SIGIL_QUEST_EXCHANGE_RATE = {
+  common: { min: 10, max: 15 },
+  affix: { min: 2, max: 3 },
+} as const;
+/** § 36.2.7：一張任務換幾個突破印記 */
+export const SIGIL_QUEST_REWARD_COUNT = { min: 1, max: 2 } as const;
+/** 這種印記的兌換率 */
+export const sigilQuestExchangeRate = (itemId: number) =>
+  COMMON_DELIVER_SIGIL_IDS.includes(itemId) ? SIGIL_QUEST_EXCHANGE_RATE.common : SIGIL_QUEST_EXCHANGE_RATE.affix;
 
 export interface AreaPoolEntry {
   areaId: string;
