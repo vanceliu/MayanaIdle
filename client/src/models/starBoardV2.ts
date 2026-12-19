@@ -8,6 +8,7 @@ import { ATTRIBUTE_NAMES_ZH } from './attributes';
 import type { ClassName } from './character';
 import { CLASS_SKILLS } from './classSkills';
 import { skillLineEffect, type StarEffect, type StarFlag, type StarNode, type StarNodeKind } from './starNode';
+import { STAR_COMMON_LAYOUT } from './starBoardLayout.generated';
 
 type AttrKey = keyof Attributes;
 type Board = { nodes: StarNode[]; edges: [string, string][] };
@@ -490,7 +491,7 @@ function distributeOffense(nodes: StarNode[], utility: ReadonlySet<string>): voi
  * 中心命星 ← 內環 ← 中環（職業路口、交界雙屬性星座）← 起點兩路星座 → 外側橋接 → 職業扇區（職業星座、PoE 式星座群）／交界命星線；
  * 星座群掛在各層之間的空位，接最近的幹道節點。過路點屬性最後統一分配（`distributeTravel`）。
  */
-export function buildCommonStarBoard(): Board {
+function commonStarBoardSkeleton(): Board {
   const b = boardBuilder();
   const byId = new Map<string, StarNode>();
   const add = (id: string, name: string, kind: StarNodeKind, x: number, y: number, effects: StarEffect[], extra: Partial<StarNode> = {}) => {
@@ -641,9 +642,53 @@ export function buildCommonStarBoard(): Board {
   distributeTravel(b.nodes, travel, utilityIds);
   distributeBasic(b.nodes, utilityIds);
   distributeOffense(b.nodes, utilityIds);
-  relaxLayout(b.nodes, b.edges, id => /^[ABC]\d+-/.exec(id)?.[0] ?? null,
-    n => n.kind !== 'point' && !/^[ABC]\d+-/.test(n.id) || /^(ring|mid\d|outer|junc|bridge|center)/.test(n.id));
   return { nodes: b.nodes, edges: b.edges };
+}
+
+/**
+ * 共通盤排版的輸入指紋：節點順序、id、種類、標籤、排版前座標與連線；`relaxLayout()` 演算法改動時 `STAR_LAYOUT_VERSION` +1。
+ * 與 `starBoardLayout.generated.ts` 的 `key` 相同時直接套用存好的座標。
+ */
+const STAR_LAYOUT_VERSION = 1;
+
+export function starLayoutKey(board: Board): string {
+  let h = 0x811c9dc5;
+  const feed = (text: string) => {
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  };
+  feed(`v${STAR_LAYOUT_VERSION}|`);
+  for (const n of board.nodes) feed(`${n.id},${n.kind},${n.x},${n.y},${n.showLabel ? 1 : 0}|`);
+  for (const [a, c] of board.edges) feed(`${a}-${c}|`);
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/** 存好的排版是否仍對應目前的共通盤（星盤改版後須重新產生：`npx vite-node scripts/generateStarLayout.mts`） */
+export function isCommonStarLayoutCurrent(): boolean {
+  return STAR_COMMON_LAYOUT.key === starLayoutKey(commonStarBoardSkeleton());
+}
+
+function relaxCommonStarBoard(board: Board): void {
+  relaxLayout(board.nodes, board.edges, id => /^[ABC]\d+-/.exec(id)?.[0] ?? null,
+    n => n.kind !== 'point' && !/^[ABC]\d+-/.test(n.id) || /^(ring|mid\d|outer|junc|bridge|center)/.test(n.id));
+}
+
+/** 重新排版共通盤，回傳指紋與座標（產生 `starBoardLayout.generated.ts` 用） */
+export function computeCommonStarLayout(): { key: string; positions: number[] } {
+  const board = commonStarBoardSkeleton();
+  const key = starLayoutKey(board);
+  relaxCommonStarBoard(board);
+  return { key, positions: board.nodes.flatMap(n => [n.x, n.y]) };
+}
+
+/** 共通盤：指紋相符時套用存好的座標，否則重新排版 */
+export function buildCommonStarBoard(): Board {
+  const board = commonStarBoardSkeleton();
+  if (STAR_COMMON_LAYOUT.key === starLayoutKey(board)) {
+    board.nodes.forEach((node, i) => { node.x = STAR_COMMON_LAYOUT.positions[i * 2]; node.y = STAR_COMMON_LAYOUT.positions[i * 2 + 1]; });
+  } else {
+    relaxCommonStarBoard(board);
+  }
+  return board;
 }
 
 /** 共通盤各層半徑 */
