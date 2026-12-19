@@ -7,7 +7,7 @@ import type { Attributes } from './attributes';
 import { ATTRIBUTE_NAMES_ZH } from './attributes';
 import type { ClassName } from './character';
 import { CLASS_SKILLS } from './classSkills';
-import { STAR_MP_OR_RAGE_LABEL, skillLineEffect, type StarEffect, type StarFlag, type StarNode, type StarNodeKind } from './starNode';
+import { skillLineEffect, type StarEffect, type StarFlag, type StarNode, type StarNodeKind } from './starNode';
 import { STAR_COMMON_LAYOUT } from './starBoardLayout.generated';
 
 type AttrKey = keyof Attributes;
@@ -35,7 +35,7 @@ const rule = (key: string, text: string): StarEffect => ({ key, label: text, val
 const attr = (a: AttrKey, n: number = V.attr) => eff(`attr:${a}`, ATTRIBUTE_NAMES_ZH[a], n);
 const hp = (n: number = V.hpPct) => eff('hpPct', '最大 HP', n, '%');
 /** 最大 MP%／怒氣獲得% 合併節點：有 MP 的職業得最大 MP%，戰士得怒氣獲得%（`56-star-chart.md` § 56.4） */
-const mp = (n: number = V.mpPct) => eff('mpPct', STAR_MP_OR_RAGE_LABEL, n, '%');
+const mp = (n: number = V.mpPct) => eff('mpPct', '最大 MP／怒氣獲得', n, '%');
 const def = (n: number = V.defPct) => eff('defPct', '防禦力', n, '%');
 const hit = (n: number = V.hit) => eff('hit', '命中', n);
 const eva = (n: number = V.evasion) => eff('evasion', '迴避值', n);

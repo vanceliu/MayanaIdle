@@ -4,7 +4,7 @@ import {
   activeStarBoard, normalizeStarAllocation, planStarChart, starNodeById, starPathTo, starRefundSet,
 } from '../starChart';
 import { CLASS_SKILLS } from '../classSkills';
-import { starEffectText, starTextForClass, summarizeStarChart } from '../starDisplay';
+import { starEffectText, summarizeStarChart } from '../starDisplay';
 import { DUAL_STRIKE_DAMAGE_PERCENT, DUAL_WIELD_ATTACK_SPEED_PERCENT, SHIELD_EDGE_BLOCK_PENALTY, SHIELD_EDGE_DEFENSE_PERCENT } from '../../systems/combat';
 import type { ClassName } from '../character';
 
@@ -104,18 +104,7 @@ describe('遊戲盤面（整份盤面）', () => {
 
 describe('星盤說明文字', () => {
   const byName = (name: string) => buildStarBoardV2().nodes.find(n => n.name === name)!;
-  const lines = (name: string, classId?: ClassName) => byName(name).effects.map(e => starEffectText(e, classId));
-
-  it('最大 MP／怒氣獲得依職業只顯示一邊；不給職業時原樣', () => {
-    expect(lines('鐵壁', 'warrior')).toContain('怒氣獲得 +4%');
-    expect(lines('鐵壁', 'knight')).toContain('最大 MP +4%');
-    expect(lines('鐵壁')).toContain('最大 MP／怒氣獲得 +4%');
-    const mpPoint = buildStarBoardV2().nodes.find(n => n.kind === 'point' && n.effects[0]?.key === 'mpPct')!;
-    expect(starTextForClass(mpPoint.name, 'warrior')).not.toContain('MP');
-    const id = buildStarBoardV2().nodes.find(n => n.name === '鐵壁')!.id;
-    expect(summarizeStarChart([id], 'warrior').stats.map(r => r.label)).toContain('怒氣獲得');
-    expect(summarizeStarChart([id], 'priest').stats.map(r => r.label)).toContain('最大 MP');
-  });
+  const lines = (name: string) => byName(name).effects.map(e => starEffectText(e));
 
   it('堅忍之星的迴避率顯示為比例', () => {
     expect(lines('堅忍之星')).toContain('迴避率 ×75%');

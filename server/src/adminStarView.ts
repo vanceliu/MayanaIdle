@@ -7,7 +7,7 @@ import {
   countKeystones, isStarEffectActive, starPoints, starStartNodeId, type StarBoardData,
 } from '../../client/src/models/starChart';
 import {
-  STAR_NODE_RADIUS, formatStarEffect, starEffectDisplay, starEffectText, starMixId, starMixPairs, starNodeFill, starSkillRowParts, starTextForClass, summarizeStarChart,
+  STAR_NODE_RADIUS, formatStarEffect, starEffectDisplay, starEffectText, starMixId, starMixPairs, starNodeFill, starSkillRowParts, summarizeStarChart,
   type StarSummaryRow,
 } from '../../client/src/models/starDisplay';
 import { STAR_KIND_LABEL } from '../../client/src/models/starFilter';
@@ -92,10 +92,10 @@ export function buildStarView(char: Pick<Character, 'className' | 'level' | 'sta
     { title: '命星', lines: sum.keystones.map(k => ({ text: k.name + (k.flags.length > 0 ? `：${k.flags.join('；')}` : '') })) },
   ].filter(g => g.lines.length > 0);
   const tips = STAR_NODES.map((n): StarNodeTip => ({
-    name: n.kind === 'start' ? `${CLASS_NAMES_ZH[n.classId!]}${n.name}` : starTextForClass(n.name, char.className),
+    name: n.kind === 'start' ? `${CLASS_NAMES_ZH[n.classId!]}${n.name}` : n.name,
     kind: STAR_KIND_LABEL[n.kind],
     lines: [
-      ...n.effects.map(e => (isStarEffectActive(e, n, char.className) ? { text: starEffectDisplay(e, char.className) } : { text: starEffectText(e, char.className), inert: true })),
+      ...n.effects.map(e => (isStarEffectActive(e, n, char.className) ? { text: starEffectDisplay(e) } : { text: starEffectText(e), inert: true })),
       ...(n.flags ?? []).map(f => ({ text: STAR_FLAG_LABEL[f] })),
     ],
     status: allocated.has(n.id) ? '已點' : undefined,

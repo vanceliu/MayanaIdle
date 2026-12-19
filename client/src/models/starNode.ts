@@ -34,9 +34,6 @@ export interface StarNode {
   requiredLevel?: number;
 }
 
-/** 最大 MP%／怒氣獲得% 合併效果的通用名稱；依職業顯示見 `starDisplay.ts` 的 `starTextForClass` */
-export const STAR_MP_OR_RAGE_LABEL = '最大 MP／怒氣獲得';
-
 export const STAR_FLAG_LABEL: Record<StarFlag, string> = {
   bloodPact: '技能耗魔改扣等量 HP',
   manaBurn: '技能耗魔 +30%',

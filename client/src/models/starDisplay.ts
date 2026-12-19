@@ -8,8 +8,6 @@ import {
 } from './starChart';
 import type { ClassName } from './character';
 import { isStarEffectPending } from './starExtension';
-import { usesRage } from './rage';
-import { STAR_MP_OR_RAGE_LABEL } from './starNode';
 
 export const STAR_NODE_RADIUS: Record<StarNode['kind'], number> = {
   start: 16, point: 7, constellation: 12, keystone: 16,
@@ -20,15 +18,12 @@ export const STAR_ROMAN = ['I', 'II', 'III'] as const;
 /** 數值文字；迴避率% 是乘在迴避率上的比例，顯示為 `×75%` */
 export const formatStarEffect = (e: Pick<StarEffect, 'key' | 'value' | 'unit'>) =>
   e.key.startsWith('evasionRatePct') ? `×${100 + e.value}%` : `${e.value > 0 ? '+' : ''}${e.value}${e.unit}`;
-/** 「最大 MP／怒氣獲得」依職業只留一邊：戰士為怒氣獲得，其餘為最大 MP；不給職業時原樣 */
-export const starTextForClass = (text: string, classId?: ClassName) =>
-  classId ? text.replace(STAR_MP_OR_RAGE_LABEL, usesRage(classId) ? '怒氣獲得' : '最大 MP') : text;
-export const starEffectText = (e: StarEffect, classId?: ClassName) => starTextForClass(e.text ?? `${e.label} ${formatStarEffect(e)}`, classId);
+export const starEffectText = (e: StarEffect) => e.text ?? `${e.label} ${formatStarEffect(e)}`;
 /** 效果尚未接進戰鬥時接在文字後（`starExtension.ts` 的 `isStarEffectPending`） */
 export const STAR_PENDING_SUFFIX = '（尚未生效）';
 /** 節點效果的顯示文字：尚未生效的加註 */
-export const starEffectDisplay = (e: StarEffect, classId?: ClassName) =>
-  `${starEffectText(e, classId)}${isStarEffectPending(e) ? STAR_PENDING_SUFFIX : ''}`;
+export const starEffectDisplay = (e: StarEffect) =>
+  `${starEffectText(e)}${isStarEffectPending(e) ? STAR_PENDING_SUFFIX : ''}`;
 
 /** 節點顏色依屬性效果：單一屬性為該色，兩種屬性左右各半，其餘白色（§ 56.6） */
 const ATTR_COLOR_KEYS = ['str', 'agi', 'int', 'spi', 'vit'];
@@ -92,7 +87,7 @@ export function summarizeStarChart(allocated: Iterable<string>, classId: ClassNa
       const key = `${e.key}|${effective}`;
       const row = rows.get(key);
       if (row) row.value += e.value;
-      else rows.set(key, { key, label: starTextForClass(e.label, classId), value: e.value, unit: e.unit, effective, pending: effective && isStarEffectPending(e) });
+      else rows.set(key, { key, label: e.label, value: e.value, unit: e.unit, effective, pending: effective && isStarEffectPending(e) });
     }
   }
   mergeSkillLevels(rows);
