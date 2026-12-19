@@ -6,7 +6,7 @@ import type { LegacyArchive, LegacyArchiveSummary } from '../models/legacyArchiv
 import { PROTOCOL_VERSION } from './protocol';
 import { BUILD_INFO } from '../buildInfo';
 import type { ClientMessage, ServerMessage, ActionStore, LeaderboardSnapshotView, ArenaRankingQuery, ArenaRankingRow } from './protocol';
-import { useOnlineStore, readSessionToken, writeSessionToken } from './online';
+import { useOnlineStore, readSessionToken, writeSessionToken, readUpdateReload, writeUpdateReload } from './online';
 import { applyServerMessage } from './mirror';
 import { defaultSession } from '../stores/session';
 
@@ -37,7 +37,19 @@ export class GameConnection {
   connect(url: string): void {
     this.url = url;
     this.closedByUser = false;
+    // 版本更新自動重新整理後：跳過起始畫面，直接選回重新整理前的角色（§ 97.2）
+    const updated = readUpdateReload();
+    if (updated?.characterId != null) {
+      this.rejoinCharacterId = updated.characterId;
+      this.entered = true;
+    }
     this.open();
+  }
+
+  /** 版本不符時重新整理取得新版；記下要求的版本與目前角色（§ 97.2） */
+  reloadForUpdate(): void {
+    writeUpdateReload({ required: useOnlineStore.getState().requiredVersion ?? '', characterId: this.rejoinCharacterId });
+    window.location.reload();
   }
 
   disconnect(): void {
@@ -184,6 +196,7 @@ export class GameConnection {
   private handle(msg: ServerMessage): void {
     switch (msg.t) {
       case 'hello_ok': {
+        writeUpdateReload(null);
         useOnlineStore.setState({ serverName: msg.serverName, serverVersion: msg.version, registration: msg.registration, worldMode: msg.mode });
         if (msg.autoLogin) {
           writeSessionToken(msg.autoLogin.token);
@@ -197,7 +210,10 @@ export class GameConnection {
         return;
       }
       case 'version_mismatch':
-        useOnlineStore.setState({ status: 'version_mismatch', mismatchKind: msg.kind, requiredVersion: msg.required });
+        useOnlineStore.setState({
+          status: 'version_mismatch', mismatchKind: msg.kind, requiredVersion: msg.required,
+          autoReload: readUpdateReload()?.required !== msg.required,
+        });
         return;
       case 'auth_ok':
         writeSessionToken(msg.token);

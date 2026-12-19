@@ -75,11 +75,11 @@ describe('獨特魔物掉落只查自己的表（`27-drop-table.md` § 27.10）'
   });
 
   it('定時出現的表：印記與卷軸為隨機出現的 2 倍', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.0075);
+    vi.spyOn(Math, 'random').mockReturnValue(0.00375);
     const timed = await rollBossDrops('霜甲隊長', 1, 40, NO_BONUS);
     const random = await rollBossDrops('冰晶蝙蝠王', 1, 36, NO_BONUS);
     const has = (items: { itemTemplateId?: number }[], name: string) => items.some(i => i.itemTemplateId === getItemId(name));
-    // 0.75%：定時 1% 的印記命中、隨機 0.5% 不中
+    // 0.375%：定時 0.5% 的印記命中、隨機 0.25% 不中
     expect(has(timed.items, '混沌印記')).toBe(true);
     expect(has(random.items, '混沌印記')).toBe(false);
   });

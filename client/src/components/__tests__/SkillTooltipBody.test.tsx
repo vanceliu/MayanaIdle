@@ -48,7 +48,7 @@ describe('範圍', () => {
 });
 
 describe('隨星盤變動的數值一律標黃（`56-star-chart.md` § 56.5）', () => {
-  it('點滿（＝表列）時，物理段與冷卻照樣標黃；技能攻擊力、MP 不隨等級變動不標', () => {
+  it('點滿（＝表列）時，技能攻擊力、物理段與冷卻照樣標黃；MP 不隨等級變動不標', () => {
     const bash = instantiateFromTemplate('shield-bash')!;
     const floor = resolveSkillWithoutStars(bash, [], { className: 'knight', starChart: [] });
     const { container } = render(
@@ -57,7 +57,7 @@ describe('隨星盤變動的數值一律標黃（`56-star-chart.md` § 56.5）',
     const marked = Array.from(container.querySelectorAll('.stat-changed')).map(e => e.textContent);
     expect(marked).toContain('100');
     expect(marked).toContain(String(bash.cooldown / 1000));
-    expect(marked).not.toContain(String(bash.power));
+    expect(marked).toContain(String(bash.power));
     expect(marked).not.toContain(String(bash.mpCost));
   });
 

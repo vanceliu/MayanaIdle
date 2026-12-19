@@ -282,7 +282,7 @@ export function SkillsPage() {
                       <td>{formatSkillRange(s.skill) || '-'}</td>
                       <td className="cell-number">
                         {s.skill.physicalSnapshot
-                          ? <>{s.skill.power} + 物理傷害</>
+                          ? <><LevelValues values={powersByLevel({ ...s.skill, lastUsedAt: 0 })} /> + 物理傷害</>
                           : s.skill.power
                             ? <LevelValues values={powersByLevel({ ...s.skill, lastUsedAt: 0 })} />
                             : s.skill.hits ? <>同普攻</> : '-'}

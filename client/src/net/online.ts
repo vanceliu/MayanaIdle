@@ -32,6 +32,8 @@ export interface OnlineState {
   /** 版本協商擋在哪一關；尚未被擋為 null */
   mismatchKind: VersionMismatchKind | null;
   requiredVersion: string | null;
+  /** 版本不符時倒數後自動重新整理；同一版本自動重新整理過一次仍不符時為 false，改手動（§ 97.2） */
+  autoReload: boolean;
   /** 最近一次心跳量到的往返時間（ms）；尚未量到或已斷線為 null（§ 97.2） */
   latencyMs: number | null;
   /** 已登入、停在起始畫面等玩家按「進入」（`19-account-character.md` § 19.3） */
@@ -57,6 +59,7 @@ export const useOnlineStore = create<OnlineState>(() => ({
   entryNotice: null,
   mismatchKind: null,
   requiredVersion: null,
+  autoReload: false,
   latencyMs: null,
   awaitingEnter: false,
 }));
@@ -81,6 +84,33 @@ export function useMultiplayer(): boolean {
 }
 
 export const SESSION_TOKEN_KEY = 'mayana_session_token';
+/** 版本更新自動重新整理的紀錄（sessionStorage，只存在這個分頁）：防重複重新整理、重新整理後選回角色（§ 97.2） */
+export const UPDATE_RELOAD_KEY = 'mayana_update_reload';
+
+export interface UpdateReload {
+  /** 重新整理時 server 要求的版本 */
+  required: string;
+  /** 重新整理後自動選回的角色 */
+  characterId: number | null;
+}
+
+export function readUpdateReload(): UpdateReload | null {
+  try {
+    const raw = sessionStorage.getItem(UPDATE_RELOAD_KEY);
+    return raw ? JSON.parse(raw) as UpdateReload : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeUpdateReload(value: UpdateReload | null): void {
+  try {
+    if (value) sessionStorage.setItem(UPDATE_RELOAD_KEY, JSON.stringify(value));
+    else sessionStorage.removeItem(UPDATE_RELOAD_KEY);
+  } catch {
+    // 無痕模式等取不到 sessionStorage 時忽略
+  }
+}
 
 export function readSessionToken(): string | null {
   try {

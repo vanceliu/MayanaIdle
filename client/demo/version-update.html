@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>版本更新倒數 調校 — MayanaIdle</title>
+<!--
+  版本不符時倒數後自動重新整理（`97-selfhosted-server.md` § 97.2）的調校頁。
+
+  用 Vite dev server 開：`npm run dev` 後開
+  http://localhost:5173/MayanaIdle/demo/version-update.html
+
+  外框沿用起始畫面的 class（`src/components/TitleScreen.tsx`、`src/App.css`）；
+  面板內容為候選樣式，定案後寫進 TitleScreen 與 App.css。重新整理只寫進右側紀錄。
+-->
+<link rel="stylesheet" href="../src/App.css">
+<style>
+body {
+  margin: 0;
+  padding: 20px;
+  background: var(--bg-deepest, #0A0A1A);
+  color: var(--text-primary, #E2E8F0);
+  font-family: var(--font-body, sans-serif);
+}
+.demo-title { font-family: var(--font-display, sans-serif); color: var(--accent-primary, #A78BFA); margin: 0 0 4px; }
+.demo-note { color: var(--text-dim, #64748B); font-size: 13px; margin: 0 0 16px; line-height: 1.8; }
+.demo-note code { color: var(--text-primary, #E2E8F0); }
+.demo-controls { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 12px; font-size: 13px; }
+.demo-controls button { font: inherit; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+  background: var(--bg-elevated, #1a1a33); color: var(--text-primary, #E2E8F0); border: 1px solid var(--outline-dark, #2A2A4A); }
+.demo-controls button.is-active { border-color: var(--accent-primary, #A78BFA); color: var(--accent-primary, #A78BFA); }
+.demo-controls label { display: inline-flex; gap: 4px; align-items: center; color: var(--text-secondary, #94A3B8); }
+.demo-row { display: flex; gap: 16px; align-items: stretch; }
+.demo-frame { flex: 1; position: relative; height: 560px; overflow: hidden;
+  border: 1px solid var(--outline-dark, #2A2A4A); border-radius: 8px; background: var(--bg-deepest, #0A0A1A); }
+.demo-frame > .app { min-height: 100%; height: 100%; }
+.demo-frame .build-label { position: absolute; }
+.demo-log { width: 280px; height: 560px; overflow-y: auto; margin: 0; padding: 10px; font-size: 12px; line-height: 1.6;
+  background: var(--bg-panel, #141428); border: 1px solid var(--outline-dark, #2A2A4A); border-radius: 8px;
+  color: var(--text-secondary, #94A3B8); white-space: pre-wrap; }
+
+/* 候選樣式 */
+.update-countdown-bar { width: min(240px, 80vw); height: 4px; border-radius: 2px; overflow: hidden;
+  background: var(--outline-dark, #2A2A4A); }
+.update-countdown-bar > span { display: block; height: 100%; background: var(--update-color);
+  transition: width 0.1s linear; }
+.update-countdown-number { font-family: var(--font-display, sans-serif); font-size: 48px; line-height: 1;
+  color: var(--update-color); margin: 0; }
+.update-status { color: var(--update-color) !important; }
+.update-hint { margin: 0; color: var(--text-dim, #64748B); font-size: var(--fs-sm, 13px); }
+</style>
+</head>
+<body>
+
+<h1 class="demo-title">版本更新倒數</h1>
+<p class="demo-note">
+  玩家手上是舊版、server 已換新版時顯示。倒數結束自動重新整理；「立即重新整理」可提前。<br>
+  「自動更新沒成功」＝重新整理一次後仍是同一個版本不符，改回手動按鈕，不再倒數。
+</p>
+<div id="root"></div>
+
+<script type="module" src="./versionUpdateDemo.tsx"></script>
+
+</body>
+</html>

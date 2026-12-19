@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BuildLabel } from './BuildLabel';
 import type { PatchNote } from '../db/seed/patchNotes';
 
@@ -8,7 +8,8 @@ export type TitleView =
   | { kind: 'reconnecting' }
   /** 已按「進入」或表單登入成功，等 server 回角色清單 */
   | { kind: 'loading' }
-  | { kind: 'versionMismatch'; mismatch: 'protocol' | 'release'; requiredVersion: string | null }
+  /** `autoReload`：倒數後自動重新整理；false ＝ 自動重新整理過仍不符，改手動（`97-selfhosted-server.md` § 97.2） */
+  | { kind: 'versionMismatch'; mismatch: 'protocol' | 'release'; requiredVersion: string | null; autoReload: boolean }
   | { kind: 'loginForm' }
   /** `username` 為 null ＝ 單機 host，不顯示帳號名與切換帳號 */
   | { kind: 'signedIn'; username: string | null };
@@ -83,12 +84,13 @@ function TitlePanelBody({ view, registration, error, actions }: Pick<TitleScreen
     case 'loading':
       return <p className="title-status">載入中…</p>;
     case 'versionMismatch':
+      if (view.autoReload) return <UpdateCountdown view={view} onReload={actions.reload} />;
       return (
         <>
           <p className="title-status title-status-error">
             {view.mismatch === 'release'
-              ? `版本不符：server 是 ${view.requiredVersion ?? '未知版本'}，請重新整理取得同一版`
-              : '連線協定不符，請重新整理取得新版'}
+              ? `自動更新沒有成功：server 是 ${view.requiredVersion ?? '未知版本'}，請手動重新整理`
+              : '自動更新沒有成功，請手動重新整理'}
           </p>
           <button className="btn-primary title-enter" onClick={actions.reload}>重新整理</button>
         </>
@@ -106,6 +108,31 @@ function TitlePanelBody({ view, registration, error, actions }: Pick<TitleScreen
     case 'loginForm':
       return <LoginForm registration={registration} error={error} actions={actions} />;
   }
+}
+
+/** 版本更新倒數秒數（`97-selfhosted-server.md` § 97.2） */
+export const UPDATE_RELOAD_SECONDS = 5;
+
+function UpdateCountdown({ view, onReload }: { view: Extract<TitleView, { kind: 'versionMismatch' }>; onReload: () => void }) {
+  const [left, setLeft] = useState(UPDATE_RELOAD_SECONDS);
+  const reload = useRef(onReload);
+  useEffect(() => {
+    reload.current = onReload;
+  });
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      if (left <= 1) reload.current();
+      else setLeft(left - 1);
+    }, 1000);
+    return () => window.clearTimeout(id);
+  }, [left]);
+  const headline = view.mismatch === 'release' ? `發現新版本 ${view.requiredVersion ?? ''}` : '連線協定已更新';
+  return (
+    <>
+      <p className="title-status title-status-update">{headline}，{left} 秒後自動重新整理</p>
+      <button className="btn-primary title-enter" onClick={onReload}>立即重新整理</button>
+    </>
+  );
 }
 
 function LoginForm({ registration, error, actions }: Pick<TitleScreenProps, 'registration' | 'error' | 'actions'>) {

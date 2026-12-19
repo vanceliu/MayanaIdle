@@ -4,14 +4,14 @@ import { connection } from '../net/connection';
 import { TitleScreen, type TitleView, type TitleScreenActions } from './TitleScreen';
 import { PATCH_NOTES } from '../db/seed/patchNotes';
 
-type TitleInputs = Pick<OnlineState, 'enabled' | 'status' | 'awaitingEnter' | 'worldMode' | 'isHost' | 'username' | 'mismatchKind' | 'requiredVersion'>;
+type TitleInputs = Pick<OnlineState, 'enabled' | 'status' | 'awaitingEnter' | 'worldMode' | 'isHost' | 'username' | 'mismatchKind' | 'requiredVersion' | 'autoReload'>;
 
 /** 起始畫面要顯示的狀態；null ＝ 不在起始畫面（`19-account-character.md` § 19.3） */
 export function titleViewOf(online: TitleInputs, phase: GamePhase): TitleView | null {
   if (!online.enabled) return phase === 'title' ? { kind: 'signedIn', username: null } : null;
   switch (online.status) {
     case 'version_mismatch':
-      return { kind: 'versionMismatch', mismatch: online.mismatchKind ?? 'protocol', requiredVersion: online.requiredVersion };
+      return { kind: 'versionMismatch', mismatch: online.mismatchKind ?? 'protocol', requiredVersion: online.requiredVersion, autoReload: online.autoReload };
     case 'offline':
     case 'connecting':
       return { kind: 'connecting' };
@@ -36,7 +36,8 @@ export function useTitleView(): TitleView | null {
   const username = useOnlineStore(s => s.username);
   const mismatchKind = useOnlineStore(s => s.mismatchKind);
   const requiredVersion = useOnlineStore(s => s.requiredVersion);
-  return titleViewOf({ enabled, status, awaitingEnter, worldMode, isHost, username, mismatchKind, requiredVersion }, phase);
+  const autoReload = useOnlineStore(s => s.autoReload);
+  return titleViewOf({ enabled, status, awaitingEnter, worldMode, isHost, username, mismatchKind, requiredVersion, autoReload }, phase);
 }
 
 const REGISTRATION_MODES = ['open', 'invite', 'closed'] as const;
@@ -56,7 +57,7 @@ export function StartScreen({ view }: { view: TitleView }) {
     recover: (code, password) => connection.recover(code, password),
     enter: () => (enabled ? connection.enterFromTitle() : setPhase('characterSelect')),
     switchAccount: () => connection.logout(),
-    reload: () => window.location.reload(),
+    reload: () => connection.reloadForUpdate(),
     clearError: () => useOnlineStore.setState({ error: null }),
   };
 

@@ -156,7 +156,7 @@ function scaleClassSkill(skill: Skill, f: number, level: number): Skill {
         selfHpCostPercent: (skill.selfHpCostPercent ?? 0) + (o.selfHpCostDelta?.[level - 1] ?? 0),
       }
       : {
-        power: skill.physicalSnapshot ? skill.power : scaleDown(skill.power, f),
+        power: scaleDown(skill.power, f),
         physicalScale: (skill.physicalScale ?? 1) * f,
       }),
     ...(skill.shieldPower !== undefined ? { shieldPower: scaleDown(skill.shieldPower, f) } : {}),

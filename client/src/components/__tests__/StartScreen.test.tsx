@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { StartScreen, titleViewOf } from '../StartScreen';
 import { useOnlineStore } from '../../net/online';
 import { connection } from '../../net/connection';
@@ -8,7 +8,7 @@ import { PATCH_NOTES } from '../../db/seed/patchNotes';
 
 const BASE = {
   enabled: true, status: 'authed', awaitingEnter: true, worldMode: 'open', isHost: false,
-  username: 'alice', mismatchKind: null, requiredVersion: null,
+  username: 'alice', mismatchKind: null, requiredVersion: null, autoReload: false,
 } as const;
 
 /** `19-account-character.md` § 19.3 起始畫面 */
@@ -17,8 +17,8 @@ describe('起始畫面狀態', () => {
     expect(titleViewOf({ ...BASE, status: 'connecting' }, 'title')).toEqual({ kind: 'connecting' });
     expect(titleViewOf({ ...BASE, status: 'disconnected' }, 'explore')).toEqual({ kind: 'reconnecting' });
     expect(titleViewOf({ ...BASE, status: 'login' }, 'title')).toEqual({ kind: 'loginForm' });
-    expect(titleViewOf({ ...BASE, status: 'version_mismatch', mismatchKind: 'release', requiredVersion: '9.9.9' }, 'title'))
-      .toEqual({ kind: 'versionMismatch', mismatch: 'release', requiredVersion: '9.9.9' });
+    expect(titleViewOf({ ...BASE, status: 'version_mismatch', mismatchKind: 'release', requiredVersion: '9.9.9', autoReload: true }, 'title'))
+      .toEqual({ kind: 'versionMismatch', mismatch: 'release', requiredVersion: '9.9.9', autoReload: true });
   });
 
   it('已登入等「進入」：開放世界帶帳號名，單機 host 不帶', () => {
@@ -72,6 +72,39 @@ describe('起始畫面操作', () => {
     fireEvent.click(screen.getByRole('button', { name: '登入' }));
 
     expect(login).toHaveBeenCalledWith('alice', 'pw123456');
+  });
+
+  it('版本不符：倒數 5 秒後自動重新整理，「立即重新整理」可提前（`97-selfhosted-server.md` § 97.2）', () => {
+    vi.useFakeTimers();
+    useOnlineStore.setState({ enabled: true, worldMode: 'open', error: null });
+    const reload = vi.spyOn(connection, 'reloadForUpdate').mockImplementation(() => {});
+    render(<StartScreen view={{ kind: 'versionMismatch', mismatch: 'release', requiredVersion: '9.9.9', autoReload: true }} />);
+
+    expect(screen.getByText('發現新版本 9.9.9，5 秒後自動重新整理')).toBeDefined();
+    const tick = () => act(() => vi.advanceTimersByTime(1000));
+    for (let i = 0; i < 4; i++) tick();
+    expect(screen.getByText('發現新版本 9.9.9，1 秒後自動重新整理')).toBeDefined();
+    expect(reload).not.toHaveBeenCalled();
+    tick();
+    expect(reload).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole('button', { name: '立即重新整理' }));
+    expect(reload).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('自動重新整理過仍不符：不倒數，改手動重新整理', () => {
+    vi.useFakeTimers();
+    useOnlineStore.setState({ enabled: true, worldMode: 'open', error: null });
+    const reload = vi.spyOn(connection, 'reloadForUpdate').mockImplementation(() => {});
+    render(<StartScreen view={{ kind: 'versionMismatch', mismatch: 'release', requiredVersion: '9.9.9', autoReload: false }} />);
+
+    expect(screen.getByText('自動更新沒有成功：server 是 9.9.9，請手動重新整理')).toBeDefined();
+    for (let i = 0; i < 10; i++) act(() => vi.advanceTimersByTime(1000));
+    expect(reload).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '重新整理' }));
+    expect(reload).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 
   it('改版資訊依序顯示每一版的版本號與日期，新版在上', () => {

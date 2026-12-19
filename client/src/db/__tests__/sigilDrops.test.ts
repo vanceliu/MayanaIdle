@@ -50,11 +50,11 @@ const SIGIL_DEFS = SIGIL_DEFINITIONS.filter(d => d.status !== 'retired' && !AREA
 const SIGIL_NAMES = SIGIL_DEFS.map(d => d.name);
 const SIGIL_IDS = new Set(SIGIL_DEFS.map(d => d.itemId));
 
-/** 一般怪 0.1%、Boss 0.5%，突破印記都減半（§ 27.8） */
-const NORMAL_VALUE = (name: string) => (name === '突破印記' ? 0.5 : 1);
-const BOSS_VALUE = (name: string) => (name === '突破印記' ? 2.5 : 5);
+/** 一般怪 0.05%、Boss 0.25%，突破印記都減半（§ 27.8） */
+const NORMAL_VALUE = (name: string) => (name === '突破印記' ? 0.25 : 0.5);
+const BOSS_VALUE = (name: string) => (name === '突破印記' ? 1.25 : 2.5);
 /** 精鍊／工藝：所有區域與 Boss 一律 0.5% */
-const AREA_WIDE_VALUE = 5;
+const AREA_WIDE_VALUE = 2.5;
 
 function sigilDropsOf(area: string) {
   return DROP_TABLE_SEEDS.filter(
@@ -79,7 +79,7 @@ describe('印記掉落（§ 27.8）', () => {
     }
   });
 
-  it('每個 Lv.31+ 區域都有這七種印記，掉落值 1／突破 0.5', () => {
+  it('每個 Lv.31+ 區域都有這七種印記，掉落值 0.5／突破 0.25', () => {
     for (const area of SIGIL_AREAS) {
       const drops = sigilDropsOf(area);
       expect(drops.map(d => getItemById(d.itemTemplateId!)!.name).sort(), area)
@@ -130,7 +130,7 @@ describe('印記掉落（§ 27.8）', () => {
     expect([...areas].sort()).toEqual([...SIGIL_AREAS].sort());
   });
 
-  it('Lv.30 的試煉飛龍以外的 Boss 都掉這七種印記，掉落值 5／突破 2.5', () => {
+  it('Lv.30 的試煉飛龍以外的 Boss 都掉這七種印記，掉落值 2.5／突破 1.25', () => {
     const bosses = new Set(BOSS_ONLY_DROPS.map(d => d.bossName));
     for (const boss of bosses) {
       const drops = bossSigilDropsOf(boss);

@@ -29,12 +29,12 @@ describe('StarNodeSkillPreview', () => {
     const el = render(
       <StarNodeSkillPreview node={node} classId="knight" allocated={new Set(['knight-start'])} physicalOf={scale => Math.floor(150 * scale)} />,
     ).container;
-    expect(el.textContent).toContain('威力: 32 + 90');
+    expect(el.textContent).toContain('威力: 19 + 90');
     expect(el.textContent).toContain('1s／持盾 2s');
   });
 
   it('沒有角色資料時物理段寫「物理傷害」；血濺咒殺點到 II 打 2 下、扣 20%', () => {
-    expect(preview('knight-m0-o1', ['knight-start'], 'knight').textContent).toContain('威力: 32 + 物理傷害');
+    expect(preview('knight-m0-o1', ['knight-start'], 'knight').textContent).toContain('威力: 19 + 物理傷害');
     const curse = preview('knight-m5-o1', ['knight-start'], 'knight').textContent;
     expect(curse).toContain('威力: 40');
     expect(curse).toContain('扣自身最大 HP 20%，對 4 格內隨機打 2 下');

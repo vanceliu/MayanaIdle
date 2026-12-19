@@ -263,9 +263,9 @@ describe('獨特魔物掉落表（`27-drop-table.md` § 27.10）', () => {
       const timed = column.startsWith('timed');
       const k = timed ? 2 : 1;
       for (const sigil of ['混沌印記', '重刻印記', '新增印記', '封印印記', '腐化印記', '刪除印記', '工藝印記', '精鍊印記']) {
-        expect(valueOf(monster, sigil), `${monster} ${sigil}`).toEqual([5 * k]);
+        expect(valueOf(monster, sigil), `${monster} ${sigil}`).toEqual([2.5 * k]);
       }
-      expect(valueOf(monster, '突破印記'), monster).toEqual([2.5 * k]);
+      expect(valueOf(monster, '突破印記'), monster).toEqual([1.25 * k]);
       expect(valueOf(monster, '刺針印記'), monster).toEqual([]);
       for (const scroll of ['武器強化卷軸', '防具強化卷軸']) expect(valueOf(monster, scroll), `${monster} ${scroll}`).toEqual([10 * k]);
       for (const scroll of ['武器強化卷軸＋', '武器強化卷軸－', '防具強化卷軸＋', '防具強化卷軸－']) {

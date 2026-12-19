@@ -11,13 +11,14 @@ import { PATCH_NOTES } from '../src/db/seed/patchNotes';
 import launcherHtml from '../../desktop/ui/launcher.html?raw';
 import credits from '../../desktop/dist/credits.json';
 
-type TitleCase = 'connecting' | 'reconnecting' | 'mismatchRelease' | 'mismatchProtocol' | 'loginForm' | 'signedInOpen' | 'signedInSolo';
+type TitleCase = 'connecting' | 'reconnecting' | 'mismatchRelease' | 'mismatchProtocol' | 'mismatchFallback' | 'loginForm' | 'signedInOpen' | 'signedInSolo';
 
 const TITLE_CASES: { key: TitleCase; label: string }[] = [
   { key: 'connecting', label: '連線中' },
   { key: 'reconnecting', label: '斷線重連中' },
   { key: 'mismatchRelease', label: '版本不符（發布）' },
   { key: 'mismatchProtocol', label: '版本不符（協定）' },
+  { key: 'mismatchFallback', label: '自動更新沒成功' },
   { key: 'loginForm', label: '未登入（開放）' },
   { key: 'signedInOpen', label: '已登入（開放）' },
   { key: 'signedInSolo', label: '已登入（單機）' },
@@ -27,8 +28,9 @@ function viewOf(key: TitleCase): TitleView {
   switch (key) {
     case 'connecting': return { kind: 'connecting' };
     case 'reconnecting': return { kind: 'reconnecting' };
-    case 'mismatchRelease': return { kind: 'versionMismatch', mismatch: 'release', requiredVersion: '0.8.9' };
-    case 'mismatchProtocol': return { kind: 'versionMismatch', mismatch: 'protocol', requiredVersion: null };
+    case 'mismatchRelease': return { kind: 'versionMismatch', mismatch: 'release', requiredVersion: '0.8.9', autoReload: true };
+    case 'mismatchProtocol': return { kind: 'versionMismatch', mismatch: 'protocol', requiredVersion: null, autoReload: true };
+    case 'mismatchFallback': return { kind: 'versionMismatch', mismatch: 'release', requiredVersion: '0.8.9', autoReload: false };
     case 'loginForm': return { kind: 'loginForm' };
     case 'signedInOpen': return { kind: 'signedIn', username: 'player01' };
     case 'signedInSolo': return { kind: 'signedIn', username: null };

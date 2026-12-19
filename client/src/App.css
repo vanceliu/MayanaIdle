@@ -369,6 +369,10 @@ a,
   color: var(--accent-danger);
 }
 
+.title-screen .title-status-update {
+  color: var(--accent-primary);
+}
+
 .title-account strong {
   color: var(--text-primary);
 }

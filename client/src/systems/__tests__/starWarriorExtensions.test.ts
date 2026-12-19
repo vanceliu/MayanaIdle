@@ -145,6 +145,9 @@ describe('戰士技能延伸（等級 III）', () => {
     }
     const rage = resolved('execute', line(5, 'rage'));
     expect([rage.rageCostAll, rage.rageMin, rage.rageDamagePerPoint, rage.executeBelowHpPercent]).toEqual([true, 30, 1, undefined]);
+    /* 怒氣分支 I／II／III：技能攻擊力與物理段都 ×0.3／0.6／1；每點怒氣加成不打折 */
+    const rageLevels = [2, 3, 4].map(n => resolved('execute', line(5, 'rage').slice(0, n)));
+    expect(rageLevels.map(s => [s.power, s.physicalScale ?? 1, s.rageDamagePerPoint])).toEqual([[15, 0.3, 1], [30, 0.6, 1], [50, 1, 1]]);
   });
 
   it('狂暴：原支每點 0.6%、持續 20 秒；智力分支每點魔攻 0.5%；怒氣分支取消減半、獲得怒氣加倍', () => {

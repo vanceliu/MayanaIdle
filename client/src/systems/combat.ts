@@ -1325,7 +1325,7 @@ export function calculatePhysicalSnapshotSkill(
   const bonuses = getCombatBonuses(equippedGear, activeEffects, char);
   const starPct = starHitPct(char, equippedGear, { kind: 'skill', element: skillElement, monster, targetId, activeEffects });
 
-  // 物理段乘星盤技能等級倍率，基礎魔攻段不乘（`56-star-chart.md` § 56.5）
+  // 物理段乘星盤技能等級倍率；技能攻擊力的倍率已在 `applyStarLevel()` 套用（`56-star-chart.md` § 56.5）
   let damage = getBaseMagicAttack(char, skillPower, skillElement, monster, equippedGear, activeEffects, starPct)
     + Math.floor(calculateBasePhysicalDamage(char, weapon, equippedGear, activeEffects, false, starPct) * physicalScale);
 

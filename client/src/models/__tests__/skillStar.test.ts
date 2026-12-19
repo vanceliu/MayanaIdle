@@ -66,7 +66,7 @@ describe('妖精職業技能（§ 56.5）', () => {
 
   it('三連射每箭 ×0.3／0.6／1；束縛箭定身 1／2.5／5s', () => {
     expect(levels('triple-shot', 2, s => s.physicalScale ?? 1)).toEqual([0.3, 0.6, 1]);
-    expect(levels('binding-arrow', 4, s => [s.power, s.physicalScale ?? 1, s.applyDebuff!.duration])).toEqual([[20, 0.3, 1000], [20, 0.6, 2500], [20, 1, 5000]]);
+    expect(levels('binding-arrow', 4, s => [s.power, s.physicalScale ?? 1, s.applyDebuff!.duration])).toEqual([[6, 0.3, 1000], [12, 0.6, 2500], [20, 1, 5000]]);
   });
 
   it('穿透箭雨技能攻擊力 11／22／37、無視防禦 20／35／50%（說明文字跟著改）', () => {
@@ -80,8 +80,8 @@ describe('騎士職業技能（§ 56.5）', () => {
   const levels = <T>(id: string, i: number, pick: (s: Skill) => T) =>
     [1, 2, 3].map(l => pick(applyStarLevel(skill(id), atLevel('knight', i, l as 1 | 2 | 3))));
 
-  it('A 組物理技：技能攻擊力不乘，物理段 ×0.3／0.6／1', () => {
-    expect(levels('shield-bash', 0, s => [s.power, s.physicalScale ?? 1])).toEqual([[32, 0.3], [32, 0.6], [32, 1]]);
+  it('A 組物理技：技能攻擊力與物理段都 ×0.3／0.6／1', () => {
+    expect(levels('shield-bash', 0, s => [s.power, s.physicalScale ?? 1])).toEqual([[9, 0.3], [19, 0.6], [32, 1]]);
   });
 
   it('盾擊暈眩 0.5／1／1.5s，持盾 1／2／3s', () => {

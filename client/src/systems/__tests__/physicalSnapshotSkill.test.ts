@@ -209,7 +209,7 @@ describe('§ 23.3 走本公式的技能', () => {
 });
 
 describe('星盤技能等級的物理段倍率（`56-star-chart.md` § 56.5）', () => {
-  it('只乘基礎物理傷害，基礎魔攻段不乘', () => {
+  it('physicalScale 只乘基礎物理傷害（技能攻擊力由 applyStarLevel 先打折）', () => {
     const c = char();
     noCrit();
     const physical = calculatePhysicalSnapshotSkill(c, 0, 'none', sword(), dummy(), [sword()]).damage;
