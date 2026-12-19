@@ -12,7 +12,7 @@ import { CLASS_NAMES_ZH } from '../../models/character';
 import { WIKI_CLASS_ORDER } from '../data/classGuide';
 import { rageCostText, usesRageCost } from '../../models/skillTooltipText';
 import { usesRage } from '../../models/rage';
-import { DUAL_WIELD_ATTACK_SPEED_PERCENT } from '../../systems/combat';
+import { DUAL_STRIKE_DAMAGE_PERCENT, DUAL_WIELD_ATTACK_SPEED_PERCENT } from '../../systems/combat';
 
 const STAR_LEVELS = [1, 2, 3] as const;
 
@@ -126,7 +126,7 @@ const CLASS_SKILL_NOTES: Partial<Record<string, ReactNode>> = {
       沒有 MP，職業魔法改用<strong>怒氣</strong>施放（怒氣欄：消耗；「獲得」為施放或命中時得到的怒氣）。
       <br />
       <strong>怒擊、旋風斬、破甲、斬殺</strong>：傷害 = 技能威力（吃智力與魔攻）＋當下基礎物理傷害（吃武器、力量、攻擊力%），必定命中、可爆擊；
-      雙持時物理段另加副手。
+      雙持時物理段用這次輪到的那把武器。
       <br />
       <strong>旋風斬</strong>：引導技，期間不能普攻與施放其他技能，可以移動；暈眩會中斷；冷卻與怒氣在第 1 下時計算。
       <br />
@@ -134,7 +134,8 @@ const CLASS_SKILL_NOTES: Partial<Record<string, ReactNode>> = {
       <br />
       <strong>狂暴</strong>：怒氣不足下限不能施放；期間職業魔法怒氣消耗減半，與詞綴「減少怒氣消耗」相加，上限 100%。
       <br />
-      <strong>雙持</strong>：職業盤開放後左手可持單手武器，普攻與物理技能左右手輪流出手，攻速 +{DUAL_WIELD_ATTACK_SPEED_PERCENT}%。
+      <strong>雙持</strong>（職業盤 Lv30）：右手拿單手武器時，左手可以再拿一把單手武器；普攻與物理技能左右手輪流出手（每次用一把、傷害 100%），攻速 +{DUAL_WIELD_ATTACK_SPEED_PERCENT}%。
+      點了<strong>雙刃之星</strong>改成兩把武器同時出手、各打一下，每把傷害 ×{DUAL_STRIKE_DAMAGE_PERCENT}%（兩把合計 {DUAL_STRIKE_DAMAGE_PERCENT * 2}%），且沒有雙持的攻速 +{DUAL_WIELD_ATTACK_SPEED_PERCENT}%。
     </>
   ),
 };

@@ -868,17 +868,17 @@ ComfyUI `z_image_turbo`，只走 API（連線同 `38-map-control.md` § 38.9「�
 | 龍之谷 | 龍之谷（地表） | `every10min` | 巨人酋長 | 40 | 近戰 |
 | 龍之谷 | 龍之谷（地表） | `every10min` | 飛龍王 | 40 | 近戰 |
 | 龍之谷 | 龍谷地間 1~2F | `random` | 骷髏軍團長 | 43 | 近戰 |
-| 龍之谷 | 龍谷地間 3~4F | `halfHourGroup` | 大莫蜘蛛女王 | 46 | 近戰 |
-| 龍之谷 | 龍谷地間 3~4F | `halfHourGroup` | 骷髏神射將 | 46 | 遠程物理 |
-| 龍之谷 | 龍谷地間 3~4F | `halfHourGroup` | 骷髏親衛隊長 | 46 | 近戰 |
+| 龍之谷 | 龍谷地間 3~4F | `quarterHourGroup` | 大莫蜘蛛女王 | 46 | 近戰 |
+| 龍之谷 | 龍谷地間 3~4F | `quarterHourGroup` | 骷髏神射將 | 46 | 遠程物理 |
+| 龍之谷 | 龍谷地間 3~4F | `quarterHourGroup` | 骷髏親衛隊長 | 46 | 近戰 |
 | 龍之谷 | 龍谷地間 5~6F | `random` | 怨魂聚合體 | 49 | 近戰 |
 | 灰脊 | 遠古戰場 | `random` | 亡魂將軍 | 45 | 近戰 |
 | 灰脊 | 遠古地監 1~2F | `every10min` | 遠古獄卒長 | 50 | 近戰 |
 | 灰脊 | 遠古地監 1~2F | `every10min` | 遠古狙擊官 | 50 | 遠程物理 |
-| 灰脊 | 遠古地監 3~4F | `halfHourGroup` | 遠古典獄官 | 55 | 近戰 |
-| 灰脊 | 遠古地監 3~4F | `halfHourGroup` | 遠古弓術長 | 55 | 遠程物理 |
-| 灰脊 | 遠古地監 3~4F | `halfHourGroup` | 封印術士 | 55 | 遠程魔法 |
+| 灰脊 | 遠古地監 3~4F | `quarterHourGroup` | 遠古典獄官 | 55 | 近戰 |
+| 灰脊 | 遠古地監 3~4F | `quarterHourGroup` | 遠古弓術長 | 55 | 遠程物理 |
+| 灰脊 | 遠古地監 3~4F | `quarterHourGroup` | 封印術士 | 55 | 遠程魔法 |
 | 灰脊 | 遠古地監 5~6F | `random` | 封印屍王 | 55 | 近戰 |
 | 灰脊 | 遠古地監 7~8F | `random` | 遠古食人妖精王 | 60 | 近戰 |
 
-- 數量：`random` 18、`every10min` 12、`halfHourGroup` 6
+- 數量：`random` 18、`every10min` 12、`quarterHourGroup` 6

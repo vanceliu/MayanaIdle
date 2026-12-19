@@ -12,7 +12,7 @@ import {
 import { CLASS_NAMES_ZH, type ClassName } from '../models/character';
 import { STAR_KIND_LABEL, starFilterTerms, starNodeMatches } from '../models/starFilter';
 import { starLineConflicts } from '../models/starExtension';
-import { STAR_NODE_RADIUS as NODE_RADIUS, starEffectDisplay, starEffectText, starMixId as mixId, starMixPairs, starNodeFill as nodeFill } from '../models/starDisplay';
+import { STAR_NODE_RADIUS as NODE_RADIUS, starEffectDisplay, starEffectText, starTextForClass, starMixId as mixId, starMixPairs, starNodeFill as nodeFill } from '../models/starDisplay';
 
 /** 盤面取景半徑下限；盤面節點超出時依實際範圍放大 */
 const BOARD_HALF = 990;
@@ -276,11 +276,11 @@ export function StarChartBoard({ classId, allocated, committed, remaining, costP
       </svg>
       {focus && (
         <div className="star-tooltip" style={tooltipStyle(focus)}>
-          <div className="star-tooltip-title">{focus.name}<span className="star-kind">{STAR_KIND_LABEL[focus.kind]}</span></div>
+          <div className="star-tooltip-title">{starTextForClass(focus.name, classId)}<span className="star-kind">{STAR_KIND_LABEL[focus.kind]}</span></div>
           <ul className="star-sum-list">
             {focus.effects.map(e => (
               <li key={e.key} className={isStarEffectActive(e, focus, classId) ? '' : 'is-inert'}>
-                {isStarEffectActive(e, focus, classId) ? starEffectDisplay(e) : `${starEffectText(e)}（不生效）`}
+                {isStarEffectActive(e, focus, classId) ? starEffectDisplay(e, classId) : `${starEffectText(e, classId)}（不生效）`}
               </li>
             ))}
             {focus.flags?.map(f => <li key={f}>{STAR_FLAG_LABEL[f] ?? f}</li>)}

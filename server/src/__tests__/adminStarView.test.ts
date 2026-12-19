@@ -37,7 +37,7 @@ describe('管理介面角色查詢的星盤（`97-selfhosted-server.md` § 97.8�
 
   it('機制型效果列在「效果」', () => {
     const { summary } = buildStarView({ className: 'warrior', level: 40, starChart: [starStartNodeId('warrior'), 'warrior-dual'] });
-    expect(summary.find(g => g.title === '效果')?.lines).toEqual([{ text: '左手可裝備單手武器（雙持）' }]);
+    expect(summary.find(g => g.title === '效果')?.lines).toEqual([{ text: '右手拿單手武器時，左手可以再拿一把單手武器；普攻與物理技能左右手輪流出手（每次用一把、傷害 100%），攻速 +10%；左手武器的詞綴、強化、隨機技能都生效' }]);
   });
 
   it('其他職業的職業魔法節點標為不生效（合計與 tooltip）', () => {

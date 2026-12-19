@@ -35,7 +35,7 @@
 ### 36.2.4 殲滅BOSS任務（errandboss）
 
 - **目標**：在指定區域擊殺指定 BOSS 或獨特魔物（`25-monster-system.md` § 25.13）
-- **數量範圍**：1~3 隻（根據難度調整）；定時出現（`every10min`／`halfHourGroup`，`26-spawn-pressure.md` § 26.4.1）的獨特魔物固定 1 隻
+- **數量範圍**：1~3 隻（根據難度調整）；定時出現（`every10min`／`quarterHourGroup`，`26-spawn-pressure.md` § 26.4.1）的獨特魔物固定 1 隻
 - **只出現在 B+／A+／S+ 分頁**（見 § 36.3）
 
 ### 36.2.5 BOSS素材收集任務（collectboss）

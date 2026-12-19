@@ -326,8 +326,8 @@ server 端維持同一設計：單一資料表 + 型別欄位，不做 polymorph
 | 欄位 | 型態 | 說明 |
 |---|---|---|
 | isUnique | boolean | 獨特魔物（`25-monster-system.md` § 25.13）；為 true 時 `isBoss` 為 false |
-| spawnMode | enum? | 出現方式 `random`／`every10min`／`halfHourGroup`（`26-spawn-pressure.md` § 26.4.1）；只填獨特魔物 |
-| spawnGroup | string? | 地圖組 id，同組共用判定與名單；`every10min`／`halfHourGroup` 必填 |
+| spawnMode | enum? | 出現方式 `random`／`every10min`／`quarterHourGroup`（`26-spawn-pressure.md` § 26.4.1）；只填獨特魔物 |
+| spawnGroup | string? | 地圖組 id，同組共用判定與名單；`every10min`／`quarterHourGroup` 必填 |
 
 - 獨特魔物掉落表沿用 `BossDropTableEntry`，以 `bossName` 對應獨特魔物名稱（`27-drop-table.md` § 27.6、§ 27.10）
 

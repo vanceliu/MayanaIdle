@@ -2219,7 +2219,7 @@ BossDropTableEntry {
 | 武器／防具強化卷軸＋、－ | 各 0.2% | 各 0.2% | 各 0.2% | 各 0.2% | 各 0.2% |
 | 該獨特魔物的獨特材料 | 10% | 10% | 10% | 10% | 10% |
 
-### 定時出現（`every10min`、`halfHourGroup`）掉落表
+### 定時出現（`every10min`、`quarterHourGroup`）掉落表
 
 | 掉落物 | Lv.40 | Lv.42 | Lv.46 | Lv.50 | Lv.55 |
 |---|---|---|---|---|---|
@@ -2262,15 +2262,15 @@ BossDropTableEntry {
 | 巨人酋長 | `every10min` | 40 | 定時 Lv.40 | 巨人酋長的戰盔 |
 | 飛龍王 | `every10min` | 40 | 定時 Lv.40 | 飛龍王之鱗 |
 | 骷髏軍團長 | `random` | 43 | 隨機 Lv.42~45 | 軍團長骨符 |
-| 大莫蜘蛛女王 | `halfHourGroup` | 46 | 定時 Lv.46 | 女王毒牙 |
-| 骷髏神射將 | `halfHourGroup` | 46 | 定時 Lv.46 | 神射將的箭袋 |
-| 骷髏親衛隊長 | `halfHourGroup` | 46 | 定時 Lv.46 | 親衛隊長的護符 |
+| 大莫蜘蛛女王 | `quarterHourGroup` | 46 | 定時 Lv.46 | 女王毒牙 |
+| 骷髏神射將 | `quarterHourGroup` | 46 | 定時 Lv.46 | 神射將的箭袋 |
+| 骷髏親衛隊長 | `quarterHourGroup` | 46 | 定時 Lv.46 | 親衛隊長的護符 |
 | 怨魂聚合體 | `random` | 49 | 隨機 Lv.46~49 | 怨魂結晶 |
 | 亡魂將軍 | `random` | 45 | 隨機 Lv.42~45 | 將軍的亡魂印 |
 | 遠古獄卒長 | `every10min` | 50 | 定時 Lv.50 | 獄卒長之鑰 |
 | 遠古狙擊官 | `every10min` | 50 | 定時 Lv.50 | 狙擊官的瞄具 |
-| 遠古典獄官 | `halfHourGroup` | 55 | 定時 Lv.55 | 典獄官徽記 |
-| 遠古弓術長 | `halfHourGroup` | 55 | 定時 Lv.55 | 弓術長的弓弦 |
-| 封印術士 | `halfHourGroup` | 55 | 定時 Lv.55 | 封印符文 |
+| 遠古典獄官 | `quarterHourGroup` | 55 | 定時 Lv.55 | 典獄官徽記 |
+| 遠古弓術長 | `quarterHourGroup` | 55 | 定時 Lv.55 | 弓術長的弓弦 |
+| 封印術士 | `quarterHourGroup` | 55 | 定時 Lv.55 | 封印符文 |
 | 封印屍王 | `random` | 55 | 隨機 Lv.55 | 屍王封印石 |
 | 遠古食人妖精王 | `random` | 60 | 隨機 Lv.60 | 妖精王獠牙 |

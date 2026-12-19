@@ -2,7 +2,7 @@
  * 獨特魔物生成（`26-spawn-pressure.md` § 26.4.1）。
  *
  * - `random`：佔 Boss 名額，由 `mapMonsterStore.spawnTick` 判定；區域旗標由 `hasRandomUniqueInPool` 決定
- * - `every10min`／`halfHourGroup`：server 每 tick 以 wall clock 的前後兩個時刻呼叫 `tickTimedUniqueSpawns`
+ * - `every10min`／`quarterHourGroup`：server 每 tick 以 wall clock 的前後兩個時刻呼叫 `tickTimedUniqueSpawns`
  */
 import type { MonsterTemplate, UniqueSpawnMode } from '../models/monster';
 import { crossedGameSlot } from '../models/gameClock';
@@ -15,10 +15,10 @@ export type TimedUniqueSpawnMode = Exclude<UniqueSpawnMode, 'random'>;
 /** 判定時刻：遊戲時間（UTC+8）分鐘數整除此值、秒為 0 */
 export const TIMED_UNIQUE_SLOT_MINUTES: Readonly<Record<TimedUniqueSpawnMode, number>> = {
   every10min: 10,
-  halfHourGroup: 30,
+  quarterHourGroup: 15,
 };
 
-const TIMED_MODES: readonly TimedUniqueSpawnMode[] = ['every10min', 'halfHourGroup'];
+const TIMED_MODES: readonly TimedUniqueSpawnMode[] = ['every10min', 'quarterHourGroup'];
 
 /** 區域模板含 `random` 獨特魔物 */
 export function hasRandomUnique(templates: readonly MonsterTemplate[]): boolean {
@@ -37,7 +37,7 @@ export function dueTimedUniqueModes(prevMs: number, nowMs: number): TimedUniqueS
 
 /**
  * 一個隊伍實例的一次判定：機率 `getTimedUniqueSpawnChance`；
- * 命中時 `every10min` 從名單均等抽 1 隻，`halfHourGroup` 名單全部。回傳要生成的模板 id
+ * 命中時 `every10min` 從名單均等抽 1 隻，`quarterHourGroup` 名單全部。回傳要生成的模板 id
  */
 export function rollTimedUniqueSpawn(
   roster: readonly MonsterTemplate[],

@@ -122,7 +122,7 @@ describe('獨特魔物 seed（§ 25.13）', () => {
       }
     }
     const count = (mode: string) => ROSTER.filter(r => r.mode === mode).length;
-    expect([count('random'), count('every10min'), count('halfHourGroup')]).toEqual([18, 12, 6]);
+    expect([count('random'), count('every10min'), count('quarterHourGroup')]).toEqual([18, 12, 6]);
   });
 
   it('定時出現必填 spawnGroup，同組素質相同；random 不分組', () => {

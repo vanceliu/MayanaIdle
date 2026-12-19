@@ -34,7 +34,7 @@ function renderItem(name: string) {
   );
 }
 
-const SPAWN_DETAIL = /random|every10min|halfHourGroup|10 分鐘|半小時/;
+const SPAWN_DETAIL = /random|every10min|quarterHourGroup|5 分鐘|10 分鐘|15 分鐘|半小時/;
 
 describe('地圖頁的獨特魔物', () => {
   it('單一區域：列出獨特魔物、標「獨特」，附通用說明一行', () => {

@@ -49,7 +49,7 @@ export function getClassTraits(cls: ClassName): string[] {
         '沒有 MP，職業魔法消耗怒氣',
         '不能學基礎魔法',
         '取得的裝備抽到 MP 類詞綴或隨機技能「低魔回復」時重抽；另有戰士專屬詞綴（見詞綴頁）',
-        `職業盤 Lv30 開放雙持：普攻與技能左右手輪流出手，攻速 +${DUAL_WIELD_ATTACK_SPEED_PERCENT}%`,
+        `職業盤 Lv30 開放雙持：左手可再拿一把單手武器，普攻與物理技能左右手輪流出手（每次一把、傷害 100%），攻速 +${DUAL_WIELD_ATTACK_SPEED_PERCENT}%`,
         ...CLASS_SKILLS.filter(s => s.className === 'warrior' && s.skill.party)
           .map(s => `${s.name}同時作用於同地圖的隊友，隊友效果 ${Math.round((s.skill.partyScale ?? 1) * 100)}%`),
       ];

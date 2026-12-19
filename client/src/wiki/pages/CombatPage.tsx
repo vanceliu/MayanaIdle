@@ -5,6 +5,7 @@ import {
   BLOCK_RATE_CAP,
   CRIT_RATE_CAP,
   DODGE_RATE_CAP,
+  DUAL_STRIKE_DAMAGE_PERCENT,
   DUAL_WIELD_ATTACK_SPEED_PERCENT,
   MIN_ATTACK_INTERVAL_MS,
   CLASS_BASE_DODGE,
@@ -170,7 +171,7 @@ export function CombatPage() {
         note={
           <>
             適用技能：{SNAPSHOT_SKILLS_BY_CLASS.map((g, i) => <span key={g.cls}>{i > 0 && '、'}<strong>{g.names.join('、')}</strong>（{CLASS_NAMES_ZH[g.cls]}）</span>)}。
-            戰士雙持時，基礎物理傷害另加副手武器那一段。
+            戰士雙持時，物理段用這次輪到的那把武器；點了雙刃之星則兩把各算一次、各 ×{DUAL_STRIKE_DAMAGE_PERCENT}%。
             <br />
             <strong>不吃</strong>：元素刻印%、武器材質種族克制。
             與魔法技能相同<strong>必定命中</strong>；與魔法技能不同，<strong>會爆擊</strong>（整招套用爆擊倍率），之後套用怪物防禦減傷。
@@ -309,7 +310,7 @@ export function CombatPage() {
             最低間隔：{MIN_ATTACK_INTERVAL_MS}ms
           </>
         }
-        note={<>各來源的百分比先相加，再一次換算成間隔。戰士雙持時普攻與物理技能左右手輪流出手，每次只用一把武器、打 100%。</>}
+        note={<>各來源的百分比先相加，再一次換算成間隔。戰士雙持時普攻與物理技能左右手輪流出手，每次只用一把武器、打 100%；點了雙刃之星沒有雙持的攻速 +{DUAL_WIELD_ATTACK_SPEED_PERCENT}%。</>}
       />
 
       <Section

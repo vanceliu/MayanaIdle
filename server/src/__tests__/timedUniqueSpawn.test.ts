@@ -51,7 +51,7 @@ describe('World.tick：定時獨特魔物', () => {
 
   const timed = (s: PlayerSession) => s.mapMonster.getState().monsters.filter(m => m.timedUnique);
 
-  it('跨過整點半點：halfHourGroup 地圖的實例名單全部出現；同一格界不重複', async () => {
+  it('跨過 15 分鐘格界：quarterHourGroup 地圖的實例名單全部出現；同一格界不重複', async () => {
     const s = await enter(1, 'Alice', 'dragon-valley', 3);
     world.tick(gameTime(10, 29, 59, 900));
     expect(timed(s)).toHaveLength(0);

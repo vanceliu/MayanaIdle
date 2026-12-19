@@ -34,6 +34,7 @@ const ROMAN = ['I', 'II', 'III'];
 /** 改版資訊列表，新版本加在最前面（`43-wiki-system.md` § 4.15） */
 interface ChangeLog { version: string; category: string; summary: string }
 const CHANGE_LOGS: ChangeLog[] = [
+  { version: '1.0.4', category: 'Season 2', summary: '定時出現的獨特魔物改為必定出現（每 10 分鐘 1 隻；龍谷地間 3~4F、遠古地監 3~4F 每 15 分鐘一群）、星盤雙持／雙刃之星／盾鋒之星等說明寫出實際數值、最大 MP／怒氣獲得依職業顯示、雙刃精通改名雙刀精通、Wiki 戰士雙持說明更正' },
   { version: '1.0.3', category: 'Season 2', summary: '盜賊拿遠程武器時不能穿臂甲、換上不能搭配的武器時自動卸下臂甲、伺服器重啟後自動回到原角色' },
   { version: '1.0.2', category: 'Season 2', summary: '物理職業技能 I／II 級的技能攻擊力也隨等級打折（與物理段同為 ×0.3／×0.6）、旋風斬打完範圍內的怪後持續到 5 秒結束、版本更新時倒數 5 秒自動重新整理並回到原角色' },
   { version: '1.0.1', category: 'Season 2', summary: '起點攻擊路星座加強、嗜血與狂暴怒氣分支隨等級成長、交付印記任務改為只在 S 分頁並可交稀有印記、依序補滿多個 buff 可跳過空格' },

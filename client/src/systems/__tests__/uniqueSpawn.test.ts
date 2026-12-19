@@ -70,19 +70,22 @@ afterEach(() => {
 
 describe('定時判定時刻（26-spawn-pressure.md § 26.4.1，UTC+8）', () => {
   it('每 10 分鐘整：tick 跨過格界即判定，格界落在本 tick 時刻也算', () => {
-    expect(dueTimedUniqueModes(gameTime(10, 9, 59, 900), gameTime(10, 10, 0, 200))).toEqual(['every10min']);
+    expect(dueTimedUniqueModes(gameTime(10, 19, 59, 900), gameTime(10, 20, 0, 200))).toEqual(['every10min']);
     expect(dueTimedUniqueModes(gameTime(10, 9, 59, 700), gameTime(10, 10, 0, 0))).toEqual(['every10min']);
     expect(formatGameTime(gameTime(10, 10))).toBe('10:10');
   });
 
-  it('整點與半點：兩種出現方式同時判定；非半點的 10 分鐘格只判定 every10min', () => {
-    expect(dueTimedUniqueModes(gameTime(10, 29, 59, 900), gameTime(10, 30, 0, 200))).toEqual(['every10min', 'halfHourGroup']);
-    expect(dueTimedUniqueModes(gameTime(10, 59, 59, 900), gameTime(11, 0, 0, 200))).toEqual(['every10min', 'halfHourGroup']);
+  it('整點與半點兩種同時判定；:15、:45 只判定 quarterHourGroup；其餘 10 分鐘格只判定 every10min', () => {
+    expect(dueTimedUniqueModes(gameTime(10, 14, 59, 900), gameTime(10, 15, 0, 200))).toEqual(['quarterHourGroup']);
+    expect(dueTimedUniqueModes(gameTime(10, 44, 59, 900), gameTime(10, 45, 0, 200))).toEqual(['quarterHourGroup']);
+    expect(dueTimedUniqueModes(gameTime(10, 4, 59, 900), gameTime(10, 5, 0, 200))).toEqual([]);
+    expect(dueTimedUniqueModes(gameTime(10, 29, 59, 900), gameTime(10, 30, 0, 200))).toEqual(['every10min', 'quarterHourGroup']);
+    expect(dueTimedUniqueModes(gameTime(10, 59, 59, 900), gameTime(11, 0, 0, 200))).toEqual(['every10min', 'quarterHourGroup']);
     expect(dueTimedUniqueModes(gameTime(10, 19, 59, 900), gameTime(10, 20, 0, 200))).toEqual(['every10min']);
   });
 
   it('UTC+8 換日（UTC 16:00）照常判定', () => {
-    expect(dueTimedUniqueModes(gameTime(23, 59, 59, 900), gameTime(24, 0, 0, 200))).toEqual(['every10min', 'halfHourGroup']);
+    expect(dueTimedUniqueModes(gameTime(23, 59, 59, 900), gameTime(24, 0, 0, 200))).toEqual(['every10min', 'quarterHourGroup']);
     expect(formatGameTime(gameTime(24, 0))).toBe('00:00');
   });
 
@@ -97,21 +100,22 @@ describe('定時判定時刻（26-spawn-pressure.md § 26.4.1，UTC+8）', () =>
       fired.push(...dueTimedUniqueModes(prev, now));
       prev = now;
     }
-    expect(fired).toEqual(['every10min', 'halfHourGroup']);
+    expect(fired).toEqual(['every10min', 'quarterHourGroup']);
   });
 
   it('格內不判定', () => {
-    expect(dueTimedUniqueModes(gameTime(10, 11), gameTime(10, 19, 59, 999))).toEqual([]);
-    expect(crossedGameSlot(gameTime(10, 31), gameTime(10, 59, 59), 30)).toBe(false);
+    expect(dueTimedUniqueModes(gameTime(10, 11), gameTime(10, 14, 59, 999))).toEqual([]);
+    expect(crossedGameSlot(gameTime(10, 31), gameTime(10, 44, 59), 15)).toBe(false);
   });
 });
 
-describe('定時判定機率：min(100%, 50% × 全域 Boss 生成倍率)', () => {
+describe('定時判定機率：min(100%, 100% × 全域 Boss 生成倍率)', () => {
   const roster = timedUniqueRoster(getMonsterTemplates('ivory-tower-3f'), 'every10min');
 
-  it('倍率 0 / 1 / 大於 2', () => {
+  it('倍率 0 / 0.5 / 1 / 大於 1', () => {
     expect(getTimedUniqueSpawnChance(0)).toBe(0);
-    expect(getTimedUniqueSpawnChance(1)).toBe(0.5);
+    expect(getTimedUniqueSpawnChance(0.5)).toBe(0.5);
+    expect(getTimedUniqueSpawnChance(1)).toBe(1);
     expect(getTimedUniqueSpawnChance(10)).toBe(1);
   });
 
@@ -120,11 +124,13 @@ describe('定時判定機率：min(100%, 50% × 全域 Boss 生成倍率)', () =
     expect(rollTimedUniqueSpawn(roster, 'every10min', 0)).toEqual([]);
   });
 
-  it('倍率 1：亂數 < 0.5 生成、≥ 0.5 不生成', () => {
-    mockRolls(0.4999, 0);
+  it('倍率 1：一定生成；倍率 0.5：亂數 < 0.5 生成、≥ 0.5 不生成', () => {
+    mockRolls(0.9999, 0);
     expect(rollTimedUniqueSpawn(roster, 'every10min', 1)).toHaveLength(1);
+    mockRolls(0.4999, 0);
+    expect(rollTimedUniqueSpawn(roster, 'every10min', 0.5)).toHaveLength(1);
     mockRolls(0.5);
-    expect(rollTimedUniqueSpawn(roster, 'every10min', 1)).toEqual([]);
+    expect(rollTimedUniqueSpawn(roster, 'every10min', 0.5)).toEqual([]);
   });
 
   it('倍率很大：一定生成', () => {
@@ -149,11 +155,11 @@ describe('名單與抽選', () => {
     expect(rollTimedUniqueSpawn(roster, 'every10min', 1)).toEqual([roster[1].id]);
   });
 
-  it('halfHourGroup：命中後名單全部', () => {
-    const roster = timedUniqueRoster(getMonsterTemplates('dragon-valley-4f'), 'halfHourGroup');
+  it('quarterHourGroup：命中後名單全部', () => {
+    const roster = timedUniqueRoster(getMonsterTemplates('dragon-valley-4f'), 'quarterHourGroup');
     expect(roster.map(t => t.name)).toEqual(['大莫蜘蛛女王', '骷髏神射將', '骷髏親衛隊長']);
     mockRolls(0);
-    expect(rollTimedUniqueSpawn(roster, 'halfHourGroup', 1)).toEqual(roster.map(t => t.id));
+    expect(rollTimedUniqueSpawn(roster, 'quarterHourGroup', 1)).toEqual(roster.map(t => t.id));
   });
 
   it('名單為空不擲亂數', () => {
@@ -180,7 +186,7 @@ describe('tickTimedUniqueSpawns：隊伍實例逐一判定', () => {
   const at = gameTime(10, 30, 0, 100);
   const before = gameTime(10, 29, 59, 800);
 
-  it('halfHourGroup 判定命中：名單全部出現，與每位在場成員距離 ≥ 5 格', () => {
+  it('quarterHourGroup 判定命中：名單全部出現，與每位在場成員距離 ≥ 5 格', () => {
     const a = fakeSession(1, map, { x: 10, y: 10 });
     const b = fakeSession(2, map, { x: 30, y: 30 });
     const inst = instanceIn('dragon-valley-3f', [a, b]);
@@ -188,7 +194,7 @@ describe('tickTimedUniqueSpawns：隊伍實例逐一判定', () => {
     tickTimedUniqueSpawns([inst], before, at);
     const monsters = inst.mapMonster.getState().monsters;
     expect(monsters).toHaveLength(3);
-    const roster = timedUniqueRoster(inst.areaTemplates, 'halfHourGroup');
+    const roster = timedUniqueRoster(inst.areaTemplates, 'quarterHourGroup');
     expect(monsters.map(m => m.timedUnique?.templateId)).toEqual(roster.map(t => t.id));
     for (const m of monsters) {
       expect(m.isUnique).toBe(true);
@@ -244,8 +250,9 @@ describe('tickTimedUniqueSpawns：隊伍實例逐一判定', () => {
     expect(inst.mapMonster.getState().monsters).toHaveLength(0);
   });
 
-  it('判定未命中：不生成', () => {
+  it('全域倍率調低後判定未命中：不生成', () => {
     const inst = instanceIn('ivory-tower-3f', [fakeSession(1, map, { x: 10, y: 10 })]);
+    setRates({ bossSpawn: 0.5 });
     mockRolls(0.5);
     tickTimedUniqueSpawns([inst], before, at);
     expect(inst.mapMonster.getState().monsters).toHaveLength(0);

@@ -43,7 +43,7 @@ export function isRangedAttackType(type: MonsterAttackType | undefined): boolean
 }
 
 /** 獨特魔物出現方式（`26-spawn-pressure.md` § 26.4.1） */
-export type UniqueSpawnMode = 'random' | 'every10min' | 'halfHourGroup';
+export type UniqueSpawnMode = 'random' | 'every10min' | 'quarterHourGroup';
 
 /** 怪物類別：掉落、天賦格等依此分流（`25-monster-system.md` § 25.13） */
 export type MonsterRank = 'normal' | 'unique' | 'boss';
@@ -80,7 +80,7 @@ export interface MonsterTemplate {
   isUnique?: boolean;
   /** 獨特魔物的出現方式；只填獨特魔物 */
   spawnMode?: UniqueSpawnMode;
-  /** 地圖組 id，同組共用定時判定與名單；`every10min`／`halfHourGroup` 必填 */
+  /** 地圖組 id，同組共用定時判定與名單；`every10min`／`quarterHourGroup` 必填 */
   spawnGroup?: string;
   attackType?: MonsterAttackType;
   /** 遠程怪出手演的武器（`48-vfx.md` § 48.6.5），未填＝`ranged` 弓、`magic` 雙手杖 */

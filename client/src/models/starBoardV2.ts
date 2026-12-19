@@ -7,7 +7,7 @@ import type { Attributes } from './attributes';
 import { ATTRIBUTE_NAMES_ZH } from './attributes';
 import type { ClassName } from './character';
 import { CLASS_SKILLS } from './classSkills';
-import { skillLineEffect, type StarEffect, type StarFlag, type StarNode, type StarNodeKind } from './starNode';
+import { STAR_MP_OR_RAGE_LABEL, skillLineEffect, type StarEffect, type StarFlag, type StarNode, type StarNodeKind } from './starNode';
 import { STAR_COMMON_LAYOUT } from './starBoardLayout.generated';
 
 type AttrKey = keyof Attributes;
@@ -35,7 +35,7 @@ const rule = (key: string, text: string): StarEffect => ({ key, label: text, val
 const attr = (a: AttrKey, n: number = V.attr) => eff(`attr:${a}`, ATTRIBUTE_NAMES_ZH[a], n);
 const hp = (n: number = V.hpPct) => eff('hpPct', '最大 HP', n, '%');
 /** 最大 MP%／怒氣獲得% 合併節點：有 MP 的職業得最大 MP%，戰士得怒氣獲得%（`56-star-chart.md` § 56.4） */
-const mp = (n: number = V.mpPct) => eff('mpPct', '最大 MP／怒氣獲得', n, '%');
+const mp = (n: number = V.mpPct) => eff('mpPct', STAR_MP_OR_RAGE_LABEL, n, '%');
 const def = (n: number = V.defPct) => eff('defPct', '防禦力', n, '%');
 const hit = (n: number = V.hit) => eff('hit', '命中', n);
 const eva = (n: number = V.evasion) => eff('evasion', '迴避值', n);
@@ -53,7 +53,8 @@ const block = (n: number) => eff('blockPct', '格擋率', n, '%');
 /** 手持某類武器（含副手盾、魔導書）時才生效：key 為 `weapon:{武器}:{效果 key}`（`power`＝攻擊力與魔法攻擊） */
 const held = (weapon: string, e: StarEffect): StarEffect => ({ ...e, key: `weapon:${weapon}:${e.key}`, label: `手持${weapon}時${e.label}` });
 const weaponPower = (weapon: string, caster: boolean, n: number = V.weapon) => held(weapon, caster ? matk(n) : atk(n));
-const vs = (state: string, n: number = V.conditional) => eff(`vs:${state}`, `對${state}目標傷害`, n, '%');
+const vs = (state: string, n: number = V.conditional, label = `對${state}目標傷害`) => eff(`vs:${state}`, label, n, '%');
+const BOSS_DAMAGE_LABEL = '對 Boss、獨特魔物傷害';
 const element = (name: string, n: number = V.element) => eff(`element:${name}`, `${name}屬性傷害`, n, '%');
 const tag = (name: string, n: number) => eff(`tag:${name}`, `【${name}】傷害`, n, '%');
 
@@ -128,19 +129,19 @@ const CLUSTERS: ClusterDef[] = [
   { deg: 318, band: 'C', name: '堅韌', point: hp(), effects: [hp(6), taken(-2)] },
   { deg: 343, band: 'A', name: '斧術精通', point: weaponPower('斧', false), effects: [weaponPower('斧', false, 8), held('斧', critDmg(10))] },
   { deg: 343, band: 'B', name: '放血', point: vs('流血'), effects: [vs('流血', 12), eff('bleedPct', '流血傷害', 10, '%')] },
-  { deg: 343, band: 'C', name: '屠王者', point: vs('Boss／獨特魔物'), effects: [vs('Boss／獨特魔物', 10)] },
+  { deg: 343, band: 'C', name: '屠王者', point: vs('Boss／獨特魔物', V.conditional, BOSS_DAMAGE_LABEL), effects: [vs('Boss／獨特魔物', 10, BOSS_DAMAGE_LABEL)] },
   { deg: 8, band: 'A', name: '巨兵', point: weaponPower('雙手武器', false), effects: [weaponPower('雙手武器', false, 8), held('雙手武器', hp(3))] },
   { deg: 8, band: 'B', name: '物理爆擊', point: critDmg(), effects: [critDmg(12), atk(3)] },
   // 敏捷區（30°～150°）
-  { deg: 33, band: 'A', name: '雙刃精通', point: weaponPower('雙刀', false), effects: [weaponPower('雙刀', false, 8), held('雙刀', aspd(3))] },
+  { deg: 33, band: 'A', name: '雙刀精通', point: weaponPower('雙刀', false), effects: [weaponPower('雙刀', false, 8), held('雙刀', aspd(3))] },
   { deg: 33, band: 'B', name: '致命', point: crit(), effects: [crit(4), critDmg(10)] },
   {
-    deg: 33, band: 'C', name: '爆擊回血', point: crit(), effects: [rule('onCrit:hp', '爆擊時回復有效最大 HP 1%')],
+    deg: 33, band: 'C', name: '爆擊回血', point: crit(), effects: [rule('onCrit:hp', '爆擊時回復最大 HP 的 1%')],
     extra: [
       { name: '爆擊撕裂', effects: [rule('onCrit:bleed', '爆擊時使目標流血 3 秒，每秒基礎物理傷害 20%')] },
       { name: '爆擊縮冷', effects: [rule('onCrit:cd', '爆擊時冷卻中技能剩餘冷卻 −0.5 秒')] },
       { name: '爆擊疾速', effects: [rule('onCrit:aspd', '爆擊後 4 秒內攻速 +8%')] },
-      { name: '爆擊回魔', effects: [rule('onCrit:mp', '爆擊時回復有效最大 MP 1%')] },
+      { name: '爆擊回魔', effects: [rule('onCrit:mp', '爆擊時回復最大 MP 的 1%')] },
     ],
   },
   { deg: 67, band: 'A', name: '弓術精通', point: weaponPower('弓', false), effects: [weaponPower('弓', false, 8), held('弓', eff('rangedAtk', '遠程攻擊力', 2))] },
@@ -759,17 +760,17 @@ export function buildClassStarBoard(cls: StarV2Class): Board {
     const deg = skills.length * armDeg;
     const at = (dist: number, d = deg) => fan(dist, d);
     const dp = at(learnR);
-    const dual = b.add('warrior-dual', '雙持', 'point', dp.x, dp.y, [rule('dualWield', '左手可裝備單手武器（雙持）')], { classId, requiredLevel: 30, showLabel: true });
+    const dual = b.add('warrior-dual', '雙持', 'point', dp.x, dp.y, [rule('dualWield', '右手拿單手武器時，左手可以再拿一把單手武器；普攻與物理技能左右手輪流出手（每次用一把、傷害 100%），攻速 +10%；左手武器的詞綴、強化、隨機技能都生效')], { classId, requiredLevel: 30, showLabel: true });
     b.link(root, dual);
     const mp = at(r1);
     const mastery = b.add('warrior-dual-bonus', '雙持精通', 'constellation', mp.x, mp.y, [eff('weapon:雙持:atkPct', '雙持時攻擊力', 8, '%'), eff('weapon:雙持:attackSpeedPct', '雙持時攻速', 3, '%')], { classId });
     b.link(dual, mastery);
     const sp = at(r2, deg - CLASS_LINE_SPREAD[1] / 2);
     b.link(mastery, b.add('warrior-dual-strike', '雙刃之星', 'keystone', sp.x, sp.y,
-      [rule('dualStrike', '雙持時每次出手左右手同時攻擊，兩把各結算一次'), rule('dualStrike:cost', '取消雙持攻速加成；每把傷害降低')], { classId }));
+      [rule('dualStrike', '雙持時普攻與物理技能改成兩把武器同時出手，各打一下（原本是左右手輪流）'), rule('dualStrike:cost', '沒有雙持的攻速 +10%；每把武器傷害 ×40%（兩把合計 80%）')], { classId }));
     const ep = at(r2, deg + CLASS_LINE_SPREAD[1] / 2);
     b.link(mastery, b.add('warrior-shield-edge', '盾鋒之星', 'keystone', ep.x, ep.y,
-      [rule('shieldEdge', '持盾時，盾牌防禦力的一部分轉為額外攻擊力'), rule('shieldEdge:cost', '格擋率降低')], { classId }));
+      [rule('shieldEdge', '持盾時，盾牌防禦力（含強化）的 50% 轉為額外攻擊力'), rule('shieldEdge:cost', '格擋率 −8（百分點）')], { classId }));
   }
   return { nodes: b.nodes, edges: b.edges };
 }

@@ -68,8 +68,8 @@ describe('手持某類武器時', () => {
     expect(getCombatBonuses([sword], [], c).defense).toBe(0);
   });
 
-  it('雙刃精通：持雙刀時攻速 +3%', () => {
-    const c = char('thief', [star('雙刃精通')]);
+  it('雙刀精通：持雙刀時攻速 +3%', () => {
+    const c = char('thief', [star('雙刀精通')]);
     expect(getTotalAttackSpeedPercent([item('dualBlade', 'rightHand')], [], c)).toBe(3);
     expect(getTotalAttackSpeedPercent([sword], [], c)).toBe(0);
   });

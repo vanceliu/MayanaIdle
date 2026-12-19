@@ -45,9 +45,9 @@ export function getBossSpawnChance(globalRate = rates.bossSpawn): number {
 }
 
 /** `26-spawn-pressure.md` § 26.4.1：定時出現的獨特魔物判定基礎機率 */
-export const TIMED_UNIQUE_SPAWN_BASE_CHANCE = 0.5;
+export const TIMED_UNIQUE_SPAWN_BASE_CHANCE = 1;
 
-/** `26-spawn-pressure.md` § 26.4.1：min(100%, 50% × 全域 Boss 生成倍率) */
+/** `26-spawn-pressure.md` § 26.4.1：min(100%, 100% × 全域 Boss 生成倍率) */
 export function getTimedUniqueSpawnChance(globalRate = rates.bossSpawn): number {
   return Math.min(1, TIMED_UNIQUE_SPAWN_BASE_CHANCE * globalRate);
 }

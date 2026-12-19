@@ -456,7 +456,7 @@ export interface BossPoolEntry {
   avgGold: number;
   level: number;
   rank: 'boss' | 'unique';
-  /** 定時出現（`every10min`／`halfHourGroup`）的獨特魔物：殲滅固定 1 隻、不出素材收集（§ 36.2.4、§ 36.2.5） */
+  /** 定時出現（`every10min`／`quarterHourGroup`）的獨特魔物：殲滅固定 1 隻、不出素材收集（§ 36.2.4、§ 36.2.5） */
   timed: boolean;
 }
 

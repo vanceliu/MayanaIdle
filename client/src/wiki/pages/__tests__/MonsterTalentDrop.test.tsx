@@ -114,7 +114,7 @@ describe('怪物頁的獨特魔物', () => {
 
   it('不標個別出現方式', () => {
     renderDetail(UNIQUE);
-    expect(screen.queryByText(/every10min|random|halfHourGroup|10 分鐘|半小時/)).toBeNull();
+    expect(screen.queryByText(/every10min|random|quarterHourGroup|5 分鐘|10 分鐘|15 分鐘|半小時/)).toBeNull();
   });
 });
 
