@@ -34,6 +34,7 @@ const ROMAN = ['I', 'II', 'III'];
 /** 改版資訊列表，新版本加在最前面（`43-wiki-system.md` § 4.15） */
 interface ChangeLog { version: string; category: string; summary: string }
 const CHANGE_LOGS: ChangeLog[] = [
+  { version: '1.0.3', category: 'Season 2', summary: '盜賊拿遠程武器時不能穿臂甲、換上不能搭配的武器時自動卸下臂甲、伺服器重啟後自動回到原角色' },
   { version: '1.0.2', category: 'Season 2', summary: '物理職業技能 I／II 級的技能攻擊力也隨等級打折（與物理段同為 ×0.3／×0.6）、旋風斬打完範圍內的怪後持續到 5 秒結束、版本更新時倒數 5 秒自動重新整理並回到原角色' },
   { version: '1.0.1', category: 'Season 2', summary: '起點攻擊路星座加強、嗜血與狂暴怒氣分支隨等級成長、交付印記任務改為只在 S 分頁並可交稀有印記、依序補滿多個 buff 可跳過空格' },
   { version: '1.0.0', category: 'Season 2', summary: '新職業戰士、星盤全面改版、職業魔法改由星盤取得、隨機技能改版、裝備附著、印記與掉落調整、拍賣場開放、自動天賦跟隨隊長、戰士與騎士 10 招、Season 1 回流獎勵（幸運藥水）' },

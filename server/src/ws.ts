@@ -273,10 +273,8 @@ export class GameServer {
     for (const timer of this.shutdownTimers) clearTimeout(timer);
     this.shutdownTimers.length = 0;
     this.closing = true;
-    for (const session of [...this.sessions]) {
-      session.send({ t: 'kicked', reason: 'server shutdown' });
-      await this.detach(session);
-    }
+    // 不送 kicked：client 視為一般斷線，重連後選回原角色（§ 97.5 斷線重連）
+    for (const session of [...this.sessions]) await this.detach(session);
   }
 
   private async handle(session: PlayerSession, socket: import('ws').WebSocket, msg: ClientMessage): Promise<void> {

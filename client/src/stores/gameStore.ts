@@ -6,7 +6,7 @@ import { normalizeAppearance, type Appearance } from '../models/appearance';
 import type { Character, ClassName, Attributes } from '../models/character';
 import { monsterRank, type MonsterInstance } from '../models/monster';
 import type { CraftMaterial, EquipmentInstance, EquipmentTemplate, EquippedGear } from '../models/equipment';
-import { BOSS_DROP_ONLY_TIER, elfArmGuardBlock, isOffhandDefenseType, isWeaponEquipment, occupiesHand, SLOT_ORDER } from '../models/equipment';
+import { BOSS_DROP_ONLY_TIER, armGuardConflict, isOffhandDefenseType, isWeaponEquipment, occupiesHand, SLOT_ORDER } from '../models/equipment';
 import type { Skill } from '../models/skill';
 import { rates } from '../core/rates';
 import { settleKillExp } from '../systems/globalRates';
@@ -866,6 +866,16 @@ export function createGameStore(session: Session) {
       }
     }
 
+    // 存檔裡右手與臂甲不符搭配限制時卸下臂甲（`06-equipment.md` § 6.5）
+    const guardConflict = equipped.leftHand?.type === 'armGuard' ? armGuardConflict(char.className, equipped.rightHand?.type) : null;
+    const loadedGuard = guardConflict ? equipped.leftHand! : null;
+    if (loadedGuard) {
+      loadedGuard.equipped = false;
+      equipped.leftHand = null;
+      inventory.push(loadedGuard);
+      await session.repo.updateEquipment(loadedGuard.id!, { equipped: false });
+    }
+
     const shared = await loadSharedWarehouse(get().userId!, session);
 
     const bagRows = await session.repo.listBag(char.id!);
@@ -974,6 +984,7 @@ export function createGameStore(session: Session) {
       abilityCrystals,
       statistics,
       phase: 'explore',
+      ...(loadedGuard ? { combatLogs: addLog(get().combatLogs, { text: `已卸下 ${loadedGuard.name}：${guardConflict}`, type: 'system' }) } : {}),
     });
     get().startRegen();
     get().startPersistentLoop();
@@ -1306,16 +1317,22 @@ export function createGameStore(session: Session) {
         return;
       }
     }
-    const armGuardBlock = elfArmGuardBlock(state.character?.className, item, gear);
-    if (armGuardBlock) {
-      set({ combatLogs: addLog(state.combatLogs, { text: `無法裝備 ${item.name}，${armGuardBlock}`, type: 'system' }) });
-      return;
+    // 臂甲搭配限制（`06-equipment.md` § 6.5）：裝臂甲時右手不符就擋下；換上不符的右手武器時自動卸下臂甲
+    const className = state.character?.className;
+    if (item.type === 'armGuard') {
+      const conflict = armGuardConflict(className, gear.rightHand?.type);
+      if (conflict) {
+        set({ combatLogs: addLog(state.combatLogs, { text: `無法裝備 ${item.name}，${conflict}`, type: 'system' }) });
+        return;
+      }
     }
+    const displacedGuard = targetSlot === 'rightHand' && gear.leftHand?.type === 'armGuard' && armGuardConflict(className, item.type)
+      ? gear.leftHand : null;
 
     // § 35.1：裝備中一樣佔格，所以換裝的佔格數不變；會溢出的只有「換上格數較少的腰帶」
     const existingInSlot = gear[targetSlot];
-    const gearAfterEquip: EquippedGear = { ...gear, [targetSlot]: item };
-    const invAfterEquip = inv.filter(i => i.id !== item.id).concat(existingInSlot ? [existingInSlot] : []);
+    const gearAfterEquip: EquippedGear = { ...gear, [targetSlot]: item, ...(displacedGuard ? { leftHand: null } : {}) };
+    const invAfterEquip = inv.filter(i => i.id !== item.id).concat(existingInSlot ? [existingInSlot] : [], displacedGuard ? [displacedGuard] : []);
     if (wouldOverflowBag(state.bagItems, invAfterEquip, gearAfterEquip)) {
       const lostSlots = (existingInSlot?.bonusBagSlots ?? 0) - (item.bonusBagSlots ?? 0);
       set({
@@ -1335,6 +1352,13 @@ export function createGameStore(session: Session) {
       session.repo.updateEquipment(existing.id!, { equipped: false });
     }
 
+    if (displacedGuard) {
+      displacedGuard.equipped = false;
+      inv.push(displacedGuard);
+      gear.leftHand = null;
+      session.repo.updateEquipment(displacedGuard.id!, { equipped: false });
+    }
+
     // Equip
     gear[targetSlot] = item;
     item.equipped = true;
@@ -1342,7 +1366,13 @@ export function createGameStore(session: Session) {
     session.repo.updateEquipment(item.id!, { equipped: true, slot: targetSlot });
 
     const filtered = inv.filter(i => i.id !== item.id);
-    set({ equippedGear: gear, inventory: filtered });
+    set({
+      equippedGear: gear,
+      inventory: filtered,
+      ...(displacedGuard ? {
+        combatLogs: addLog(state.combatLogs, { text: `已卸下 ${displacedGuard.name}：${armGuardConflict(className, item.type)}`, type: 'system' }),
+      } : {}),
+    });
   },
 
   unequipItem: (slot) => {

@@ -501,19 +501,16 @@ export function occupiesHand(item: { slot: EquipSlot; type: string } | null | un
   return item.type !== 'armGuard';
 }
 
-/**
- * 妖精的臂甲只能搭雙刀（`06-equipment.md` § 6.5）：裝上臂甲時右手須為雙刀或空手，
- * 戴著臂甲時右手只能換上雙刀。回傳擋下的訊息，可裝時回 null。
- */
-export function elfArmGuardBlock(
-  className: string | undefined,
-  item: { slot: EquipSlot; type: string },
-  gear: { rightHand?: { type: string } | null; leftHand?: { type: string } | null },
-): string | null {
-  if (className !== 'elf') return null;
-  if (item.type === 'armGuard' && gear.rightHand && gear.rightHand.type !== 'dualBlade') return '妖精須手持雙刀才能裝備臂甲';
-  if (item.slot === 'rightHand' && item.type !== 'dualBlade' && gear.leftHand?.type === 'armGuard') return '需先卸除臂甲';
-  return null;
+/** 臂甲搭配限制（`06-equipment.md` § 6.5）：妖精只能搭雙刀，盜賊不能搭遠程武器；其他職業不限 */
+const ARM_GUARD_WEAPON_RULES: Partial<Record<string, { fits: (weaponType: string) => boolean; message: string }>> = {
+  elf: { fits: type => type === 'dualBlade', message: '妖精須手持雙刀才能裝備臂甲' },
+  thief: { fits: type => !isRangedWeapon(type), message: '盜賊手持遠程武器時不能裝備臂甲' },
+};
+
+/** 右手武器（空手為 undefined）不能搭臂甲時回傳原因，可搭時回 null */
+export function armGuardConflict(className: string | undefined, weaponType: string | undefined): string | null {
+  const rule = ARM_GUARD_WEAPON_RULES[className ?? ''];
+  return rule && weaponType !== undefined && !rule.fits(weaponType) ? rule.message : null;
 }
 
 export function isOffhandDefenseType(type: string): boolean {

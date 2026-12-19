@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { elfArmGuardBlock, isWeaponSlot, isWeaponEquipment, isOffhandDefenseType, occupiesHand } from '../equipment';
+import { armGuardConflict, isWeaponSlot, isWeaponEquipment, isOffhandDefenseType, occupiesHand } from '../equipment';
 import type { EquipmentInstance, EquipSlot } from '../equipment';
 
 describe('equipment model', () => {
@@ -7,27 +7,24 @@ describe('equipment model', () => {
    * 佔不佔手（`06-equipment.md` § 6.5）。
    * 雙手武器的互斥判斷靠它 —— 臂甲套在前臂上，手是空的。
    */
-  /** 妖精的臂甲只能搭雙刀（`06-equipment.md` § 6.5） */
-  describe('elfArmGuardBlock', () => {
-    const armGuard = { slot: 'leftHand' as const, type: 'armGuard' };
-    const weapon = (type: string) => ({ slot: 'rightHand' as const, type });
-
-    it('妖精持雙刀或空手可裝臂甲；持弓擋下', () => {
-      expect(elfArmGuardBlock('elf', armGuard, { rightHand: { type: 'dualBlade' } })).toBeNull();
-      expect(elfArmGuardBlock('elf', armGuard, {})).toBeNull();
-      expect(elfArmGuardBlock('elf', armGuard, { rightHand: { type: 'bow' } })).toBe('妖精須手持雙刀才能裝備臂甲');
+  /** 臂甲搭配限制：妖精只能搭雙刀，盜賊不能搭遠程武器（`06-equipment.md` § 6.5） */
+  describe('armGuardConflict', () => {
+    it('妖精：雙刀或空手可搭，其他武器回傳原因', () => {
+      expect(armGuardConflict('elf', 'dualBlade')).toBeNull();
+      expect(armGuardConflict('elf', undefined)).toBeNull();
+      expect(armGuardConflict('elf', 'bow')).toBe('妖精須手持雙刀才能裝備臂甲');
+      expect(armGuardConflict('elf', 'sword')).toBe('妖精須手持雙刀才能裝備臂甲');
     });
 
-    it('妖精戴著臂甲：可換雙刀，換弓或其他武器擋下', () => {
-      const gear = { leftHand: { type: 'armGuard' } };
-      expect(elfArmGuardBlock('elf', weapon('dualBlade'), gear)).toBeNull();
-      expect(elfArmGuardBlock('elf', weapon('bow'), gear)).toBe('需先卸除臂甲');
-      expect(elfArmGuardBlock('elf', weapon('sword'), gear)).toBe('需先卸除臂甲');
+    it('盜賊：遠程武器（弓）以外與空手可搭', () => {
+      expect(armGuardConflict('thief', 'bow')).toBe('盜賊手持遠程武器時不能裝備臂甲');
+      expect(armGuardConflict('thief', 'dualBlade')).toBeNull();
+      expect(armGuardConflict('thief', 'claw')).toBeNull();
+      expect(armGuardConflict('thief', undefined)).toBeNull();
     });
 
-    it('盜賊不受限', () => {
-      expect(elfArmGuardBlock('thief', armGuard, { rightHand: { type: 'bow' } })).toBeNull();
-      expect(elfArmGuardBlock('thief', weapon('bow'), { leftHand: { type: 'armGuard' } })).toBeNull();
+    it('其他職業不限', () => {
+      expect(armGuardConflict('knight', 'bow')).toBeNull();
     });
   });
 

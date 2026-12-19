@@ -104,4 +104,14 @@ describe('關服倒數', () => {
     expect(shutdownNotice(60)).toContain('60 秒');
     expect(shutdownNotice(1)).toContain('1 秒');
   });
+
+  it('關服不送 kicked：client 當一般斷線處理，重連後選回原角色（§ 97.5）', async () => {
+    const { server, sent } = fakeServer();
+    for (const session of server.sessions) Object.assign(session, { game: { getState: () => ({ character: null }) }, connectionId: 1 });
+
+    await server.shutdown();
+
+    expect(sent.filter(m => m.t === 'kicked')).toEqual([]);
+    expect(server.sessions.size).toBe(0);
+  });
 });
