@@ -289,6 +289,12 @@ interface MoveSpeedCache {
 
 const moveSpeedCache = new WeakMap<Session, MoveSpeedCache>();
 
+/** 怒氣超過上限一半的比例：一半以下 0、滿怒 1 */
+export function rageAboveHalfRatio(rage: number, rageMax: number): number {
+  const half = rageMax / 2;
+  return Math.min(1, Math.max(0, (rage - half) / half));
+}
+
 /** 跑速詞綴的移速倍率（`07-affix.md` § 7.9）。裝備、效果或配點變動時才重算 */
 export function getMoveSpeedMultiplier(session: Session): number {
   const { character, equippedGear, activeEffects } = session.game.getState();
@@ -302,9 +308,9 @@ export function getMoveSpeedMultiplier(session: Session): number {
   // 跑速詞綴＋星盤跑速%（不屈之星，`56-star-chart.md` § 56.6）
   const gearArray = getEffectiveGearArray(character, activeEffects, equippedGear);
   const affixes = collectAffixBonuses(gearArray);
-  // 戰士專屬詞綴「怒氣跑速」：怒氣滿時（`07-affix.md` § 7.6）
-  const rageFull = usesRage(character.className) && (character.rage ?? 0) >= getRageMax(gearArray);
-  const bonus = affixes.move_speed + (rageFull ? affixes.rage_full_speed : 0) + starStat(character, 'moveSpeedPct');
+  // 戰士專屬詞綴「怒氣跑速」：怒氣超過一半起線性增加，滿怒時為 X（`07-affix.md` § 7.4）
+  const rageSpeed = usesRage(character.className) ? affixes.rage_full_speed * rageAboveHalfRatio(character.rage ?? 0, getRageMax(gearArray)) : 0;
+  const bonus = affixes.move_speed + rageSpeed + starStat(character, 'moveSpeedPct');
   const multiplier = 1 + bonus / 100;
   moveSpeedCache.set(session, {
     gear: equippedGear, effects: activeEffects,

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { ItemsPage } from '../ItemsPage';
-import { ITEM_DEFINITIONS } from '../../../db/seed';
+import { ITEM_DEFINITIONS, MONSTER_SEEDS } from '../../../db/seed';
 import { resolveItemIcon } from '../../../models/iconMap';
 import { SIGIL_DEFINITIONS } from '../../../models/sigil';
 
@@ -193,11 +193,14 @@ describe('Wiki 道具頁 — 印記自成一個顯示類型', () => {
 });
 
 describe('Wiki 道具頁 — 魔法書的 Boss 掉落（`27-drop-table.md` § 27.6）', () => {
-  it.each(['基礎魔法書', '中階魔法書', '高階魔法書', '稀有魔法書（上）', '稀有魔法書（下）'])('%s 列出象牙塔惡魔的掉率', name => {
+  it.each(['基礎魔法書', '中階魔法書', '高階魔法書', '稀有魔法書（上）', '稀有魔法書（下）'])('%s 在怪物掉落表列出象牙塔惡魔的出沒地圖與掉率', name => {
     renderDetail(name);
 
-    const row = screen.getByRole('cell', { name: '象牙塔惡魔' }).closest('tr') as HTMLElement;
+    const row = screen.getByText(/（Boss：象牙塔惡魔）/).closest('tr') as HTMLElement;
+    const area = MONSTER_SEEDS.find(m => m.name === '象牙塔惡魔')!.area;
+    expect(within(row).getByRole('link').getAttribute('href')).toBe(`/wiki/maps/${area}`);
     expect(within(row).getAllByRole('cell')[1].textContent).toBe('0.01%');
+    expect(screen.queryByText('Boss、獨特魔物掉落：')).toBeNull();
     expect(screen.queryByText(/無掉落資料/)).toBeNull();
   });
 });

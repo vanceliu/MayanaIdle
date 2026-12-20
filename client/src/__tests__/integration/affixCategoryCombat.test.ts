@@ -199,6 +199,36 @@ describe('跑速', () => {
   });
 });
 
+describe('怒氣跑速', () => {
+  const rageSpeed = (value = 10): Affix => ({ type: 'rage_full_speed', tier: 5, value });
+  const warriorWith = (rage: number, extraBootsAffixes: Affix[] = []) => useGameStore.setState({
+    character: { ...knight(), className: 'warrior', rage },
+    equippedGear: { boots: armor('boots', [rageSpeed(), ...extraBootsAffixes]) },
+  });
+
+  it.each([
+    [0, 1], [50, 1], [75, 1.05], [90, 1.08], [100, 1.1],
+  ])('怒氣 %i／100 時倍率 %f（一半起線性，滿怒 +X%）', (rage, expected) => {
+    warriorWith(rage);
+    expect(getMoveSpeedMultiplier(defaultSession)).toBeCloseTo(expected);
+  });
+
+  it('怒氣上限詞綴提高後，以新上限計算一半與滿怒', () => {
+    const rageMax: Affix = { type: 'rage_max', tier: 5, value: 20 };
+    warriorWith(60, [rageMax]);
+    expect(getMoveSpeedMultiplier(defaultSession)).toBe(1);
+    warriorWith(90, [rageMax]);
+    expect(getMoveSpeedMultiplier(defaultSession)).toBeCloseTo(1.05);
+    warriorWith(120, [rageMax]);
+    expect(getMoveSpeedMultiplier(defaultSession)).toBeCloseTo(1.1);
+  });
+
+  it('非怒氣職業不計', () => {
+    useGameStore.setState({ character: { ...knight(), rage: 100 }, equippedGear: { boots: armor('boots', [rageSpeed()]) } });
+    expect(getMoveSpeedMultiplier(defaultSession)).toBe(1);
+  });
+});
+
 describe('元素下降', () => {
   const fireDown = (value = 15): Affix => ({ type: 'element_down', tier: 5, value, element: 'fire' });
   const fireBrand: Affix = { type: 'element_brand', tier: 3, value: 10, element: 'fire' };

@@ -840,7 +840,7 @@ ComfyUI `z_image_turbo`，只走 API（連線同 `38-map-control.md` § 38.9「�
 
 ### 25.13.2 名單
 
-出現方式為內部用語，玩家介面不區分；規則與地圖組見 `26-spawn-pressure.md` § 26.4.1。種族、元素、Debuff 見 § 25.8 各區域表；HP／攻擊／防禦／經驗見 `28-monster-stats.md` § 28.10；獨特材料見 `27-drop-table.md` § 27.10。
+出現方式的程式值為內部用語；Wiki 地圖頁以文字說明出現方式與機率（`43-wiki-system.md` § 4.4）；規則與地圖組見 `26-spawn-pressure.md` § 26.4.1。種族、元素、Debuff 見 § 25.8 各區域表；HP／攻擊／防禦／經驗見 `28-monster-stats.md` § 28.10；獨特材料見 `27-drop-table.md` § 27.10。
 
 | 區域 | 地圖（組） | 出現方式 | 名稱 | Lv | 攻擊型別 |
 |---|---|---|---|---|---|

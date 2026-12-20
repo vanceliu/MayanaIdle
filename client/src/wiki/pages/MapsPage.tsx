@@ -5,7 +5,8 @@ import { Link, useParams } from 'react-router-dom';
 import type { Floor, Region } from '../../models/area';
 import { getItemById } from '../../models/items';
 import { ELEMENT_LABELS, type MonsterTemplate } from '../../models/monster';
-import { UNIQUE_SPAWN_NOTE, monsterRankMark } from '../monsterRankMark';
+import { monsterRankMark } from '../monsterRankMark';
+import { spawnNotes } from '../spawnNotes';
 import { WikiBackLink } from '../components/WikiBackLink';
 import '../components/WikiTable.css';
 
@@ -207,7 +208,7 @@ function FloorSection({ regionId, regionName, floor }: { regionId: string; regio
       ) : (
         <p style={{ color: 'var(--text-dim)', fontSize: 'var(--fs-sm)' }}>此樓層無資料</p>
       )}
-      <UniqueSpawnNote monsters={monsters} />
+      <SpawnNotes monsters={monsters} />
     </div>
   );
 }
@@ -256,7 +257,7 @@ function SingleAreaContent({ areaId }: { areaId: string }) {
               </tbody>
             </table>
           </div>
-          <UniqueSpawnNote monsters={monsters} />
+          <SpawnNotes monsters={monsters} />
         </>
       ) : (
         <p className="wiki-empty">此區域無怪物資料</p>
@@ -265,12 +266,17 @@ function SingleAreaContent({ areaId }: { areaId: string }) {
   );
 }
 
-/** 有獨特魔物的地圖附一行通用說明，不標個別出現方式與時間（`43-wiki-system.md` § 4.4） */
-function UniqueSpawnNote({ monsters }: { monsters: MonsterTemplate[] }) {
-  if (!monsters.some(m => m.isUnique)) return null;
+/** 有 Boss 或獨特魔物的地圖，在怪物表下條列出現方式與機率（`43-wiki-system.md` § 4.4） */
+function SpawnNotes({ monsters }: { monsters: MonsterTemplate[] }) {
+  const notes = spawnNotes(monsters);
+  if (notes.length === 0) return null;
   return (
-    <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', margin: '8px 0 0' }}>
-      {UNIQUE_SPAWN_NOTE}
-    </p>
+    <ul style={{ color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.8 }}>
+      {notes.map(n => (
+        <li key={n.names.join()}>
+          <strong>{n.names.join('、')}</strong>（{n.rank}）：{n.rule}；機率 {n.chance}
+        </li>
+      ))}
+    </ul>
   );
 }

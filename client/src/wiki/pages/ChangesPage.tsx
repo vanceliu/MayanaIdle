@@ -17,6 +17,11 @@ import { FOLLOW_LEADER_STOP_DISTANCE, FOLLOW_MODE_LABELS } from '../../models/sc
 import { LUCKY_DROP_MULTIPLIER, LUCKY_POTION_DURATION_MS, LUCKY_POTION_ITEM_ID } from '../../models/luckyPotion';
 import { ACCOUNT_REWARDS } from '../../db/seed/accountRewards';
 import { CHAT_BUFFER, CHAT_RETENTION_MS } from '../../stores/chatStore';
+import { CLASS_SKILL_LEVEL_SCALE } from '../../models/skillStar';
+import { UPDATE_RELOAD_SECONDS } from '../../components/TitleScreen';
+import { TIMED_UNIQUE_SPAWN_BASE_CHANCE } from '../../systems/globalRates';
+import { TIMED_UNIQUE_SLOT_MINUTES } from '../../systems/uniqueSpawn';
+import { DUAL_STRIKE_DAMAGE_PERCENT, DUAL_WIELD_ATTACK_SPEED_PERCENT, SHIELD_EDGE_BLOCK_PENALTY, SHIELD_EDGE_DEFENSE_PERCENT } from '../../systems/combat';
 
 const SECTION_TITLE = { color: 'var(--accent-gold)', fontFamily: 'var(--font-display)', marginBottom: 12 } as const;
 const CARD = { background: 'var(--bg-card)', padding: 16, borderRadius: 'var(--radius-md)', marginBottom: 12 } as const;
@@ -34,6 +39,7 @@ const ROMAN = ['I', 'II', 'III'];
 /** 改版資訊列表，新版本加在最前面（`43-wiki-system.md` § 4.15） */
 interface ChangeLog { version: string; category: string; summary: string }
 const CHANGE_LOGS: ChangeLog[] = [
+  { version: '1.0.5', category: 'Season 2', summary: '戰士詞綴「怒氣跑速」改為怒氣過半起越滿越快、Wiki 獨特材料與 Boss 素材的掉落列出出沒地圖、Wiki 地圖頁註明 Boss 與獨特魔物的出現方式與機率、改版資訊每一版都可以點進去看詳細內容' },
   { version: '1.0.4', category: 'Season 2', summary: '定時出現的獨特魔物改為必定出現（每 10 分鐘 1 隻；龍谷地間 3~4F、遠古地監 3~4F 每 15 分鐘一群）、星盤雙持／雙刃之星／盾鋒之星等說明寫出實際數值、雙刃精通改名雙刀精通、Wiki 戰士雙持說明更正' },
   { version: '1.0.3', category: 'Season 2', summary: '盜賊拿遠程武器時不能穿臂甲、換上不能搭配的武器時自動卸下臂甲、伺服器重啟後自動回到原角色' },
   { version: '1.0.2', category: 'Season 2', summary: '物理職業技能 I／II 級的技能攻擊力也隨等級打折（與物理段同為 ×0.3／×0.6）、旋風斬打完範圍內的怪後持續到 5 秒結束、版本更新時倒數 5 秒自動重新整理並回到原角色' },
@@ -219,6 +225,77 @@ function v101Sections(): ChangeSection[] {
   ];
 }
 
+/** 1.0.1 → 1.0.2 */
+function v102Sections(): ChangeSection[] {
+  const [scale1, scale2] = CLASS_SKILL_LEVEL_SCALE.map(n => `×${n}`);
+  const whirlwind = CLASS_SKILLS.find(s => s.id === 'whirlwind')!.skill;
+  const whirlwindSeconds = ((whirlwind.channelTicks ?? 0) * (whirlwind.channelIntervalMs ?? 0)) / 1000;
+  return [
+    { title: '星盤', see: [['/wiki/star-chart', '星盤'], ['/wiki/skills', '技能']], items: [
+      `物理職業技能（怒擊、旋風斬等技能攻擊力＋物理的招式）I／II 級：只有物理段 ${scale1}／${scale2} → 技能攻擊力與物理段一起 ${scale1}／${scale2}；III 級不變`,
+    ] },
+    { title: '技能', see: [['/wiki/skills', '技能']], items: [
+      `旋風斬：範圍內的怪打完就停止 → 刃光與武器轉圈持續到 ${whirlwindSeconds} 秒結束`,
+    ] },
+    { title: '系統', items: [
+      `版本更新：停在起始畫面、要手動重新整理 → 倒數 ${UPDATE_RELOAD_SECONDS} 秒自動重新整理，並回到原本的角色`,
+    ] },
+  ];
+}
+
+/** 1.0.2 → 1.0.3 */
+function v103Sections(): ChangeSection[] {
+  return [
+    { title: '裝備', see: [['/wiki/armor', '防具']], items: [
+      '盜賊：任何武器都能搭配臂甲 → 拿遠程武器（弓）時不能穿臂甲',
+      '換上不能搭配臂甲的武器時（盜賊拿弓、妖精不是雙刀），臂甲自動卸下回背包；穿著臂甲時無法換上這類武器 → 可以換，臂甲自動卸下',
+      '登入時身上已是不能搭配的組合，臂甲自動卸下',
+    ] },
+    { title: '系統', items: [
+      '伺服器重啟後：回到選角畫面 → 自動重新連線並回到原本的角色',
+    ] },
+  ];
+}
+
+/** 1.0.3 → 1.0.4；舊值為 1.0.3 的設定 */
+function v104Sections(): ChangeSection[] {
+  const chance = `${Math.round(TIMED_UNIQUE_SPAWN_BASE_CHANCE * 100)}%`;
+  const every = TIMED_UNIQUE_SLOT_MINUTES.every10min;
+  const group = TIMED_UNIQUE_SLOT_MINUTES.quarterHourGroup;
+  return [
+    { title: '獨特魔物', see: [['/wiki/maps', '地圖'], ['/wiki/monsters', '怪物']], items: [
+      `象牙塔 3F／4F、妖魔祭壇、碎鏡深林、龍之谷（地表）、遠古地監 1~2F：每 ${every} 分鐘判定機率 50% → ${chance}（必定出現其中 1 隻）`,
+      `龍谷地間 3~4F、遠古地監 3~4F：每個整點與半點判定 50% → 每 ${group} 分鐘（:00、:15、:30、:45）${chance}，名單全部同時出現`,
+    ] },
+    { title: '星盤說明', see: [['/wiki/star-chart', '星盤']], items: [
+      `雙持：寫出規則與數值（右手拿單手武器時左手可再拿一把；普攻與物理技能左右手輪流出手，每次一把、傷害 100%；攻速 +${DUAL_WIELD_ATTACK_SPEED_PERCENT}%）`,
+      `雙刃之星：代價「每把傷害降低」→ 寫出數值（沒有雙持的攻速 +${DUAL_WIELD_ATTACK_SPEED_PERCENT}%；每把武器傷害 ×${DUAL_STRIKE_DAMAGE_PERCENT}%，兩把合計 ${DUAL_STRIKE_DAMAGE_PERCENT * 2}%）`,
+      `盾鋒之星：「盾牌防禦力的一部分轉為額外攻擊力、格擋率降低」→「盾牌防禦力（含強化）的 ${SHIELD_EDGE_DEFENSE_PERCENT}% 轉為額外攻擊力；格擋率 −${SHIELD_EDGE_BLOCK_PENALTY}（百分點）」`,
+      '堅忍之星：迴避率 −25% → 迴避率 ×75%（效果不變，原本就是乘在迴避率上）',
+      '爆擊回血／回魔：「有效最大 HP／MP 1%」→「最大 HP／MP 的 1%」；屠王者：「對Boss／獨特魔物目標傷害」→「對 Boss、獨特魔物傷害」',
+      '共通盤「雙刃精通」改名為「雙刀精通」（效果不變，已點的不受影響）',
+      '以上只改說明文字，數值與效果都沒有變',
+    ] },
+    { title: 'Wiki', see: [['/wiki/skills', '技能'], ['/wiki/combat', '戰鬥公式']], items: [
+      '戰士雙持：「物理段另加副手」→「左右手輪流出手，物理段用這次輪到的那把武器」（與實際行為一致）',
+    ] },
+  ];
+}
+
+/** 1.0.4 → 1.0.5 */
+function v105Sections(): ChangeSection[] {
+  return [
+    { title: '詞綴', see: [['/wiki/affixes', '詞綴']], items: [
+      '戰士專屬「怒氣跑速」：怒氣滿時才 +X% → 怒氣超過上限一半起線性增加，一半時 +0%、滿怒時 +X%（怒氣上限詞綴提高的上限照算）',
+    ] },
+    { title: 'Wiki', see: [['/wiki/items', '道具'], ['/wiki/maps', '地圖'], ['/wiki/changes', '改版資訊']], items: [
+      '道具頁的取得方式：Boss、獨特魔物掉落另列一張表（只有怪物名）→ 併進「怪物掉落」表，每個出沒地圖一列、區域可點，括號註明「Boss：名稱」或「獨特魔物：名稱」',
+      '地圖頁：「獨特魔物可能有不同的出現時機」→ 有 Boss 或獨特魔物的地圖，在怪物表下條列出現方式與機率',
+      '改版資訊：只有部分版本可點 → 每一版都可以點進去看詳細內容',
+    ] },
+  ];
+}
+
 function ChangeSectionList({ sections }: { sections: ChangeSection[] }) {
   return (
     <>
@@ -245,21 +322,26 @@ function Season2ChangesPage() {
   );
 }
 
-function Version101ChangesPage() {
+/** 一般版本的詳細頁：與上一版相比 */
+function VersionChangesPage({ version, previous, sections }: { version: string; previous: string; sections: ChangeSection[] }) {
   return (
     <div>
       <WikiBackLink listPath="/wiki/changes" listLabel="改版資訊" />
-      <h2 className="wiki-page-title">1.0.1</h2>
-      <p style={{ ...CARD_TEXT, color: 'var(--text-dim)', marginBottom: 16 }}>與 1.0.0 相比的改動；箭頭左邊為 1.0.0、右邊為 1.0.1。</p>
-      <ChangeSectionList sections={v101Sections()} />
+      <h2 className="wiki-page-title">{version}</h2>
+      <p style={{ ...CARD_TEXT, color: 'var(--text-dim)', marginBottom: 16 }}>與 {previous} 相比的改動；箭頭左邊為 {previous}、右邊為 {version}。</p>
+      <ChangeSectionList sections={sections} />
     </div>
   );
 }
 
-/** 有詳細頁的版本；不在表內的版本只列在列表、版本號不連結 */
+/** 每個版本的詳細頁；列表上的版本都必須在此（`43-wiki-system.md` § 4.15） */
 const CHANGE_LOG_DETAILS: Record<string, () => ReactNode> = {
   '1.0.0': Season2ChangesPage,
-  '1.0.1': Version101ChangesPage,
+  '1.0.1': () => <VersionChangesPage version="1.0.1" previous="1.0.0" sections={v101Sections()} />,
+  '1.0.2': () => <VersionChangesPage version="1.0.2" previous="1.0.1" sections={v102Sections()} />,
+  '1.0.3': () => <VersionChangesPage version="1.0.3" previous="1.0.2" sections={v103Sections()} />,
+  '1.0.4': () => <VersionChangesPage version="1.0.4" previous="1.0.3" sections={v104Sections()} />,
+  '1.0.5': () => <VersionChangesPage version="1.0.5" previous="1.0.4" sections={v105Sections()} />,
 };
 
 /** 舊網址 → 版本號 */

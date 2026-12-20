@@ -236,7 +236,7 @@ export const AFFIX_DEFINITIONS: AffixDefinition[] = [
   { type: 'rage_attack', name: '怒氣攻擊', group: '戰士專屬', description: '怒氣超過上限一半時，攻擊力 +X%', detail: '怒氣超過上限一半時提高攻擊力' },
   { type: 'rage_max', name: '怒氣上限', group: '戰士專屬', description: '怒氣上限 +X', detail: '提高怒氣上限（固定值）' },
   { type: 'dodge_rage', name: '迴避怒氣', group: '戰士專屬', description: '迴避成功時怒氣 +X', detail: '迴避成功時獲得怒氣' },
-  { type: 'rage_full_speed', name: '怒氣跑速', group: '戰士專屬', description: '怒氣滿時，移動速度 +X%', detail: '怒氣滿時提高移動速度' },
+  { type: 'rage_full_speed', name: '怒氣跑速', group: '戰士專屬', description: '怒氣超過一半時，移動速度最多 +X%（滿怒時）', detail: '怒氣超過一半時提高移動速度，怒氣越滿越快' },
 ];
 
 /** 對這個職業無效的詞綴（§ 7.6）：戰士的 MP 類、其他職業的戰士專屬 */

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiki 地圖頁出現方式 Demo — MayanaIdle</title>
+<!--
+  Wiki 地圖頁在怪物表下註明 Boss 與獨特魔物的出現方式與機率（`43-wiki-system.md` § 4.4）。
+  怪物取自 seed，機率與時間讀常數（全域 Boss 生成倍率為預設 1）。
+
+  用 Vite dev server 開：`npm run dev` 後開
+  http://localhost:5173/MayanaIdle/demo/wiki-map-spawn.html
+
+  .demo-* 只是這頁的排版；其餘樣式來自 App.css、WikiTable.css、AffixCategoryView.css。
+-->
+<link rel="stylesheet" href="../src/App.css">
+<link rel="stylesheet" href="../src/wiki/components/WikiTable.css">
+<link rel="stylesheet" href="../src/wiki/components/AffixCategoryView.css">
+<style>
+body {
+  margin: 0; padding: 24px 16px;
+  background: var(--bg-deepest); color: var(--text-primary); font-family: var(--font-body);
+}
+.demo-wrap { max-width: 900px; margin: 0 auto; }
+.demo-title { font-family: var(--font-display); color: var(--accent-primary); margin: 0 0 4px; }
+.demo-note { color: var(--text-dim); font-size: var(--fs-sm); margin: 0 0 20px; line-height: 1.8; }
+.demo-page { border-top: 1px solid var(--border-subtle); padding-top: 16px; }
+.demo-bar {
+  display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 12px;
+  font-size: var(--fs-sm); color: var(--text-dim);
+}
+</style>
+</head>
+<body>
+  <div class="demo-wrap">
+    <h1 class="demo-title">Wiki 地圖頁：Boss、獨特魔物出現方式</h1>
+    <p class="demo-note">
+      有 Boss 或獨特魔物的地圖，在怪物表下註明出現方式與機率；定時出現的同組合併一條。<br>
+      地圖：雪原地帶（隨機）、雪原地帶深處（Boss）、妖魔祭壇（每 10 分鐘）、龍谷地間 3F（每 15 分鐘群出）、遠古地監 1F（每 10 分鐘）、象牙塔 5F（Boss）。
+    </p>
+    <div id="root"></div>
+  </div>
+  <script type="module" src="./wikiMapSpawnDemo.tsx"></script>
+</body>
+</html>

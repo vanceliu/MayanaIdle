@@ -11,6 +11,7 @@ import { GameIcon } from '../../components/GameIcon';
 import { WikiBackLink } from '../components/WikiBackLink';
 import { resolveItemIcon, MATERIAL_TIER_COLORS, formatRegionMaterialTierRange } from '../../models/iconMap';
 import type { ItemDefinition } from '../../models/items';
+import type { BossDropTableEntry } from '../../db/rowTypes';
 import { formatMaterialUsage, hasMaterialUsage, getCraftUsage } from '../../systems/craftMaterialUsage';
 import { isSigilItemId } from '../../models/sigil';
 import '../components/WikiTable.css';
@@ -71,10 +72,60 @@ function formatSellPrice(item: ItemDefinition): string {
   return item.sellPrice ? `${item.sellPrice.toLocaleString()} G` : '—';
 }
 
-/** 專屬掉落表的來源怪物；獨特魔物標「（獨特魔物）」，Boss 照原名 */
-function bossSourceLabel(name: string): string {
+/** 怪物掉落表的一列：區域掉落 `source` 為 null；Boss／獨特魔物專屬掉落註明來源 */
+interface DropRow {
+  key: string;
+  area: string | null;
+  source: string | null;
+  rate: string;
+  amount: string;
+}
+
+const dropAmountText = (d: { minAmount?: number; maxAmount?: number }) => (d.minAmount && d.maxAmount ? `${d.minAmount}~${d.maxAmount}` : '1');
+
+/** 專屬掉落的來源註記：`獨特魔物：名稱`／`Boss：名稱` */
+function bossSourceTag(name: string): string {
   const monster = MONSTER_SEEDS.find(m => m.name === name);
-  return monster && monsterRank(monster) === 'unique' ? `${name}（${MONSTER_RANK_LABEL.unique}）` : name;
+  return `${monster && monsterRank(monster) === 'unique' ? MONSTER_RANK_LABEL.unique : MONSTER_RANK_LABEL.boss}：${name}`;
+}
+
+/** 專屬掉落展開成每個出沒地圖一列（多樓層的同名怪物各一筆 seed） */
+function bossDropRows(entries: readonly BossDropTableEntry[]): DropRow[] {
+  return entries.flatMap((d, i): DropRow[] => {
+    const areas = [...new Set(MONSTER_SEEDS.filter(m => m.name === d.bossName).map(m => m.area))];
+    const base = { source: bossSourceTag(d.bossName), rate: getDropRate(d.dropValue), amount: dropAmountText(d) };
+    return areas.length > 0
+      ? areas.map(area => ({ ...base, key: `boss-${d.bossName}-${area}-${i}`, area }))
+      : [{ ...base, key: `boss-${d.bossName}-${i}`, area: null }];
+  });
+}
+
+function DropTable({ rows }: { rows: DropRow[] }) {
+  return (
+    <div className="wiki-table-wrap">
+      <table className="wiki-table">
+        <thead>
+          <tr>
+            <th>區域</th>
+            <th>掉落機率</th>
+            <th>數量</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(r => (
+            <tr key={r.key}>
+              <td>
+                {r.area && <Link className="wiki-link" to={`/wiki/maps/${r.area}`}>{getAreaDisplayName(r.area)}</Link>}
+                {r.source && (r.area ? `（${r.source}）` : r.source)}
+              </td>
+              <td className="cell-number">{r.rate}</td>
+              <td className="cell-number">{r.amount}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 function formatBuyPrice(item: ItemDefinition): string {
@@ -196,6 +247,12 @@ function ItemDetail({ name }: { name: string }) {
   }, [regions]);
   const dropAreas = useMemo(() => new Set(dropSources.map(d => d.area)), [dropSources]);
   const isAllAreas = dropSources.length > 0 && [...nonTownAreas].every(a => dropAreas.has(a));
+  const dropRows: DropRow[] = [
+    ...(isAllAreas ? [] : dropSources.map((d, i) => ({
+      key: `${d.area}-${i}`, area: d.area, source: null, rate: getAreaDropRateText(d), amount: dropAmountText(d),
+    }))),
+    ...bossDropRows(bossDropSources),
+  ];
   const accountRewardSources = ACCOUNT_REWARDS.filter(r => r.items.some(i => i.type === 'item' && i.itemId === item?.id));
 
   if (!item) {
@@ -285,66 +342,19 @@ function ItemDetail({ name }: { name: string }) {
         </p>
       ))}
 
-      {isAllAreas ? (
+      {isAllAreas && (
         <p style={{ color: 'var(--text-secondary)', marginBottom: 12 }}>
           怪物掉落：所有區域怪物皆可掉落（{getDropRate(dropSources[0].dropValue)}）
         </p>
-      ) : dropSources.length > 0 ? (
-        <>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: 8 }}>怪物掉落：</p>
-          <div className="wiki-table-wrap">
-            <table className="wiki-table">
-              <thead>
-                <tr>
-                  <th>區域</th>
-                  <th>掉落機率</th>
-                  <th>數量</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dropSources.map((d, i) => (
-                  <tr key={`${d.area}-${i}`}>
-                    <td>
-                      <Link className="wiki-link" to={`/wiki/maps/${d.area}`}>
-                        {getAreaDisplayName(d.area)}
-                      </Link>
-                    </td>
-                    <td className="cell-number">{getAreaDropRateText(d)}</td>
-                    <td className="cell-number">{d.minAmount && d.maxAmount ? `${d.minAmount}~${d.maxAmount}` : '1'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      ) : (
-        !item.buyPrice && bossDropSources.length === 0 && accountRewardSources.length === 0 && <p style={{ color: 'var(--text-dim)' }}>無掉落資料（可能為任務獎勵或特殊取得）</p>
       )}
 
-      {bossDropSources.length > 0 && (
+      {dropRows.length > 0 ? (
         <>
-          <p style={{ color: 'var(--text-secondary)', marginTop: 12, marginBottom: 8 }}>Boss、獨特魔物掉落：</p>
-          <div className="wiki-table-wrap">
-            <table className="wiki-table">
-              <thead>
-                <tr>
-                  <th>怪物</th>
-                  <th>掉落機率</th>
-                  <th>數量</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bossDropSources.map((d, i) => (
-                  <tr key={`boss-${d.bossName}-${i}`}>
-                    <td>{bossSourceLabel(d.bossName)}</td>
-                    <td className="cell-number">{getDropRate(d.dropValue)}</td>
-                    <td className="cell-number">{d.minAmount && d.maxAmount ? `${d.minAmount}~${d.maxAmount}` : '1'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {!isAllAreas && <p style={{ color: 'var(--text-secondary)', marginBottom: 8 }}>怪物掉落：</p>}
+          <DropTable rows={dropRows} />
         </>
+      ) : (
+        !isAllAreas && !item.buyPrice && accountRewardSources.length === 0 && <p style={{ color: 'var(--text-dim)' }}>無掉落資料（可能為任務獎勵或特殊取得）</p>
       )}
     </div>
   );

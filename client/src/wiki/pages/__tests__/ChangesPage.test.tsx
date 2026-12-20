@@ -93,7 +93,33 @@ describe('ChangesPage', () => {
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('1.0.1');
   });
 
-  it('沒有詳細頁的版本回列表', () => {
+  it('列表上每個版本號都連到自己的詳細頁', () => {
+    renderAt('/wiki/changes');
+    const versions = screen.getAllByRole('row').slice(1).map(row => row.querySelector('td')!.textContent!);
+    expect(versions.length).toBeGreaterThan(0);
+    for (const version of versions) {
+      cleanup();
+      renderAt('/wiki/changes');
+      fireEvent.click(screen.getByRole('link', { name: version }));
+      expect(screen.getByRole('heading', { level: 2 }).textContent).toMatch(new RegExp(version.replace(/\./g, '\\.')));
+    }
+  });
+
+  it('1.0.4 詳細頁：定時獨特魔物機率、星盤說明數值讀常數', () => {
+    renderAt('/wiki/changes/1.0.4');
+    expect(screen.getByText(/每 10 分鐘判定機率 50% → 100%/)).toBeTruthy();
+    expect(screen.getByText(/每把武器傷害 ×40%，兩把合計 80%/)).toBeTruthy();
+    expect(screen.getByText(/盾牌防禦力（含強化）的 50% 轉為額外攻擊力；格擋率 −8（百分點）/)).toBeTruthy();
+  });
+
+  it('1.0.2 詳細頁：技能等級倍率、旋風斬秒數、更新倒數讀常數', () => {
+    renderAt('/wiki/changes/1.0.2');
+    expect(screen.getByText(/技能攻擊力與物理段一起 ×0.3／×0.6/)).toBeTruthy();
+    expect(screen.getByText(/持續到 5 秒結束/)).toBeTruthy();
+    expect(screen.getByText(/倒數 5 秒自動重新整理/)).toBeTruthy();
+  });
+
+  it('不在列表上的版本回列表', () => {
     renderAt('/wiki/changes/0.9.18');
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('改版資訊');
   });
