@@ -15,6 +15,7 @@ export const PATCH_NOTES: PatchNote[] = [
       'Wiki 獨特材料與 Boss 素材的掉落列出出沒地圖',
       'Wiki 地圖頁註明 Boss 與獨特魔物的出現方式與機率',
       'Wiki 改版資訊每一版都可以點進去看詳細內容',
+      'Wiki 註明狂暴，以及嗜血、斬殺的怒氣分支不吃怒氣消耗減免',
     ],
   },
   {

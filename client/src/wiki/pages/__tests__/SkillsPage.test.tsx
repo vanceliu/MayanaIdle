@@ -50,6 +50,12 @@ describe('SkillsPage 職業技能效果欄', () => {
     render(<SkillsPage />);
     expect(screen.getByText(/不影響/).closest('.wiki-section-note')?.textContent).toContain('這次的復仇之刃本身');
   });
+
+  it('戰士段註明消耗全部怒氣的招式不吃怒氣消耗減免（`56-star-chart.md` § 56.5）', () => {
+    render(<SkillsPage />);
+    const note = screen.getByText(/消耗全部怒氣的招式/).closest('.wiki-section-note');
+    expect(note?.textContent).toContain('（狂暴，以及嗜血、斬殺的怒氣分支）不吃狂暴與詞綴的減免：照樣扣光全部怒氣，最低消耗也不降低');
+  });
 });
 
 describe('SkillsPage 星盤技能等級（`56-star-chart.md` § 56.5）', () => {

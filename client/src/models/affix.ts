@@ -232,7 +232,7 @@ export const AFFIX_DEFINITIONS: AffixDefinition[] = [
   { type: 'drop_rate', name: '掉寶率', group: '掉落類', description: '掉寶率 +X%（影響一般怪與 Boss 主掉落表；冒險任務收集物不受影響）', detail: '每件物品的掉落機率依掉寶率等比提高；一般怪、Boss、獨特魔物的主掉落表與印記都適用，天賦格與冒險任務收集物不受影響' },
   { type: 'gold_rate', name: '金幣獲得率', group: '掉落類', description: '金幣獲得率 +X%', detail: '提高金幣獲得率' },
   { type: 'move_speed', name: '跑速', group: '移動類', description: '移動速度 +X%', detail: '提高移動速度，乘在基礎移動速度上' },
-  { type: 'rage_cost_reduction', name: '減少怒氣消耗', group: '戰士專屬', description: '職業魔法怒氣消耗 -X%', detail: '降低職業魔法的怒氣消耗；與狂暴的減免相加，上限 100%' },
+  { type: 'rage_cost_reduction', name: '減少怒氣消耗', group: '戰士專屬', description: '職業魔法怒氣消耗 -X%', detail: '降低職業魔法的怒氣消耗；與狂暴的減免相加，上限 100%；對消耗全部怒氣的招式（狂暴，以及嗜血、斬殺的怒氣分支）無效' },
   { type: 'rage_attack', name: '怒氣攻擊', group: '戰士專屬', description: '怒氣超過上限一半時，攻擊力 +X%', detail: '怒氣超過上限一半時提高攻擊力' },
   { type: 'rage_max', name: '怒氣上限', group: '戰士專屬', description: '怒氣上限 +X', detail: '提高怒氣上限（固定值）' },
   { type: 'dodge_rage', name: '迴避怒氣', group: '戰士專屬', description: '迴避成功時怒氣 +X', detail: '迴避成功時獲得怒氣' },

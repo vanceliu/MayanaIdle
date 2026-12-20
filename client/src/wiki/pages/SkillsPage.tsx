@@ -133,6 +133,7 @@ const CLASS_SKILL_NOTES: Partial<Record<string, ReactNode>> = {
       <strong>戰吼</strong>：全隊技能，隊友拿到施放者版本 80% 的效果；施放時的怒氣只給施放者。
       <br />
       <strong>狂暴</strong>：怒氣不足下限不能施放；期間職業魔法怒氣消耗減半，與詞綴「減少怒氣消耗」相加，上限 100%。
+      消耗全部怒氣的招式（狂暴，以及嗜血、斬殺的怒氣分支）不吃狂暴與詞綴的減免：照樣扣光全部怒氣，最低消耗也不降低。
       <br />
       <strong>雙持</strong>（職業盤 Lv30）：右手拿單手武器時，左手可以再拿一把單手武器；普攻與物理技能左右手輪流出手（每次用一把、傷害 100%），攻速 +{DUAL_WIELD_ATTACK_SPEED_PERCENT}%。
       點了<strong>雙刃之星</strong>改成兩把武器同時出手、各打一下，每把傷害 ×{DUAL_STRIKE_DAMAGE_PERCENT}%（兩把合計 {DUAL_STRIKE_DAMAGE_PERCENT * 2}%），且沒有雙持的攻速 +{DUAL_WIELD_ATTACK_SPEED_PERCENT}%。
