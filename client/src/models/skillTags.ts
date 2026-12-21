@@ -39,7 +39,7 @@ export const SKILL_TAG_LABELS: Record<SkillTag, string> = {
 
 type TagSource = Pick<Skill,
   'type' | 'target' | 'power' | 'element' | 'hits' | 'physicalSnapshot' | 'dotOnly'
-  | 'instantDotTicks' | 'counterOnDodge' | 'requiredWeaponType' | 'applyDebuff' | 'onHitDebuff'>;
+  | 'instantDotTicks' | 'counterOnDodge' | 'requiredWeaponType' | 'applyDebuff' | 'onHitDebuff' | 'hpDamagePercent'>;
 
 /** 普通攻擊；元素為武器元素，依裝備另外決定 */
 export const NORMAL_ATTACK_TAGS: readonly SkillTag[] = ['basic_attack', 'single_basic_attack', 'physical'];
@@ -56,7 +56,7 @@ export function skillTags(skill: TagSource): SkillTag[] {
     return ['basic_attack', ...(skill.target === 'single' ? ['single_basic_attack' as const] : []), 'physical', ...weapon];
   }
   const physical = !!skill.physicalSnapshot || !!skill.instantDotTicks;
-  if (skill.power <= 0 && !physical) return weapon;
+  if (skill.power <= 0 && !physical && !skill.hpDamagePercent) return weapon;
   const elements = elementTag(skill.element);
   return [
     'skill',

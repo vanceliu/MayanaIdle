@@ -96,7 +96,7 @@ export const STAR_EXTENSION_ABILITIES: Readonly<Record<string, Partial<Record<Ex
   whirlwind: {
     boost: { type: 'whirlwind_boost', params: { radius: 1 } },
     branch: { type: 'warrior_magic', params: {} },
-    rage: { type: 'whirlwind_rage', params: { rageCost: 15, duration: sec(4) } },
+    rage: { type: 'whirlwind_rage', params: { hpPercent: 5.5 } },
   },
   bloodthirst: {
     boost: { type: 'bloodthirst_boost', params: { lifesteal: 5, duration: sec(5) } },

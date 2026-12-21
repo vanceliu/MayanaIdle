@@ -39,6 +39,7 @@ const ROMAN = ['I', 'II', 'III'];
 /** 改版資訊列表，新版本加在最前面（`43-wiki-system.md` § 4.15） */
 interface ChangeLog { version: string; category: string; summary: string }
 const CHANGE_LOGS: ChangeLog[] = [
+  { version: '1.0.7', category: 'Season 2', summary: '星盤旋風斬怒氣分支改為血量分支：每下對範圍內每隻造成當下 HP 5.5% 的傷害（滿血時最高；必定命中、不爆擊、無視防禦減傷），持續改回 5 秒、怒氣消耗改回 30' },
   { version: '1.0.6', category: 'Season 2', summary: '星盤旋風斬怒氣分支怒氣消耗 30 → 15、5 下改在 4 秒內打完、命中不再獲得怒氣，狂戰（星座）受到傷害 +8% → +5%，貪婪之星攻擊力、魔法攻擊 −12% → −8%' },
   { version: '1.0.5', category: 'Season 2', summary: '戰士詞綴「怒氣跑速」改為怒氣過半起越滿越快、Wiki 獨特材料與 Boss 素材的掉落列出出沒地圖、Wiki 地圖頁註明 Boss 與獨特魔物的出現方式與機率、改版資訊每一版都可以點進去看詳細內容' },
   { version: '1.0.4', category: 'Season 2', summary: '定時出現的獨特魔物改為必定出現（每 10 分鐘 1 隻；龍谷地間 3~4F、遠古地監 3~4F 每 15 分鐘一群）、星盤雙持／雙刃之星／盾鋒之星等說明寫出實際數值、雙刃精通改名雙刀精通、Wiki 戰士雙持說明更正' },
@@ -298,16 +299,26 @@ function v105Sections(): ChangeSection[] {
   ];
 }
 
-/** 1.0.5 → 1.0.6；舊值為 1.0.5 的設定 */
+/** 1.0.5 → 1.0.6；舊值為 1.0.5 的設定。旋風斬怒氣分支 1.0.7 起改為血量分支，這裡寫 1.0.6 當時的數值 */
 function v106Sections(): ChangeSection[] {
-  const whirlwind = warriorRageBranch('whirlwind');
-  const ticks = whirlwind.channelTicks ?? 0;
-  const interval = (whirlwind.channelIntervalMs ?? 0) / 1000;
   return [
     { title: '星盤', see: [['/wiki/star-chart', '星盤'], ['/wiki/skills', '技能']], items: [
-      `旋風斬・怒氣分支：怒氣消耗 30 → ${whirlwind.rageCost}；${ticks} 下持續 5 秒（每 1 秒一下）→ 持續 ${ticks * interval} 秒（每 ${interval} 秒一下）；每下命中怒氣 +2 → 命中不獲得怒氣（隨機打範圍內 1 隻、走普攻公式不變）`,
+      '旋風斬・怒氣分支：怒氣消耗 30 → 15；5 下持續 5 秒（每 1 秒一下）→ 持續 4 秒（每 0.8 秒一下）；每下命中怒氣 +2 → 命中不獲得怒氣（隨機打範圍內 1 隻、走普攻公式不變）',
       '狂戰（星座）：受到傷害 +8% → +5%（攻擊力 +3% 不變）',
       '貪婪之星：攻擊力、魔法攻擊 −12% → −8%（掉寶率、金幣 +20% 不變）',
+    ] },
+  ];
+}
+
+/** 1.0.6 → 1.0.7；舊值為 1.0.6 的設定 */
+function v107Sections(): ChangeSection[] {
+  return [
+    { title: '星盤', see: [['/wiki/star-chart', '星盤'], ['/wiki/skills', '技能']], items: [
+      '旋風斬・怒氣分支 → 改名「旋風斬・血量分支」（已點的節點不受影響）',
+      '傷害：每下隨機打範圍內 1 隻、走普攻公式 → 每下對範圍內每隻（最多 6 隻）造成當下 HP × 5.5% 的傷害，滿血時最高（技能等級 I／II 為 1.65%／3.3%）',
+      '判定：各自判定命中與爆擊、吃防禦，屬普攻類 → 必定命中、不會爆擊、無視防禦減傷，屬技能類（吃技能回血、隨機技能加成、命中與擊殺觸發；不吃攻擊力%、元素傷害等傷害公式內的加成）',
+      '持續 4 秒（每 0.8 秒一下）→ 持續 5 秒（每 1 秒一下），共 5 下不變',
+      '怒氣消耗 15 → 30；命中不獲得怒氣不變',
     ] },
   ];
 }
@@ -359,6 +370,7 @@ const CHANGE_LOG_DETAILS: Record<string, () => ReactNode> = {
   '1.0.4': () => <VersionChangesPage version="1.0.4" previous="1.0.3" sections={v104Sections()} />,
   '1.0.5': () => <VersionChangesPage version="1.0.5" previous="1.0.4" sections={v105Sections()} />,
   '1.0.6': () => <VersionChangesPage version="1.0.6" previous="1.0.5" sections={v106Sections()} />,
+  '1.0.7': () => <VersionChangesPage version="1.0.7" previous="1.0.6" sections={v107Sections()} />,
 };
 
 /** 舊網址 → 版本號 */

@@ -1,4 +1,4 @@
-/** 旋風斬引導（`23-class-magic.md` § 23.9）：持續 5 秒、每秒一下，期間不做其他出手；範圍內沒怪也轉滿 5 秒；怒氣分支 5 下共 4 秒（`56-star-chart.md` § 56.5） */
+/** 旋風斬引導（`23-class-magic.md` § 23.9）：持續 5 秒、每秒一下，期間不做其他出手；範圍內沒怪也轉滿 5 秒；血量分支（節點 id 仍為 rage）同樣 5 下 5 秒（`56-star-chart.md` § 56.5） */
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Character } from '../../models/character';
 import type { MapData } from '../../models/mapControl';
@@ -101,7 +101,7 @@ describe('旋風斬引導', () => {
     expect(events.filter(e => e.event.type === 'player_attack' && e.event.channelTick)).toEqual([]);
   });
 
-  it('怒氣分支：5 下每 0.8 秒一下', () => {
+  it('血量分支：沒有技能攻擊力也照樣引導，5 下每秒一下', () => {
     let t = 100_000;
     setClockSource(() => t);
     const rageLine = ['warrior-start', 'warrior-m2-learn', 'warrior-m2-rage', 'warrior-m2-rage1', 'warrior-m2-rage2'];
@@ -119,6 +119,6 @@ describe('旋風斬引導', () => {
     expect(first).toBeGreaterThanOrEqual(0);
     const channel = attacks.slice(first, first + 5);
     expect(channel.map(a => !!a.event.channelTick)).toEqual([false, true, true, true, true]);
-    expect(channel.slice(1).map((a, i) => a.at - channel[i].at)).toEqual([800, 800, 800, 800]);
+    expect(channel.slice(1).map((a, i) => a.at - channel[i].at)).toEqual([1000, 1000, 1000, 1000]);
   });
 });

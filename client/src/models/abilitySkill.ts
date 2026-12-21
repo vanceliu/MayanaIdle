@@ -460,15 +460,11 @@ const STAR_TRANSFORMS: Record<string, Transform> = {
     const radius = (s.aoeRadius ?? 0) + p.radius;
     return { ...s, aoeRadius: radius, range: (s.range ?? 0) + p.radius, description: s.description?.replace(/\d+ 格/, `${radius} 格`) };
   },
-  /** 旋風斬怒氣分支：怒氣消耗改為 X；改走普攻公式，每下從範圍內隨機打 1 隻（可重複，同血濺斬擊）；段數不變、總時長改為 Y */
-  whirlwind_rage: (s, p) => {
-    const ticks = s.channelTicks ?? 1;
-    const interval = p.duration / ticks;
-    return {
-      ...s, hits: 1, randomHits: 1, power: 0, physicalSnapshot: false, rageCost: p.rageCost, channelIntervalMs: interval,
-      description: `持續 ${num(p.duration / 1000)} 秒，每 ${num(interval / 1000)} 秒從 ${s.aoeRadius} 格內隨機打 1 隻（可重複），共 ${ticks} 下，走普攻公式；怒氣消耗 ${p.rageCost}`,
-    };
-  },
+  /** 旋風斬血量分支（節點 id 為 rage）：每下對範圍內每隻造成當下 HP × X% 的傷害，取代傷害公式（必定命中、不爆擊、無視防禦） */
+  whirlwind_rage: (s, p) => ({
+    ...s, power: 0, physicalSnapshot: false, hpDamagePercent: p.hpPercent,
+    description: `持續 ${((s.channelTicks ?? 1) * (s.channelIntervalMs ?? 0)) / 1000} 秒，每秒對自身 ${s.aoeRadius} 格內最多 ${s.maxTargets} 隻造成當下 HP ${p.hpPercent}% 的傷害（滿血時最高；必定命中、不會爆擊、無視防禦減傷）`,
+  }),
   /** 嗜血原支：普攻回血 +X%、持續 +Y */
   bloodthirst_boost: (s, p) => {
     const buffModifiers = setModifier(s.buffModifiers, 'attack_lifesteal', v => v + p.lifesteal);

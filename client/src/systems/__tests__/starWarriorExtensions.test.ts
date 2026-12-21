@@ -11,7 +11,7 @@ import { processPlayerAttack } from '../arpgEventHandler';
 import { getHpRegen } from '../regen';
 import { nearestAliveMonster } from '../arpgEngine';
 import { skillMeetsWeaponRequirement } from '../scriptRunner';
-import { useGameStore } from '../../stores/gameStore';
+import { getEffectiveMaxHp, useGameStore } from '../../stores/gameStore';
 import { resolveSkill } from '../../models/skillStar';
 import { instantiateFromTemplate } from '../../models/skillTemplate';
 import { HOLY_ARMS_STAT, MAGIC_ATTACK_PCT_STAT, MELEE_ATTACK_STAT } from '../../models/abilitySkill';
@@ -100,18 +100,20 @@ describe('戰士技能延伸（等級 III）', () => {
     expect(skillTags(rage)).toContain('basic_attack');
   });
 
-  it('旋風斬：原支範圍 +1 格；怒氣分支怒氣消耗 15、命中不加怒氣、5 下共 4 秒', () => {
+  it('旋風斬：原支範圍 +1 格；血量分支怒氣消耗照原技能 30、當下 HP 5.5% 傷害、5 下 5 秒、標籤只有【技能】', () => {
     const base = instantiateFromTemplate('whirlwind')!;
     const boost = resolved('whirlwind', line(2, 'o'));
     expect([boost.aoeRadius, boost.range]).toEqual([base.aoeRadius! + 1, (base.range ?? 0) + 1]);
-    const timing = resolved('whirlwind', line(2, 'rage'));
-    expect([timing.rageCost, timing.rageGainPerTarget, timing.channelTicks, timing.channelIntervalMs]).toEqual([15, undefined, 5, 800]);
-    expect(timing.description).toContain('持續 4 秒，每 0.8 秒');
-    expect([base.rageCost, base.channelIntervalMs]).toEqual([30, 1000]);
-    /* 怒氣分支改走普攻公式：每下對每隻 1 次普攻，屬普攻類；原支與智力分支不變 */
     const rageLine = resolved('whirlwind', line(2, 'rage'));
-    expect([rageLine.hits, rageLine.randomHits, rageLine.power, rageLine.physicalSnapshot]).toEqual([1, 1, 0, false]);
-    expect(skillTags(rageLine)).toContain('basic_attack');
+    expect([rageLine.rageCost, rageLine.rageGainPerTarget, rageLine.channelTicks, rageLine.channelIntervalMs, rageLine.hpDamagePercent])
+      .toEqual([30, undefined, 5, 1000, 5.5]);
+    expect([rageLine.hits, rageLine.randomHits, rageLine.power, rageLine.physicalSnapshot]).toEqual([undefined, undefined, 0, false]);
+    expect(rageLine.description).toContain('最多 6 隻造成當下 HP 5.5% 的傷害（滿血時最高；必定命中、不會爆擊、無視防禦減傷）');
+    expect(skillTags(rageLine)).toEqual(['skill']);
+    /* 技能等級 I／II 為 III 的 30%／60%（§ 56.5） */
+    const atLevel = (n: number) => resolved('whirlwind', line(2, 'rage').slice(0, n + 1));
+    expect([atLevel(1).hpDamagePercent, atLevel(2).hpDamagePercent]).toEqual([1.65, 3.3]);
+    expect(atLevel(1).description).toContain('當下 HP 1.65%');
     expect(resolved('whirlwind', line(2, 'o')).physicalSnapshot).toBe(true);
     expect(resolved('whirlwind', line(2, 'branch')).hits).toBeUndefined();
   });
@@ -204,14 +206,38 @@ describe('實際流程', () => {
     expect(getTotalAttackSpeedPercent(gear, [], plain) - getTotalAttackSpeedPercent(gear, [], dual)).toBe(DUAL_WIELD_ATTACK_SPEED_PERCENT - 3);
   });
 
-  it('旋風斬怒氣分支：每下只打範圍內 1 隻，扣怒氣 15、命中不加怒氣', () => {
-    const c = char('warrior', line(2, 'rage'), 50);
+  /** 血量分支測試用：HP 設為有效最大 HP × ratio */
+  const atHp = (ratio: number, effects: ActiveEffect[] = []) => {
+    const base = char('warrior', line(2, 'rage'), 50);
+    return { ...base, hp: Math.floor(getEffectiveMaxHp(base, { rightHand: sword }, effects) * ratio) };
+  };
+  const whirl = (c: Character, effects: ActiveEffect[], defenseM2 = 0) => {
     const skill = { ...resolved('whirlwind', line(2, 'rage')), lastUsedAt: -1e9 };
-    useGameStore.setState({ character: c, activeEffects: [], skills: [skill], equippedGear: { rightHand: sword } });
-    const r = processPlayerAttack({ type: 'player_attack', action: { type: 'skill', skillId: skill.id }, targetMonsterIds: ['m1', 'm2'], skill }, ctx(c, [sword], [], ['m1', 'm2']));
-    expect(r.damages).toHaveLength(1);
-    expect(r.damages[0].hits).toHaveLength(1);
-    expect(useGameStore.getState().character!.rage).toBe(35);
+    useGameStore.setState({ character: c, activeEffects: effects, skills: [skill], equippedGear: { rightHand: sword } });
+    const context = ctx(c, [sword], effects, ['m1', 'm2']);
+    context.monsterInstances.get('m2')!.defense = defenseM2;
+    return processPlayerAttack({ type: 'player_attack', action: { type: 'skill', skillId: skill.id }, targetMonsterIds: ['m1', 'm2'], skill }, context);
+  };
+
+  it('旋風斬血量分支：範圍內每隻受當下 HP × 5.5%，滿血最高；不爆擊、不吃防禦；扣怒氣 30、命中不加怒氣', () => {
+    const full = atHp(1);
+    const r = whirl(full, [], 500);
+    const expected = Math.floor(full.hp * 5.5 / 100);
+    expect(expected).toBeGreaterThan(0);
+    expect(r.damages.map(d => [d.targetId, d.damage, d.isCrit, d.isMiss])).toEqual([['m1', expected, false, false], ['m2', expected, false, false]]);
+    expect(useGameStore.getState().character!.rage).toBe(20);
+    const half = atHp(0.5);
+    expect(whirl(half, []).damages[0].damage).toBe(Math.floor(half.hp * 5.5 / 100));
+  });
+
+  it('旋風斬血量分支：屬技能類，吃技能回血；攻擊力加成不影響傷害', () => {
+    const percent = (stat: string, value: number): ActiveEffect => ({ ...buff(stat, value), modifiers: [{ stat, value, isPercent: true }] });
+    const effects = [percent('skill_lifesteal', 10), percent('attack_power', 50)];
+    const c = atHp(0.5, effects);
+    const r = whirl(c, effects);
+    const expected = Math.floor(c.hp * 5.5 / 100);
+    expect(r.damages.map(d => d.damage)).toEqual([expected, expected]);
+    expect(useGameStore.getState().character!.hp).toBe(c.hp + 2 * Math.floor(expected * 10 / 100));
   });
 
   it('破甲怒氣分支：走 1 次普攻，命中後目標防禦下降照舊、怒氣 +10', () => {

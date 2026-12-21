@@ -112,7 +112,14 @@ describe('ChangesPage', () => {
     expect(screen.getByText(/盾牌防禦力（含強化）的 50% 轉為額外攻擊力；格擋率 −8（百分點）/)).toBeTruthy();
   });
 
-  it('1.0.6 詳細頁：旋風斬怒氣分支的消耗與時長讀技能', () => {
+  it('1.0.7 詳細頁：旋風斬血量分支', () => {
+    renderAt('/wiki/changes/1.0.7');
+    expect(screen.getByText(/改名「旋風斬・血量分支」/)).toBeTruthy();
+    expect(screen.getByText(/當下 HP × 5\.5% 的傷害，滿血時最高/)).toBeTruthy();
+    expect(screen.getByText('怒氣消耗 15 → 30；命中不獲得怒氣不變')).toBeTruthy();
+  });
+
+  it('1.0.6 詳細頁：旋風斬怒氣分支寫 1.0.6 當時的數值', () => {
     renderAt('/wiki/changes/1.0.6');
     expect(screen.getByText(/怒氣消耗 30 → 15；5 下持續 5 秒（每 1 秒一下）→ 持續 4 秒（每 0.8 秒一下）/)).toBeTruthy();
     expect(screen.getByText(/受到傷害 \+8% → \+5%/)).toBeTruthy();

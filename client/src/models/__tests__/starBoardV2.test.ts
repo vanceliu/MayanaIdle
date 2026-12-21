@@ -59,6 +59,8 @@ describe('職業小盤技能線', () => {
     });
     expect(board.nodes.find(n => n.id === 'warrior-m0-rage')?.name).toBe('戰吼・怒氣分支');
     expect(board.nodes.find(n => n.id === 'warrior-m0-branch')?.name).toBe('戰吼・智力分支');
+    /* 旋風斬的怒氣分支線改名「血量分支」，節點 id 不變 */
+    expect(board.nodes.find(n => n.id === 'warrior-m2-rage')?.name).toBe('旋風斬・血量分支');
   });
 
   it('戰士雙持線：雙持 → 雙持精通 → 雙刃之星、盾鋒之星', () => {

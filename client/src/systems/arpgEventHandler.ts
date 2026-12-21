@@ -805,6 +805,9 @@ export function processPlayerAttack(
     ? advanceCombo(session.loop, comboAbility, comboStateKey)
     : 0;
 
+  /** 星盤旋風斬血量分支：每隻的傷害＝出手當下 HP × X%，滿血（有效最大 HP）時最高（`56-star-chart.md` § 56.5） */
+  const hpDamage = skill?.hpDamagePercent ? Math.max(1, Math.floor(Math.max(0, character.hp) * skill.hpDamagePercent / 100)) : 0;
+
   for (const targetId of attackSequence(event.targetMonsterIds, skill, ctx.monsterInstances)) {
     const monster = ctx.monsterInstances.get(targetId);
     if (!monster || monster.currentHp <= 0) continue;
@@ -838,6 +841,10 @@ export function processPlayerAttack(
       if (skill.dotOnly) {
         // § 23.7 冰霧：不造成直接傷害，只施加 `applyDebuff`
         damage = 0;
+      } else if (hpDamage > 0) {
+        // 星盤旋風斬血量分支：取代傷害公式（必定命中、不爆擊、無視防禦）；公式外的加成與觸發照一般技能
+        damage = hpDamage;
+        isMiss = false;
       } else if (skill.instantDotTicks && skill.applyDebuff?.dotDamagePercent) {
         // § 7S.5 冰霧強化：DoT 快照值 × 跳數一次打出，再乘技能元素乘區；不吃防禦、不爆擊
         const dotPct = starHitPct(character, equippedGear, { kind: 'dot', element: skill.applyDebuff.dotElement, dotCategory: skill.applyDebuff.category });

@@ -258,7 +258,7 @@ const SKILL_EXTENSIONS: Record<string, string[]> = {
   'poison-mist': ['冰霧強化：減速提高、範圍擴大', '急凍：改為施放當下一次打出凍傷傷害'],
   'battle-shout': ['戰吼強化：攻擊力加成、施放怒氣提高', '戰吼・智力：攻擊力加成改為魔法攻擊加成', '戰吼・怒氣：不加攻擊力，改為持續期間每秒獲得怒氣'],
   'rage-strike': ['怒擊強化：技能攻擊力提高', '怒擊・智力：改走魔法公式；命中仍獲得怒氣', '怒擊・怒氣：改走普攻公式（1 次普攻），命中怒氣提高、冷卻縮短'],
-  whirlwind: ['旋風斬強化：範圍擴大', '旋風斬・智力：改走魔法公式（每下）', '旋風斬・怒氣：改走普攻公式，每下隨機打範圍內 1 隻（共 5 下），命中獲得怒氣'],
+  whirlwind: ['旋風斬強化：範圍擴大', '旋風斬・智力：改走魔法公式（每下）', '旋風斬・血量：每下改為造成當下 HP 一定比例的傷害（滿血時最高；必定命中、不會爆擊、無視防禦減傷）'],
   bloodthirst: ['嗜血強化：普攻回血提高、持續延長', '嗜血・智力：普攻回血改為技能傷害回血', '嗜血・怒氣：改為消耗全部怒氣，回血比例依消耗量提高'],
   sunder: ['破甲強化：防禦下降提高、持續延長', '破甲・智力：改走魔法公式；防禦下降照舊', '破甲・怒氣：改走普攻公式（1 次普攻），不消耗怒氣，改為命中獲得怒氣'],
   execute: ['斬殺強化：HP 門檻提高', '斬殺・智力：改走魔法公式', '斬殺・怒氣：改為消耗全部怒氣，傷害依消耗量提高，不再看目標 HP'],
@@ -713,6 +713,10 @@ const BRANCH_LINES: Record<'default' | 'warrior', { id: string; name: string }[]
   default: [{ id: 'branch', name: '分支' }],
   warrior: [{ id: 'branch', name: '智力分支' }, { id: 'rage', name: '怒氣分支' }],
 };
+/** 逐招改名的分支線（技能 id → 線 id → 名稱）；節點 id 不變 */
+const BRANCH_LINE_NAMES: Record<string, Record<string, string>> = {
+  whirlwind: { rage: '血量分支' },
+};
 
 /**
  * 職業小盤（§ 5）：根 → 7 條技能線（生效 → 原支：等級、等級、強化／分支：分支效果、等級、等級；戰士兩條分支）；
@@ -750,7 +754,7 @@ export function buildClassStarBoard(cls: StarV2Class): Board {
     branches.forEach((line, k) => {
       const d = lineDeg(deg, k + 1);
       const p = fan(r1, d);
-      const head = b.add(`${cls}-m${i}-${line.id}`, `${skill.name}・${line.name}`, 'constellation', p.x, p.y, [rule(`skill:${skill.id}:${line.id}`, branchTexts[k] ?? '—')], { classId });
+      const head = b.add(`${cls}-m${i}-${line.id}`, `${skill.name}・${BRANCH_LINE_NAMES[skill.id]?.[line.id] ?? line.name}`, 'constellation', p.x, p.y, [rule(`skill:${skill.id}:${line.id}`, branchTexts[k] ?? '—')], { classId });
       const l1 = lvl(`${cls}-m${i}-${line.id}1`, r2, d, 1);
       const l2 = lvl(`${cls}-m${i}-${line.id}2`, r3, d, 2);
       b.link(learn, head); b.link(head, l1); b.link(l1, l2);

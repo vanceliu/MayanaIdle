@@ -34,7 +34,7 @@ export function attackTags(event: PlayerAttackEvent, skill: Skill | undefined): 
 
 /** 技能類中會造成直接傷害的攻擊技能 */
 export function isDirectDamageSkill(skill: Skill | undefined): skill is Skill {
-  return !!skill && skill.type === 'attack' && !skill.dotOnly && (skill.power > 0 || !!skill.physicalSnapshot);
+  return !!skill && skill.type === 'attack' && !skill.dotOnly && (skill.power > 0 || !!skill.physicalSnapshot || !!skill.hpDamagePercent);
 }
 
 /**

@@ -53,6 +53,7 @@ function debuffText(s: SkillLike): string {
 }
 
 function powerText(s: SkillLike, physicalOf: PhysicalDamageOf | undefined): string {
+  if (s.hpDamagePercent) return `當下 HP ${s.hpDamagePercent}%`;
   const physical = physicalOf ? String(physicalOf(s.physicalScale ?? 1, false)) : '物理傷害';
   return `${s.power}${s.physicalSnapshot ? ` + ${physical}` : ''}`;
 }

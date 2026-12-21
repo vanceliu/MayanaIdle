@@ -174,6 +174,8 @@ function scaleClassSkill(skill: Skill, f: number, level: number): Skill {
       ? { rageBonusPerPoint: Math.round(skill.rageBonusPerPoint * f * 1000) / 1000 } : {}),
     ...(o.rageGainBonus && skill.rageGainBonusPercent !== undefined
       ? { rageGainBonusPercent: scaleDown(skill.rageGainBonusPercent, f) } : {}),
+    ...(skill.hpDamagePercent !== undefined
+      ? { hpDamagePercent: Math.floor(skill.hpDamagePercent * f * 1000 + FLOOR_EPSILON) / 1000 } : {}),
     applyDebuff: scaleDebuff(skill.applyDebuff, f, o.debuffDuration?.[level - 1]),
     onHitDebuff: scaleDebuff(skill.onHitDebuff, f),
     selfBuff: scaleSelfBuff(skill.selfBuff, at(o.selfBuff)),
@@ -196,7 +198,7 @@ function scaleClassSkill(skill: Skill, f: number, level: number): Skill {
       ? `扣最大 MP ${skill.selfMpCostPercent}%，回復最大 HP ${next.hpRestorePercent}%`
       : rewriteNumbers(skill.description, o.randomHitsDelta
         ? [[skill.selfHpCostPercent ?? 0, next.selfHpCostPercent ?? 0], [skill.aoeRadius ?? 0, skill.aoeRadius ?? 0], [skill.randomHits ?? 0, next.randomHits ?? 0]]
-        : [[skill.ignoreDefensePercent ?? 0, next.ignoreDefensePercent ?? 0]]),
+        : [[skill.ignoreDefensePercent ?? 0, next.ignoreDefensePercent ?? 0], [skill.hpDamagePercent ?? 0, next.hpDamagePercent ?? 0]]),
   };
 }
 

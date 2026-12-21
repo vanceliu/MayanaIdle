@@ -185,6 +185,8 @@ export interface Skill {
   rageGainPerTarget?: number;
   /** 每消耗 1 點怒氣傷害 +X%（星盤斬殺怒氣分支） */
   rageDamagePerPoint?: number;
+  /** 每下對每隻的傷害＝出手當下 HP × X%，取代傷害公式（必定命中、不爆擊、無視防禦）；公式外的加成與觸發照一般技能（星盤旋風斬血量分支） */
+  hpDamagePercent?: number;
   /** 引導：施放後共打 N 下、每 `channelIntervalMs` 一下，期間不能普攻與施放其他技能（§ 23.9 旋風斬） */
   channelTicks?: number;
   channelIntervalMs?: number;
