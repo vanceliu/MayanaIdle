@@ -181,7 +181,7 @@ export interface Skill {
   rageGainBonusPercent?: number;
   /** buff 持續期間被命中獲得的怒氣 +X%（星盤不屈怒氣分支） */
   rageHitGainBonusPercent?: number;
-  /** 每下每命中 1 隻怒氣 +X（星盤旋風斬怒氣分支） */
+  /** 每命中 1 隻怒氣 +X（星盤震地猛擊怒氣分支） */
   rageGainPerTarget?: number;
   /** 每消耗 1 點怒氣傷害 +X%（星盤斬殺怒氣分支） */
   rageDamagePerPoint?: number;

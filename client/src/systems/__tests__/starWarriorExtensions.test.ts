@@ -100,11 +100,14 @@ describe('戰士技能延伸（等級 III）', () => {
     expect(skillTags(rage)).toContain('basic_attack');
   });
 
-  it('旋風斬：原支範圍 +1 格；怒氣分支每下每命中 1 隻 +2', () => {
+  it('旋風斬：原支範圍 +1 格；怒氣分支怒氣消耗 15、命中不加怒氣、5 下共 4 秒', () => {
     const base = instantiateFromTemplate('whirlwind')!;
     const boost = resolved('whirlwind', line(2, 'o'));
     expect([boost.aoeRadius, boost.range]).toEqual([base.aoeRadius! + 1, (base.range ?? 0) + 1]);
-    expect(resolved('whirlwind', line(2, 'rage')).rageGainPerTarget).toBe(2);
+    const timing = resolved('whirlwind', line(2, 'rage'));
+    expect([timing.rageCost, timing.rageGainPerTarget, timing.channelTicks, timing.channelIntervalMs]).toEqual([15, undefined, 5, 800]);
+    expect(timing.description).toContain('持續 4 秒，每 0.8 秒');
+    expect([base.rageCost, base.channelIntervalMs]).toEqual([30, 1000]);
     /* 怒氣分支改走普攻公式：每下對每隻 1 次普攻，屬普攻類；原支與智力分支不變 */
     const rageLine = resolved('whirlwind', line(2, 'rage'));
     expect([rageLine.hits, rageLine.randomHits, rageLine.power, rageLine.physicalSnapshot]).toEqual([1, 1, 0, false]);
@@ -201,14 +204,14 @@ describe('實際流程', () => {
     expect(getTotalAttackSpeedPercent(gear, [], plain) - getTotalAttackSpeedPercent(gear, [], dual)).toBe(DUAL_WIELD_ATTACK_SPEED_PERCENT - 3);
   });
 
-  it('旋風斬怒氣分支：每下只打範圍內 1 隻，命中怒氣 +2（再扣消耗 30）', () => {
+  it('旋風斬怒氣分支：每下只打範圍內 1 隻，扣怒氣 15、命中不加怒氣', () => {
     const c = char('warrior', line(2, 'rage'), 50);
     const skill = { ...resolved('whirlwind', line(2, 'rage')), lastUsedAt: -1e9 };
     useGameStore.setState({ character: c, activeEffects: [], skills: [skill], equippedGear: { rightHand: sword } });
     const r = processPlayerAttack({ type: 'player_attack', action: { type: 'skill', skillId: skill.id }, targetMonsterIds: ['m1', 'm2'], skill }, ctx(c, [sword], [], ['m1', 'm2']));
     expect(r.damages).toHaveLength(1);
     expect(r.damages[0].hits).toHaveLength(1);
-    expect(useGameStore.getState().character!.rage).toBe(r.damages[0].isMiss ? 20 : 22);
+    expect(useGameStore.getState().character!.rage).toBe(35);
   });
 
   it('破甲怒氣分支：走 1 次普攻，命中後目標防禦下降照舊、怒氣 +10', () => {

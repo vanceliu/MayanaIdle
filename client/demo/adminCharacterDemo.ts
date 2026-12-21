@@ -3,10 +3,11 @@
  * 物品格由 server 的 `buildItemCells()` 產生，裝備取 seed 模板、詞綴隨機；每個角色隨機一套外觀，重新整理就換一批。
  * 星盤由 server 的 `buildStarView()` 產生，配點從本職業起點隨機往外長滿點數；最後一個角色未滿 Lv30。
  * 能力值、技能、快捷列由 `buildCombatView()` 產生；天賦配置由 `buildTalentView()` 產生，條件與動作從選單隨機挑、參數隨機。
+ * 物品分區：裝備中／背包／個人倉庫／帳號倉庫（附倉庫金幣）／拍賣中；最後一個角色無拍賣。
  */
 import { adminPage } from '../../server/src/adminPage';
 import { appearanceSvg } from '../../server/src/pawnSvg';
-import { buildItemCells } from '../../server/src/adminItemCells';
+import { buildItemCells, type ItemSources } from '../../server/src/adminItemCells';
 import { buildStarView } from '../../server/src/adminStarView';
 import { KEYSTONE_CAP, STAR_NODE_BY_ID, starNeighbors, starPoints, starStartNodeId } from '../src/models/starChart';
 import { randomAppearance } from '../src/models/appearance';
@@ -20,7 +21,7 @@ import { selectableRules } from '../src/db/seed/talentSeeds';
 import { CLASS_SKILLS } from '../src/models/classSkills';
 import { SKILL_CATALOG, type Skill } from '../src/models/skill';
 import { AFFIX_TYPE_OPTIONS, EQUIP_TYPE_OPTIONS, KEEP_TEMPLATE_IDS, getParamFields, type ParamField } from '../src/models/talentParams';
-import { conditionSlotCount, TALENT_TYPES, type TalentSlot, type TalentSlotEntry, type TalentSlotTier } from '../src/models/talent';
+import { conditionSlotCount, TALENT_TYPES, type TalentSlot, type TalentSlotEntry, type TalentSlotRecord, type TalentSlotTier } from '../src/models/talent';
 import { DEFAULT_EMERGENCY_RETREAT } from '../src/models/scriptEngine';
 import { ALL_TOWN_SCROLLS } from '../src/models/townScroll';
 import { QUICK_SLOT_COUNT, type QuickSlotEntry } from '../src/models/quickSlot';
@@ -40,22 +41,29 @@ const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
 await loadTemplateCache();
 
-function equipment(): EquipmentInstance[] {
-  const templates = getCachedTemplates();
-  const make = (slot: EquipSlot | undefined, equipped: boolean, inStorage = false): EquipmentInstance => {
-    const t = pick(templates.filter(x => (slot ? x.slot === slot : true) && x.slot !== 'ring2'));
-    const affixes = Math.random() < 0.3 ? [] : generateAffixes(getAffixCategoryForSlot(t.slot, t.type), 40, 1 + Math.floor(Math.random() * 4));
-    return resolveEquipment({
-      id: Math.floor(Math.random() * 1e6), templateId: t.id!, quality: 0, enhancement: Math.floor(Math.random() * 10),
-      affixes, ownerId: 1, equipped, inStorage, slot: equipped ? slot : undefined,
-      ...(t.slot === 'rightHand' && Math.random() < 0.4 ? { ability: { type: 'skill_splash', params: { percent: 20 } } as Ability } : {}),
-    } as EquipmentInstance);
-  };
-  return [
-    ...EQUIPPED_SLOTS.map(slot => make(slot, true)),
-    ...Array.from({ length: 19 }, () => make(undefined, false)),
-    ...Array.from({ length: 2 }, () => make(undefined, false, true)),
-  ];
+function makeGear(slot: EquipSlot | undefined, equipped: boolean): EquipmentInstance {
+  const t = pick(getCachedTemplates().filter(x => (slot ? x.slot === slot : true) && x.slot !== 'ring2'));
+  const affixes = Math.random() < 0.3 ? [] : generateAffixes(getAffixCategoryForSlot(t.slot, t.type), 40, 1 + Math.floor(Math.random() * 4));
+  return resolveEquipment({
+    id: Math.floor(Math.random() * 1e6), templateId: t.id!, quality: 0, enhancement: Math.floor(Math.random() * 10),
+    affixes, ownerId: 1, equipped, inStorage: false, slot: equipped ? slot : undefined,
+    ...(t.slot === 'rightHand' && Math.random() < 0.4 ? { ability: { type: 'skill_splash', params: { percent: 20 } } as Ability } : {}),
+  } as EquipmentInstance);
+}
+
+const gearList = (count: number) => Array.from({ length: count }, () => makeGear(undefined, false));
+const itemList = (count: number) => Array.from({ length: count }, () => ({ itemId: pick(ITEM_DEFINITIONS).id, amount: 1 + Math.floor(Math.random() * 300) }));
+
+function randomListings(count: number): ItemSources['auction'] {
+  return Array.from({ length: count }, (_, i) => {
+    const price = chance(0.75)
+      ? { kind: 'gold' as const, gold: (1 + Math.floor(Math.random() * 300)) * 1000 }
+      : { kind: 'item' as const, itemId: pick(ITEM_DEFINITIONS).id, amount: 1 + Math.floor(Math.random() * 20) };
+    const createdAt = Date.now() - Math.random() * 72 * HOUR;
+    return i % 2 === 0
+      ? { kind: 'equipment', equipment: makeGear(undefined, false), amount: 1, price, createdAt }
+      : { kind: 'item', itemId: pick(ITEM_DEFINITIONS).id, amount: 1 + Math.floor(Math.random() * 50), price, createdAt };
+  });
 }
 
 /** 從起點隨機長出相連的配點；命星是終點且最多 KEYSTONE_CAP 顆 */
@@ -116,24 +124,27 @@ function randomTalents(skills: Skill[]) {
     { id: 'default', name: '預設', emergencyRetreat: { ...DEFAULT_EMERGENCY_RETREAT, enabled: true, hpThreshold: 20 } },
     { id: 'boss', name: '打王', emergencyRetreat: { ...DEFAULT_EMERGENCY_RETREAT, enabled: chance(0.5), hpThreshold: 35, scrollTownId: pick(ALL_TOWN_SCROLLS).townId } },
   ];
-  const slots: TalentSlot[] = [];
+  const records: TalentSlotRecord[] = [];
   for (const t of templates) {
     for (const type of TALENT_TYPES) {
       const count = Math.floor(Math.random() * 5);
       for (let order = 0; order < count; order++) {
         const tier = (1 + Math.floor(Math.random() * 4)) as TalentSlotTier;
-        slots.push({
-          characterId: 1, tier, assignedType: type, templateId: t.id, order, enabled: chance(0.85),
-          conditions: Array.from({ length: conditionSlotCount(tier) }, () => (chance(0.7) ? randomEntry(type, 'condition', skills) : null)),
-          action: chance(0.9) ? randomEntry(type, 'action', skills) : null,
+        records.push({
+          characterId: 1, tier,
+          configs: {
+            [t.id]: {
+              assignedType: type, order, enabled: chance(0.85),
+              conditions: Array.from({ length: conditionSlotCount({ tier }) }, () => (chance(0.7) ? randomEntry(type, 'condition', skills) : null)),
+              action: chance(0.9) ? randomEntry(type, 'action', skills) : null,
+            },
+          },
         });
       }
     }
   }
-  for (let i = 0; i < 3; i++) {
-    slots.push({ characterId: 1, tier: 1, assignedType: null, templateId: null, order: null, enabled: true, conditions: [null], action: null });
-  }
-  return buildTalentView(slots, {
+  for (let i = 0; i < 3; i++) records.push({ characterId: 1, tier: 1, configs: {} });
+  return buildTalentView(records, {
     scriptTemplates: templates, activeTemplateId: chance(0.5) ? 'default' : 'boss',
     afterCombatHpThreshold: 40, afterCombatMpThreshold: 25, afterCombatHpResumeThreshold: 80, afterCombatMpResumeThreshold: 70,
   });
@@ -156,17 +167,23 @@ function demoCharacter(c: typeof CHARACTERS[number], skills: Skill[], starChart:
     userId: 1, name: c.name, className: c.className, level: c.level, exp: 0, expToNext: 1, hp: 1, mp: 1,
     baseAttributes: { ...CLASS_BASE_ATTRIBUTES[c.className] }, bonusAttributes: bonus, starChart,
     gold: c.gold, currentArea: c.regionId, currentZone: c.regionId, currentRegion: c.regionId, currentFloor: null,
-    skills, quests: [], areaEnteredAt: 0, createdAt: 0,
+    skills, areaEnteredAt: 0, createdAt: 0,
   };
 }
 
 function detail(id: number) {
   const c = CHARACTERS[id - 1];
-  const bag = Array.from({ length: 13 }, () => ({ itemId: pick(ITEM_DEFINITIONS).id, amount: 1 + Math.floor(Math.random() * 300) }));
+  const bag = itemList(13);
   const skills = learnedSkills(c.className, c.level);
   const starChart = randomStarChart(c.className, c.level);
-  const gear = equipment();
+  const gear = [...EQUIPPED_SLOTS.map(slot => makeGear(slot, true)), ...gearList(12)];
   const char = demoCharacter(c, skills, starChart);
+  const personalGear = gearList(5).map(e => ({ ...e, inStorage: true, storageType: 'personal' as const }));
+  const items = buildItemCells({
+    equipment: [...gear, ...personalGear], bag, personalItems: itemList(8),
+    sharedEquipment: gearList(4), sharedItems: itemList(10), sharedGold: Math.floor(Math.random() * 5_000_000),
+    auction: randomListings(id === CHARACTERS.length ? 0 : 5),
+  });
   return {
     character: {
       id, uuid: `demo-${id}`, userId: id, name: c.name, className: c.className, level: c.level, exp: c.level * 2950,
@@ -177,7 +194,7 @@ function detail(id: number) {
     view: {
       className: CLASS_NAMES_ZH[c.className],
       appearanceSvg: appearanceSvg(randomAppearance()),
-      items: buildItemCells(gear, bag),
+      items,
       star: buildStarView(char),
       combat: buildCombatView(char, gear, bag, randomQuickSlots(skills)),
       talent: randomTalents(skills),

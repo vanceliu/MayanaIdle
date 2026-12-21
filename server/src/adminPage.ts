@@ -369,9 +369,9 @@ function detailModal() {
   const items = v.items;
   const time = (t) => (t ? new Date(t).toLocaleString('zh-TW') : '-');
   const kv = (k, val) => '<div class="k">' + k + '</div><div>' + esc(val) + '</div>';
-  S.cells = [...items.equipped, ...items.bag, ...items.storage];
+  S.cells = [...items.equipped, ...items.bag, ...items.personal, ...items.shared, ...items.auction];
   let index = 0;
-  const grid = (title, list) => '<h3>' + title + '（' + list.length + '）</h3>' + (list.length
+  const grid = (title, list, note) => '<h3>' + title + '（' + list.length + '）' + (note ? '<span class="hint">' + esc(note) + '</span>' : '') + '</h3>' + (list.length
     ? '<div class="cells">' + list.map(cell => itemCell(cell, index++, items.icons)).join('') + '</div>'
     : '<div class="hint">無</div>');
   const raw = Object.assign({}, d, { view: undefined });
@@ -384,7 +384,9 @@ function detailModal() {
       kv('位置', c.regionId + (c.floor ? '（' + c.floor + 'F）' : '')) + kv('ID', c.id) + kv('帳號', c.username ?? '-') + kv('帳號 ID', c.userId) + kv('UUID', c.uuid) +
       kv('建立', time(c.createdAt)) + kv('最後上線', time(c.lastSeenAt)) +
     '</div><div class="pawn">' + v.appearanceSvg + '</div></div>' +
-    grid('裝備中', items.equipped) + grid('背包', items.bag) + (items.storage.length ? grid('倉庫', items.storage) : '') +
+    grid('裝備中', items.equipped) + grid('背包', items.bag) + grid('個人倉庫', items.personal) +
+    grid('帳號倉庫', items.shared, '全帳號共用・倉庫金幣 ' + items.sharedGold.toLocaleString() + ' G') +
+    grid('拍賣中', items.auction, '滑鼠移上去看售價與上架時間') +
     (v.star ? starSection(v.star) : '') +
     (v.combat ? statSection(v.combat) + skillSection(v.combat) : '') +
     (v.talent ? talentSection(v.talent) : '') +

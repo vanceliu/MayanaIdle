@@ -28,10 +28,10 @@ const KS = {
 } as const;
 
 describe('外緣命星與降級星座', () => {
-  it('狂戰（星座）：攻擊力 +3%、受到傷害 +8%', () => {
+  it('狂戰（星座）：攻擊力 +3%、受到傷害 +5%', () => {
     const c = char([KS.frenzy]);
     expect(getCombatBonuses([], [], c).attack_power).toBe(3);
-    expect(starStat(c, 'damageTakenPct')).toBe(8);
+    expect(starStat(c, 'damageTakenPct')).toBe(5);
   });
 
   it('背水：HP 低於最大 HP 50% 時攻擊力、魔攻 +30%；最大 HP -10%', () => {
@@ -84,10 +84,10 @@ describe('外緣命星與降級星座', () => {
     expect(getHpRegen(c, false)).toBe(getHpRegen(char([], { hp: 1 }, 'priest'), false));
   });
 
-  it('貪婪：掉寶率、金幣 +20%；攻擊力、魔攻 -12%', () => {
+  it('貪婪：掉寶率、金幣 +20%；攻擊力、魔攻 -8%', () => {
     const c = char([KS.greed], {}, 'priest');
     const b = getCombatBonuses([], [], c);
-    expect([b.drop_rate, b.gold_rate, b.attack_power, starStat(c, 'matkPct')]).toEqual([20, 20, -12, -12]);
+    expect([b.drop_rate, b.gold_rate, b.attack_power, starStat(c, 'matkPct')]).toEqual([20, 20, -8, -8]);
   });
 });
 

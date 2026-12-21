@@ -39,6 +39,7 @@ const ROMAN = ['I', 'II', 'III'];
 /** 改版資訊列表，新版本加在最前面（`43-wiki-system.md` § 4.15） */
 interface ChangeLog { version: string; category: string; summary: string }
 const CHANGE_LOGS: ChangeLog[] = [
+  { version: '1.0.6', category: 'Season 2', summary: '星盤旋風斬怒氣分支怒氣消耗 30 → 15、5 下改在 4 秒內打完、命中不再獲得怒氣，狂戰（星座）受到傷害 +8% → +5%，貪婪之星攻擊力、魔法攻擊 −12% → −8%' },
   { version: '1.0.5', category: 'Season 2', summary: '戰士詞綴「怒氣跑速」改為怒氣過半起越滿越快、Wiki 獨特材料與 Boss 素材的掉落列出出沒地圖、Wiki 地圖頁註明 Boss 與獨特魔物的出現方式與機率、改版資訊每一版都可以點進去看詳細內容' },
   { version: '1.0.4', category: 'Season 2', summary: '定時出現的獨特魔物改為必定出現（每 10 分鐘 1 隻；龍谷地間 3~4F、遠古地監 3~4F 每 15 分鐘一群）、星盤雙持／雙刃之星／盾鋒之星等說明寫出實際數值、雙刃精通改名雙刀精通、Wiki 戰士雙持說明更正' },
   { version: '1.0.3', category: 'Season 2', summary: '盜賊拿遠程武器時不能穿臂甲、換上不能搭配的武器時自動卸下臂甲、伺服器重啟後自動回到原角色' },
@@ -297,6 +298,20 @@ function v105Sections(): ChangeSection[] {
   ];
 }
 
+/** 1.0.5 → 1.0.6；舊值為 1.0.5 的設定 */
+function v106Sections(): ChangeSection[] {
+  const whirlwind = warriorRageBranch('whirlwind');
+  const ticks = whirlwind.channelTicks ?? 0;
+  const interval = (whirlwind.channelIntervalMs ?? 0) / 1000;
+  return [
+    { title: '星盤', see: [['/wiki/star-chart', '星盤'], ['/wiki/skills', '技能']], items: [
+      `旋風斬・怒氣分支：怒氣消耗 30 → ${whirlwind.rageCost}；${ticks} 下持續 5 秒（每 1 秒一下）→ 持續 ${ticks * interval} 秒（每 ${interval} 秒一下）；每下命中怒氣 +2 → 命中不獲得怒氣（隨機打範圍內 1 隻、走普攻公式不變）`,
+      '狂戰（星座）：受到傷害 +8% → +5%（攻擊力 +3% 不變）',
+      '貪婪之星：攻擊力、魔法攻擊 −12% → −8%（掉寶率、金幣 +20% 不變）',
+    ] },
+  ];
+}
+
 function ChangeSectionList({ sections }: { sections: ChangeSection[] }) {
   return (
     <>
@@ -343,6 +358,7 @@ const CHANGE_LOG_DETAILS: Record<string, () => ReactNode> = {
   '1.0.3': () => <VersionChangesPage version="1.0.3" previous="1.0.2" sections={v103Sections()} />,
   '1.0.4': () => <VersionChangesPage version="1.0.4" previous="1.0.3" sections={v104Sections()} />,
   '1.0.5': () => <VersionChangesPage version="1.0.5" previous="1.0.4" sections={v105Sections()} />,
+  '1.0.6': () => <VersionChangesPage version="1.0.6" previous="1.0.5" sections={v106Sections()} />,
 };
 
 /** 舊網址 → 版本號 */

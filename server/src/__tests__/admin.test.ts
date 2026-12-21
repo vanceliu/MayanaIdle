@@ -274,23 +274,50 @@ describe('管理介面 API', () => {
     expect((await call('/admin/api/users')).body.users.find((u: { id: number }) => u.id === player.id).characters).toBe(2);
   });
 
-  it('角色查詢的物品格：存檔只有 templateId，名稱與部位依模板補上；裝備中、背包、倉庫分開', async () => {
+  it('角色查詢的物品格：存檔只有 templateId，名稱與部位依模板補上；裝備中、背包、個人倉庫、帳號倉庫、拍賣中分開', async () => {
     await loadTemplateCache();
     const weapon = getCachedTemplates().find(t => t.slot === 'rightHand')!;
     const helmet = getCachedTemplates().find(t => t.slot === 'helmet')!;
-    db.prepare('INSERT INTO characters (user_id, uuid, name_key, data) VALUES (?, ?, ?, ?)')
-      .run(1, 'uuid-2', '查裝備', JSON.stringify({ name: '查裝備', className: 'knight', level: 1, gold: 0, currentRegion: 'dawn-plains', createdAt: 1, ...KNIGHT_ATTRS }));
+    const insertChar = db.prepare('INSERT INTO characters (user_id, uuid, name_key, data) VALUES (?, ?, ?, ?)');
+    const charData = (name: string) => JSON.stringify({ name, className: 'knight', level: 1, gold: 0, currentRegion: 'dawn-plains', createdAt: 1, ...KNIGHT_ATTRS });
+    insertChar.run(1, 'uuid-1', '佔位', charData('佔位'));
+    insertChar.run(1, 'uuid-2', '查裝備', charData('查裝備'));
     const id = Number((db.prepare('SELECT id FROM characters WHERE uuid = ?').get('uuid-2') as { id: number }).id);
+    expect(id).not.toBe(1);
     const insert = db.prepare('INSERT INTO equipment_instances (owner_id, data) VALUES (?, ?)');
-    insert.run(id, JSON.stringify({ templateId: weapon.id, quality: 0, enhancement: 0, affixes: [], equipped: true }));
-    insert.run(id, JSON.stringify({ templateId: helmet.id, quality: 0, enhancement: 0, affixes: [], equipped: false, inStorage: true }));
-    insert.run(id, JSON.stringify({ templateId: helmet.id, quality: 0, enhancement: 0, affixes: [], equipped: false }));
+    const gear = (ownerId: number, templateId: number, extra: object) =>
+      Number(insert.run(ownerId, JSON.stringify({ templateId, quality: 0, enhancement: 0, affixes: [], equipped: false, ...extra })).lastInsertRowid);
+    gear(id, weapon.id!, { equipped: true });
+    gear(id, helmet.id!, {});
+    gear(id, helmet.id!, { inStorage: true, storageType: 'personal' });
+    gear(id, helmet.id!, { inStorage: true, storageType: 'mail' });
+    // owner_id 與角色 ID 相同的帳號，其帳號倉庫不算這個角色的
+    gear(id, weapon.id!, { inStorage: true, storageType: 'shared' });
+    gear(1, helmet.id!, { inStorage: true, storageType: 'shared' });
+    const listed = gear(id, weapon.id!, { inStorage: true, storageType: 'auction' });
+    const insertWarehouse = db.prepare('INSERT INTO warehouses (user_id, character_id, storage_type, data) VALUES (?, ?, ?, ?)');
+    insertWarehouse.run(1, id, 'personal', JSON.stringify({ userId: 1, characterId: id, name: '', type: 'material', itemTemplateId: 1, amount: 5, storageType: 'personal' }));
+    insertWarehouse.run(1, null, 'shared', JSON.stringify({ userId: 1, name: '', type: 'material', itemTemplateId: 2, amount: 7, storageType: 'shared' }));
+    db.prepare('INSERT INTO warehouse_gold (user_id, amount) VALUES (?, ?)').run(1, 12345);
+    const insertListing = db.prepare(`INSERT INTO auction_listings
+      (seller_character_id, seller_name, kind, equipment_instance_id, item_id, amount, price_kind, price_gold, price_item_id, price_amount, created_at)
+      VALUES (?, '查裝備', ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    insertListing.run(id, 'equipment', listed, null, 1, 'gold', 5000, null, null, 1);
+    insertListing.run(id, 'item', null, 1, 3, 'item', null, 2, 4, 1);
 
-    const { items } = (await call(`/admin/api/character?id=${id}`)).body.view;
-    const placed = (list: { name: string; place: string }[]) => list.map(e => [e.name, e.place]);
-    expect(placed(items.equipped)).toEqual([[weapon.name, '右手']]);
-    expect(placed(items.bag)).toEqual([[helmet.name, '背包']]);
-    expect(placed(items.storage)).toEqual([[helmet.name, '倉庫']]);
+    const detail = (await call(`/admin/api/character?id=${id}`)).body;
+    const { items } = detail.view;
+    const placed = (list: { name: string; place: string; amount?: number }[]) => list.map(e => [e.name, e.place, e.amount ?? 1]);
+    expect(placed(items.equipped)).toEqual([[weapon.name, '右手', 1]]);
+    expect(placed(items.bag)).toEqual([[helmet.name, '背包', 1]]);
+    expect(placed(items.personal)).toEqual([[helmet.name, '個人倉庫', 1], [getItemById(1)!.name, '個人倉庫', 5]]);
+    expect(placed(items.shared)).toEqual([[helmet.name, '帳號倉庫', 1], [getItemById(2)!.name, '帳號倉庫', 7]]);
+    expect(items.sharedGold).toBe(12345);
+    expect(placed(items.auction)).toEqual([[weapon.name, '拍賣中', 1], [getItemById(1)!.name, '拍賣中', 3]]);
+    expect(items.auction[0].tip).toContainEqual({ cls: 'tip-stat', parts: [{ text: '售價: 5,000 金幣' }] });
+    expect(items.auction[1].tip).toContainEqual({ cls: 'tip-stat', parts: [{ text: `售價: ${getItemById(2)!.name} ×4` }] });
+    for (const cell of [...items.personal, ...items.shared, ...items.auction]) expect(items.icons[cell.icon]).toMatch(/^<svg/);
+    expect(detail.auctionListings).toHaveLength(2);
   });
 
   it('信箱補償：同一個 sourceKey 只發一次，可指定單一角色', async () => {

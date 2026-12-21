@@ -174,8 +174,8 @@ const CLUSTERS: ClusterDef[] = [
 
 /** 外緣的星座與命星：降級的命星為星座，改規則的為命星（§ 6） */
 const OUTER_ENDS: { deg: number; kind: 'constellation' | 'keystone'; name: string; effects: StarEffect[]; flags?: StarFlag[] }[] = [
-  { deg: 340, kind: 'constellation', name: '狂戰', effects: [atk(3), taken(8)] },
-  { deg: 15, kind: 'keystone', name: '貪婪之星', effects: [eff('dropPct', '掉寶率', 20, '%'), eff('goldPct', '金幣', 20, '%'), atk(-12), matk(-12)] },
+  { deg: 340, kind: 'constellation', name: '狂戰', effects: [atk(3), taken(5)] },
+  { deg: 15, kind: 'keystone', name: '貪婪之星', effects: [eff('dropPct', '掉寶率', 20, '%'), eff('goldPct', '金幣', 20, '%'), atk(-8), matk(-8)] },
   { deg: 75, kind: 'constellation', name: '孤注', effects: [critDmg(20), def(-8)] },
   { deg: 100, kind: 'keystone', name: '獨行之星', effects: [eff('soloDmgPct', '未組隊時造成傷害', 15, '%'), eff('partyDmgPct', '組隊時造成傷害', -10, '%')] },
   { deg: 140, kind: 'constellation', name: '疾風之心', effects: [aspd(8), hp(-8)] },

@@ -7,6 +7,7 @@ import { getEquipmentInstanceTierColor } from '../../client/src/models/equipment
 import { getEquipIcon, getItemIconKey, resolveItemIcon } from '../../client/src/models/iconMap';
 import { getItemById } from '../../client/src/models/items';
 import { getShortName, mapItemCategoryToBagType } from '../../client/src/models/bagItem';
+import { auctionListedAtText, auctionPriceText, type AuctionListing } from '../../client/src/models/auction';
 import {
   AFFIX_SOCKETS, countSocketedAffixes, formatAffixDisplay, formatAffixDisplayParts, getAffixCategoryOf, getAffixSockets,
   getWeaponBaseDamage, isSpecialAffixType, shouldBoldAffix, type Affix,
@@ -36,7 +37,7 @@ export interface ItemCell {
   enhancement?: number;
   /** 損毀裝備（`46-sigil.md` § 46.15） */
   destroyed?: boolean;
-  /** 裝備中為部位名稱，否則為背包／倉庫 */
+  /** 裝備中為部位名稱，否則為背包／個人倉庫／帳號倉庫／拍賣中 */
   place?: string;
   /** 名稱以下的內容，與遊戲背包 tooltip 相同（`components/EquipmentInfo.tsx`、`BagCell.tsx`） */
   tip: TipLine[];
@@ -79,12 +80,34 @@ function equipmentTip(e: EquipmentInstance): TipLine[] {
 export interface ItemCells {
   equipped: ItemCell[];
   bag: ItemCell[];
-  storage: ItemCell[];
+  personal: ItemCell[];
+  shared: ItemCell[];
+  sharedGold: number;
+  auction: ItemCell[];
   /** 用到的圖示：名稱 → SVG */
   icons: Record<string, string>;
 }
 
-function equipmentCell(e: EquipmentInstance): ItemCell {
+export interface ItemAmount {
+  itemId: number;
+  amount: number;
+}
+
+/** 皆為已套模板（`resolveEquipment()`）的實例 */
+export interface ItemSources {
+  /** `owner_id` 為這個角色的裝備：裝備中、背包、個人倉庫（`storageType = 'personal'`）；其他保管狀態不列 */
+  equipment: EquipmentInstance[];
+  bag: ItemAmount[];
+  personalItems: ItemAmount[];
+  /** 帳號倉庫（`storageType = 'shared'`，`owner_id` 為帳號） */
+  sharedEquipment: EquipmentInstance[];
+  sharedItems: ItemAmount[];
+  sharedGold: number;
+  /** 這個角色上架中的 listing（`57-auction.md`） */
+  auction: Pick<AuctionListing, 'kind' | 'equipment' | 'itemId' | 'amount' | 'price' | 'createdAt'>[];
+}
+
+function equipmentCell(e: EquipmentInstance, storagePlace?: string): ItemCell {
   const base = e.name ?? `#${e.templateId}`;
   // 腐化裝備的 [腐]（`46-sigil.md` § 46.15）；資料庫存的名稱不帶後綴
   const name = e.isCorrupted && !base.endsWith(CORRUPTED_GEAR_SUFFIX) ? `${base}${CORRUPTED_GEAR_SUFFIX}` : base;
@@ -95,19 +118,19 @@ function equipmentCell(e: EquipmentInstance): ItemCell {
     name,
     enhancement: e.enhancement ?? 0,
     ...(e.isDestroyed ? { destroyed: true } : {}),
-    place: e.equipped ? (SLOT_NAMES[e.slot as EquipSlot] ?? '裝備中') : e.inStorage ? '倉庫' : '背包',
+    place: e.equipped ? (SLOT_NAMES[e.slot as EquipSlot] ?? '裝備中') : storagePlace ?? '背包',
     tip: equipmentTip(e),
   };
 }
 
 /** 背包道具一律依 `itemId` 反查名稱與圖示（`99-ai-constraints.md` § 99.1 第 7 條） */
-function itemCell(itemId: number, amount: number): ItemCell {
+function itemCell({ itemId, amount }: ItemAmount, place: string): ItemCell {
   const def = getItemById(itemId);
   const name = def?.name ?? `#${itemId}`;
   const { icon, color } = resolveItemIcon(def, getItemIconKey(name, def ? mapItemCategoryToBagType(def.category) : 'material'));
   const usage = formatMaterialUsage(itemId);
   return {
-    icon, color, shortName: def?.shortName ?? getShortName(name), name, amount,
+    icon, color, shortName: def?.shortName ?? getShortName(name), name, amount, place,
     tip: [
       line(`重量: ${roundWeight((def?.weight ?? 0) * amount)}`, 'tip-stat'),
       line(`數量: ${amount}`, 'count'),
@@ -116,16 +139,33 @@ function itemCell(itemId: number, amount: number): ItemCell {
   };
 }
 
-/** `equipment` 為已套模板（`resolveEquipment()`）的實例；`bag` 為背包道具的 id 與數量 */
-export function buildItemCells(equipment: EquipmentInstance[], bag: { itemId: number; amount: number }[]): ItemCells {
+/** 拍賣中：tooltip 末尾加售價與上架時間 */
+function auctionCell(listing: ItemSources['auction'][number]): ItemCell {
+  const cell = listing.equipment
+    ? equipmentCell(listing.equipment, '拍賣中')
+    : itemCell({ itemId: listing.itemId!, amount: listing.amount }, '拍賣中');
+  return {
+    ...cell,
+    tip: [...cell.tip, line(`售價: ${auctionPriceText(listing.price)}`, 'tip-stat'), line(`上架: ${auctionListedAtText(listing.createdAt)}`, 'tip-stat')],
+  };
+}
+
+/** 每區裝備在前、道具在後 */
+export function buildItemCells(src: ItemSources): ItemCells {
+  const unequipped = src.equipment.filter(e => !e.equipped);
   const cells = {
-    equipped: equipment.filter(e => e.equipped).map(equipmentCell),
-    bag: [...equipment.filter(e => !e.equipped && !e.inStorage).map(equipmentCell), ...bag.map(b => itemCell(b.itemId, b.amount))],
-    storage: equipment.filter(e => !e.equipped && e.inStorage).map(equipmentCell),
+    equipped: src.equipment.filter(e => e.equipped).map(e => equipmentCell(e)),
+    bag: [...unequipped.filter(e => !e.inStorage).map(e => equipmentCell(e)), ...src.bag.map(b => itemCell(b, '背包'))],
+    personal: [
+      ...unequipped.filter(e => e.inStorage && e.storageType === 'personal').map(e => equipmentCell(e, '個人倉庫')),
+      ...src.personalItems.map(b => itemCell(b, '個人倉庫')),
+    ],
+    shared: [...src.sharedEquipment.map(e => equipmentCell(e, '帳號倉庫')), ...src.sharedItems.map(b => itemCell(b, '帳號倉庫'))],
+    auction: src.auction.map(auctionCell),
   };
   const icons: Record<string, string> = {};
-  for (const c of [...cells.equipped, ...cells.bag, ...cells.storage]) {
+  for (const c of [...cells.equipped, ...cells.bag, ...cells.personal, ...cells.shared, ...cells.auction]) {
     if (ICONS[c.icon]) icons[c.icon] = ICONS[c.icon];
   }
-  return { ...cells, icons };
+  return { ...cells, sharedGold: src.sharedGold, icons };
 }

@@ -21,6 +21,9 @@ import { buildStarView } from './adminStarView';
 import { buildCombatView } from './adminCombatView';
 import { buildTalentView, type TalentPrefs } from './adminTalentView';
 import type { EquipmentInstance } from '../../client/src/models/equipment';
+import type { AuctionListing } from '../../client/src/models/auction';
+import type { WarehouseEntry } from '../../client/src/db/rowTypes';
+import { listingFromRow } from './db/auctionStorage';
 import { normalizeTalentSlotRecord, type TalentSlotRecord } from '../../client/src/models/talent';
 import { DEFAULT_TEMPLATE_ID } from '../../client/src/models/scriptTemplate';
 import { resolveEquipment } from '../../client/src/systems/templateSync';
@@ -368,8 +371,22 @@ function buildRoutes(deps: AdminDeps): Record<string, (ctx: Ctx) => Promise<void
           const data = JSON.parse(b.data) as { itemId?: number; amount?: number };
           return { ...data, itemId: data.itemId ?? b.item_template_id ?? 0, amount: data.amount ?? 1 };
         });
-      const equipment = (db.prepare('SELECT id, data FROM equipment_instances WHERE owner_id = ?').all(row.id) as { id: number; data: string }[])
+      const equipmentOf = (ownerId: number) => (db.prepare('SELECT id, data FROM equipment_instances WHERE owner_id = ?').all(ownerId) as { id: number; data: string }[])
         .map(e => resolveEquipment({ ...(JSON.parse(e.data) as EquipmentInstance), id: e.id }));
+      // 帳號倉庫的 owner_id 是帳號 ID，與角色 ID 同一數值空間
+      const equipment = equipmentOf(row.id).filter(e => e.storageType !== 'shared');
+      const sharedEquipment = equipmentOf(row.user_id).filter(e => e.inStorage && e.storageType === 'shared');
+      const warehouseOf = (where: string, key: number) => (db.prepare(`SELECT data FROM warehouses WHERE ${where} ORDER BY id`).all(key) as { data: string }[])
+        .map(w => JSON.parse(w.data) as WarehouseEntry)
+        .filter(w => w.type !== 'equipment' && w.itemTemplateId != null)
+        .map(w => ({ itemId: w.itemTemplateId!, amount: w.amount }));
+      const personalWarehouse = warehouseOf("character_id = ? AND storage_type = 'personal'", row.id);
+      const sharedWarehouse = warehouseOf("user_id = ? AND storage_type = 'shared'", row.user_id);
+      const warehouseGold = (db.prepare('SELECT amount FROM warehouse_gold WHERE user_id = ?').get(row.user_id) as { amount: number } | undefined)?.amount ?? 0;
+      const equipmentById = new Map(equipment.map(e => [e.id!, e]));
+      const auctionListings = (db.prepare('SELECT * FROM auction_listings WHERE seller_character_id = ? ORDER BY id').all(row.id) as Record<string, unknown>[])
+        .map(r => listingFromRow(r, equipmentById))
+        .filter((l): l is AuctionListing => l !== null);
       const prefRow = db.prepare('SELECT data FROM character_prefs WHERE character_id = ?').get(row.id) as { data: string } | undefined;
       const prefs = prefRow ? JSON.parse(prefRow.data) as TalentPrefs & { statistics?: Record<string, number>; quickSlots?: unknown } : {};
       const talentSlots = (db.prepare('SELECT id, data FROM talent_slots WHERE character_id = ?').all(row.id) as { id: number; data: string }[])
@@ -380,7 +397,10 @@ function buildRoutes(deps: AdminDeps): Record<string, (ctx: Ctx) => Promise<void
         view: {
           className: CLASS_NAMES_ZH[char.className] ?? char.className,
           appearanceSvg: appearanceSvg(char.appearance),
-          items: buildItemCells(equipment, bag),
+          items: buildItemCells({
+            equipment, bag, personalItems: personalWarehouse,
+            sharedEquipment, sharedItems: sharedWarehouse, sharedGold: warehouseGold, auction: auctionListings,
+          }),
           star: buildStarView(char),
           combat: buildCombatView(char, equipment, bag, prefs.quickSlots),
           talent: buildTalentView(talentSlots, prefs),
@@ -395,6 +415,11 @@ function buildRoutes(deps: AdminDeps): Record<string, (ctx: Ctx) => Promise<void
         },
         bag,
         equipment,
+        personalWarehouse,
+        sharedEquipment,
+        sharedWarehouse,
+        warehouseGold,
+        auctionListings,
         talentSlots,
         statistics,
       });

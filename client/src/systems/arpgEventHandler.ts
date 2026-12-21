@@ -1299,7 +1299,7 @@ export function processPlayerAttack(
 
   let result: PlayerAttackResult = { damages, logs, skillUsed: skill };
 
-  // 星盤旋風斬怒氣分支：每下每命中 1 隻怒氣 +X（× 怒氣獲得倍率）
+  // 星盤震地猛擊怒氣分支：每命中 1 隻怒氣 +X（× 怒氣獲得倍率）
   if (skill?.rageGainPerTarget) {
     const landedTargets = damages.filter(d => !d.splash && !d.isMiss).length;
     const rageGs = session.game.getState();

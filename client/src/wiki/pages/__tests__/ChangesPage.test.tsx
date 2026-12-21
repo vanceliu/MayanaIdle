@@ -112,6 +112,12 @@ describe('ChangesPage', () => {
     expect(screen.getByText(/盾牌防禦力（含強化）的 50% 轉為額外攻擊力；格擋率 −8（百分點）/)).toBeTruthy();
   });
 
+  it('1.0.6 詳細頁：旋風斬怒氣分支的消耗與時長讀技能', () => {
+    renderAt('/wiki/changes/1.0.6');
+    expect(screen.getByText(/怒氣消耗 30 → 15；5 下持續 5 秒（每 1 秒一下）→ 持續 4 秒（每 0.8 秒一下）/)).toBeTruthy();
+    expect(screen.getByText(/受到傷害 \+8% → \+5%/)).toBeTruthy();
+  });
+
   it('1.0.2 詳細頁：技能等級倍率、旋風斬秒數、更新倒數讀常數', () => {
     renderAt('/wiki/changes/1.0.2');
     expect(screen.getByText(/技能攻擊力與物理段一起 ×0.3／×0.6/)).toBeTruthy();

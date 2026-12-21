@@ -24,6 +24,25 @@ function priceColumns(price: AuctionPrice): [string, number | null, number | nul
     : ['item', null, price.itemId, price.amount];
 }
 
+/** `auction_listings` 一列 → listing；裝備型的保管實例不在 `equipment` 裡時回 null */
+export function listingFromRow(r: Record<string, unknown>, equipment: ReadonlyMap<number, EquipmentInstance>): AuctionListing | null {
+  const kind = r.kind as AuctionListing['kind'];
+  const item = kind === 'equipment' ? equipment.get(r.equipment_instance_id as number) : undefined;
+  if (kind === 'equipment' && !item) return null;
+  return {
+    id: r.id as number,
+    sellerCharacterId: r.seller_character_id as number,
+    sellerName: r.seller_name as string,
+    kind,
+    ...(item ? { equipment: item } : { itemId: r.item_id as number }),
+    amount: r.amount as number,
+    price: r.price_kind === 'gold'
+      ? { kind: 'gold', gold: r.price_gold as number }
+      : { kind: 'item', itemId: r.price_item_id as number, amount: r.price_amount as number },
+    createdAt: r.created_at as number,
+  };
+}
+
 export class SqliteAuctionStorage implements AuctionStorage {
   private readonly db: DatabaseSync;
   /** 寫入一律走關卡（`writeGate.ts`） */
@@ -42,25 +61,7 @@ export class SqliteAuctionStorage implements AuctionStorage {
     for (const r of equipmentRows) equipment.set(r.id, { ...(JSON.parse(r.data) as EquipmentInstance), id: r.id });
 
     const rows = this.db.prepare('SELECT * FROM auction_listings ORDER BY id').all() as Record<string, unknown>[];
-    const listings: AuctionListing[] = [];
-    for (const r of rows) {
-      const kind = r.kind as AuctionListing['kind'];
-      const item = kind === 'equipment' ? equipment.get(r.equipment_instance_id as number) : undefined;
-      if (kind === 'equipment' && !item) continue;
-      listings.push({
-        id: r.id as number,
-        sellerCharacterId: r.seller_character_id as number,
-        sellerName: r.seller_name as string,
-        kind,
-        ...(item ? { equipment: item } : { itemId: r.item_id as number }),
-        amount: r.amount as number,
-        price: r.price_kind === 'gold'
-          ? { kind: 'gold', gold: r.price_gold as number }
-          : { kind: 'item', itemId: r.price_item_id as number, amount: r.price_amount as number },
-        createdAt: r.created_at as number,
-      });
-    }
-    return listings;
+    return rows.map(r => listingFromRow(r, equipment)).filter((l): l is AuctionListing => l !== null);
   }
 
   openListing(listing: Omit<AuctionListing, 'id'>): Promise<number> {
