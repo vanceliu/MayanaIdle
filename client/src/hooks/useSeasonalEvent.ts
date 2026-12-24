@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { SEASONAL_EVENTS } from '../db/seed/seasonalEvents';
-import { getActiveEvent, getEventDailyTargets, type EventDailyTarget, type SeasonalEventDef } from '../models/seasonalEvent';
+import { EVENT_REROLL_HOURS, getActiveEvent, getEventDailyTargets, type EventDailyTarget, type SeasonalEventDef } from '../models/seasonalEvent';
 import { nextGameHourAt } from '../models/gameClock';
 import { useGameStore } from '../stores/gameStore';
 import { useEventTrackerStore } from '../stores/eventTrackerStore';
 
-/** 下一個會改變活動狀態的時刻：每日重抽、活動結束、下一個活動開始 */
+/** 下一個會改變活動狀態的時刻：目標重抽、活動結束、下一個活動開始 */
 function nextBoundary(now: number): number {
-  const candidates = [nextGameHourAt(now, [0])];
+  const candidates = [nextGameHourAt(now, EVENT_REROLL_HOURS)];
   for (const e of SEASONAL_EVENTS) {
     if (e.startAt > now) candidates.push(e.startAt);
     if (e.endAt > now) candidates.push(e.endAt);
@@ -15,7 +15,7 @@ function nextBoundary(now: number): number {
   return Math.min(...candidates);
 }
 
-/** 進行中的活動與今日掉落目標；跨過每日重抽或活動起訖時重新計算 */
+/** 進行中的活動與目前的掉落目標；跨過重抽或活動起訖時重新計算 */
 export function useSeasonalEvent(): { event: SeasonalEventDef | undefined; targets: EventDailyTarget[] } {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

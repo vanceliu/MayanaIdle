@@ -7,7 +7,7 @@ import { EQUIPMENT_SEEDS, MONSTER_SEEDS } from '../../db/seed';
 import { getItemById } from '../items';
 import { isOffhandDefenseType } from '../equipment';
 import {
-  EVENT_TARGET_MONSTERS, eventTrackerHiddenKey, findEventTarget, getActiveEvent, getAreaEquipmentTier,
+  EVENT_REROLL_HOURS, EVENT_TARGET_MONSTERS, eventTrackerHiddenKey, getEventSlotIndex, findEventTarget, getActiveEvent, getAreaEquipmentTier,
   getEventAreaCandidates, getEventDailyTargets, getEventExchangeCandidates, getEventExchanges, getEventTiers,
   isEventCurrencyItemId, isExpiredEventCurrency, parseEventTrackerHiddenKey, findEventGiftTable, rollEventGift, getEventGiftOdds, formatGiftChance, type EventTier,
 } from '../seasonalEvent';
@@ -51,11 +51,19 @@ describe('每日掉落目標', () => {
     }
   });
 
-  it('每階一張地圖、2～3 隻該地圖的怪；同一天結果相同，所有人一致', () => {
-    const morning = at('2026-12-25T00:00:00+08:00');
-    const night = at('2026-12-25T23:59:59+08:00');
-    const targets = getEventDailyTargets(CHRISTMAS, morning);
-    expect(targets.map(t => t.tier)).toEqual([4, 5, 6]);
+  it('地圖數 T4 2 張、T5 3～4 張、T6 1 張，同階不重複；每張 2～3 隻該地圖的怪；同一時段結果相同', () => {
+    const start = at('2026-12-25T06:00:00+08:00');
+    const end = at('2026-12-25T11:59:59+08:00');
+    const targets = getEventDailyTargets(CHRISTMAS, start);
+    for (let i = 0; i < 40; i++) {
+      const slot = getEventDailyTargets(CHRISTMAS, at('2026-12-24T01:00:00+08:00') + i * 6 * 3_600_000);
+      const count = (tier: number) => slot.filter(t => t.tier === tier).length;
+      expect(count(4)).toBe(2);
+      expect(count(5)).toBeGreaterThanOrEqual(3);
+      expect(count(5)).toBeLessThanOrEqual(4);
+      expect(count(6)).toBe(1);
+      expect(new Set(slot.map(t => t.areaId)).size).toBe(slot.length);
+    }
     for (const t of targets) {
       expect(t.monsters.length).toBeGreaterThanOrEqual(EVENT_TARGET_MONSTERS.min);
       expect(t.monsters.length).toBeLessThanOrEqual(EVENT_TARGET_MONSTERS.max);
@@ -64,12 +72,15 @@ describe('每日掉落目標', () => {
       for (const m of t.monsters) expect(pool.monsters).toContain(m);
       expect(t.currencyItemId).toBe(CHRISTMAS.currencyItemIds[t.tier]);
     }
-    expect(getEventDailyTargets(CHRISTMAS, night)).toEqual(targets);
+    expect(getEventDailyTargets(CHRISTMAS, end)).toEqual(targets);
   });
 
-  it('跨過 00:00（UTC+8）重抽：活動期間至少有一天與前一天不同', () => {
-    const days = Array.from({ length: 7 }, (_, i) => getEventDailyTargets(CHRISTMAS, at('2026-12-24T12:00:00+08:00') + i * 86_400_000));
-    expect(days.some((d, i) => i > 0 && JSON.stringify(d) !== JSON.stringify(days[i - 1]))).toBe(true);
+  it('每 6 小時（0／6／12／18 點，UTC+8）重抽', () => {
+    expect(EVENT_REROLL_HOURS).toEqual([0, 6, 12, 18]);
+    expect(getEventSlotIndex(at('2026-12-25T05:59:59+08:00')) + 1).toBe(getEventSlotIndex(at('2026-12-25T06:00:00+08:00')));
+    expect(getEventSlotIndex(at('2026-12-25T06:00:00+08:00'))).toBe(getEventSlotIndex(at('2026-12-25T11:59:59+08:00')));
+    const slots = Array.from({ length: 12 }, (_, i) => getEventDailyTargets(CHRISTMAS, at('2026-12-25T01:00:00+08:00') + i * 6 * 3_600_000));
+    expect(slots.some((d, i) => i > 0 && JSON.stringify(d) !== JSON.stringify(slots[i - 1]))).toBe(true);
   });
 
   it('擊殺判定：區域與怪物名稱都要符合；活動外不算', () => {

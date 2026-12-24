@@ -39,6 +39,7 @@ const ROMAN = ['I', 'II', 'III'];
 /** 改版資訊列表，新版本加在最前面（`43-wiki-system.md` § 4.15） */
 interface ChangeLog { version: string; category: string; summary: string }
 const CHANGE_LOGS: ChangeLog[] = [
+  { version: '1.0.9', category: 'Season 2', summary: '聖誕節活動的指定地圖改為每 6 小時（0／6／12／18 點）輪換，地圖增加為 T4 2 張、T5 3～4 張、T6 1 張' },
   { version: '1.0.8', category: 'Season 2', summary: '聖誕節活動（12/24～12/31 12:59）：每天指定地圖的怪物掉 T4～T6 聖誕襪，10 個換同階裝備、30 個換同階武器，背包使用可開禮物；Wiki 新增活動頁、技能頁新增狀態種類' },
   { version: '1.0.7', category: 'Season 2', summary: '星盤旋風斬怒氣分支改為血量分支：每下對範圍內每隻造成當下 HP 5.5% 的傷害（滿血時最高；必定命中、不爆擊、無視防禦減傷），持續改回 5 秒、怒氣消耗改回 30' },
   { version: '1.0.6', category: 'Season 2', summary: '星盤旋風斬怒氣分支怒氣消耗 30 → 15、5 下改在 4 秒內打完、命中不再獲得怒氣，狂戰（星座）受到傷害 +8% → +5%，貪婪之星攻擊力、魔法攻擊 −12% → −8%' },
@@ -342,6 +343,20 @@ function v108Sections(): ChangeSection[] {
   ];
 }
 
+/** 1.0.8 → 1.0.9；舊值為 1.0.8 的設定 */
+function v109Sections(): ChangeSection[] {
+  return [
+    { title: '聖誕節活動', see: [['/wiki/events', '活動']], items: [
+      '指定地圖輪換：每天 00:00 → 每 6 小時（0／6／12／18 點，UTC+8）',
+      '指定地圖數：T4、T5、T6 各 1 張 → T4 2 張、T5 3～4 張、T6 1 張（同階不重複），每張地圖各 2～3 隻怪不變',
+      '工會活動分頁：「今日掉落」→「目前掉落」，每張地圖一列，並顯示下次輪換時間；任務追蹤的活動列同樣每張地圖一行',
+    ] },
+    { title: 'Wiki', see: [['/wiki/events', '活動']], items: [
+      '活動頁：「今日掉落」→「目前掉落」，說明改為每 6 小時輪換與各階地圖數',
+    ] },
+  ];
+}
+
 function ChangeSectionList({ sections }: { sections: ChangeSection[] }) {
   return (
     <>
@@ -391,6 +406,7 @@ const CHANGE_LOG_DETAILS: Record<string, () => ReactNode> = {
   '1.0.6': () => <VersionChangesPage version="1.0.6" previous="1.0.5" sections={v106Sections()} />,
   '1.0.7': () => <VersionChangesPage version="1.0.7" previous="1.0.6" sections={v107Sections()} />,
   '1.0.8': () => <VersionChangesPage version="1.0.8" previous="1.0.7" sections={v108Sections()} />,
+  '1.0.9': () => <VersionChangesPage version="1.0.9" previous="1.0.8" sections={v109Sections()} />,
 };
 
 /** 舊網址 → 版本號 */

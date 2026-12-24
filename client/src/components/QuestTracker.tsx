@@ -171,14 +171,14 @@ function SeasonalEventItem({ event, targets, bagItems }: { event: SeasonalEventD
         {event.name}
       </div>
       {targets.map(t => (
-        <div key={t.tier} className="event-tracker-target">
+        <div key={`${t.tier}-${t.areaId}`} className="event-tracker-target">
           <span style={{ color: EQUIPMENT_TIER_COLORS[t.tier] }}>T{t.tier}</span> {getAreaDisplayName(t.areaId)}：{t.monsters.join('、')}
         </div>
       ))}
       <div className="event-tracker-socks">
-        {targets.map(t => (
-          <span key={t.tier} className="event-sock">
-            <EventCurrencyIcon itemId={t.currencyItemId} size={14} />{getBagItemAmount(bagItems, t.currencyItemId)}
+        {[...new Set(targets.map(t => t.currencyItemId))].map(id => (
+          <span key={id} className="event-sock">
+            <EventCurrencyIcon itemId={id} size={14} />{getBagItemAmount(bagItems, id)}
           </span>
         ))}
       </div>

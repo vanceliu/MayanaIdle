@@ -8,7 +8,7 @@ import { getEventAreaCandidates, getEventDailyTargets } from '../../../models/se
 /**
  * @vitest-environment jsdom
  *
- * Wiki 活動頁（`43-wiki-system.md` § 4.12.2）：進行中顯示今日掉落，結束後顯示最近一次活動並標已結束。
+ * Wiki 活動頁（`43-wiki-system.md` § 4.12.2）：進行中顯示目前掉落，結束後顯示最近一次活動並標已結束。
  */
 const CHRISTMAS = SEASONAL_EVENTS.find(e => e.id === 'christmas-2026')!;
 const DURING = Date.parse('2026-12-26T12:00:00+08:00');
@@ -21,7 +21,7 @@ function renderAt(now: number) {
 describe('EventsPage', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-  it('進行中：期間、今日掉落連到地圖與怪物、候選地圖全列', () => {
+  it('進行中：期間、目前掉落連到地圖與怪物、候選地圖全列', () => {
     renderAt(DURING);
     expect(screen.getAllByText('進行中').length).toBeGreaterThan(0);
     expect(screen.getByText(/2026\/12\/24 00:00 ～ 12\/31 12:59（UTC\+8）/)).toBeDefined();
@@ -44,9 +44,9 @@ describe('EventsPage', () => {
     expect(screen.getAllByText('0.0077%').length).toBe(2);
   });
 
-  it('活動結束後：顯示最近一次活動標已結束，沒有今日掉落', () => {
+  it('活動結束後：顯示最近一次活動標已結束，沒有掉落目標', () => {
     renderAt(Date.parse('2027-01-05T12:00:00+08:00'));
     expect(screen.getAllByText('已結束').length).toBeGreaterThan(0);
-    expect(screen.getByText('活動已結束，沒有今日掉落。')).toBeDefined();
+    expect(screen.getByText('活動已結束，沒有掉落目標。')).toBeDefined();
   });
 });

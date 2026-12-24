@@ -52,6 +52,7 @@ export const SEASONAL_EVENTS: SeasonalEventDef[] = [
     dropRate: 0.1,
     currencyItemIds: { 4: 231, 5: 232, 6: 233 },
     exchangeCost: { armor: 10, weapon: 30 },
+    mapsPerTier: { 4: [2, 2], 5: [3, 4], 6: [1, 1] },
     gifts: CHRISTMAS_GIFTS,
   },
 ];

@@ -25,6 +25,8 @@ export interface SeasonalEventDef {
   currencyItemIds: Partial<Record<EventTier, number>>;
   /** 兌換一件該階裝備／武器所需的同階貨幣數 */
   exchangeCost: Record<EventExchangeKind, number>;
+  /** 各階每次抽的地圖數（含兩端）；沒有列的階抽 1 張 */
+  mapsPerTier?: Partial<Record<EventTier, readonly [number, number]>>;
   /** 使用 1 個貨幣開出的禮物表；沒有列的階不能開 */
   gifts?: Partial<Record<EventTier, EventGiftCategory[]>>;
 }
@@ -55,8 +57,9 @@ export interface EventExchange {
   currencyItemId: number;
 }
 
-/** § 58.3：每日目標的重抽時刻（遊戲時間 UTC+8 的 00:00） */
-const DAY_MINUTES = 24 * 60;
+/** § 58.3：掉落目標的重抽時刻（遊戲時間 UTC+8，每 6 小時） */
+export const EVENT_REROLL_HOURS = [0, 6, 12, 18] as const;
+const SLOT_MINUTES = 6 * 60;
 /** § 58.3：每階指定怪數量 */
 export const EVENT_TARGET_MONSTERS = { min: 2, max: 3 } as const;
 
@@ -115,22 +118,25 @@ function sample<T>(xs: readonly T[], n: number, rng: RandomSource): T[] {
   return copy.slice(0, n);
 }
 
-/** 遊戲日序號：每天 00:00（UTC+8）加一 */
-export function getEventDayIndex(now: number): number {
-  return gameSlotIndex(now, DAY_MINUTES);
+/** 時段序號：每到 `EVENT_REROLL_HOURS`（UTC+8）加一 */
+export function getEventSlotIndex(now: number): number {
+  return gameSlotIndex(now, SLOT_MINUTES);
 }
 
-/** § 58.3：當天的掉落目標，由活動 id、遊戲日與階級決定，所有角色相同 */
+const rollRange = ([min, max]: readonly [number, number], rng: RandomSource) => min + Math.floor(rng() * (max - min + 1));
+
+/** § 58.3：目前時段的掉落目標，由活動 id、時段與階級決定，所有角色相同；同階的地圖不重複 */
 export function getEventDailyTargets(event: SeasonalEventDef, now: number): EventDailyTarget[] {
-  const day = getEventDayIndex(now);
+  const slot = getEventSlotIndex(now);
   return getEventTiers(event).flatMap(tier => {
     const candidates = getEventAreaCandidates(tier);
     if (candidates.length === 0) return [];
-    const rng = createSeededSource(hashString(`${event.id}:${day}:${tier}`));
-    const { areaId, monsters } = candidates[Math.floor(rng() * candidates.length)];
-    const span = EVENT_TARGET_MONSTERS.max - EVENT_TARGET_MONSTERS.min + 1;
-    const count = Math.min(monsters.length, EVENT_TARGET_MONSTERS.min + Math.floor(rng() * span));
-    return [{ tier, areaId, monsters: sample(monsters, count, rng), currencyItemId: event.currencyItemIds[tier]! }];
+    const rng = createSeededSource(hashString(`${event.id}:${slot}:${tier}`));
+    const mapCount = Math.min(candidates.length, rollRange(event.mapsPerTier?.[tier] ?? [1, 1], rng));
+    return sample(candidates, mapCount, rng).map(({ areaId, monsters }) => {
+      const count = Math.min(monsters.length, rollRange([EVENT_TARGET_MONSTERS.min, EVENT_TARGET_MONSTERS.max], rng));
+      return { tier, areaId, monsters: sample(monsters, count, rng), currencyItemId: event.currencyItemIds[tier]! };
+    });
   });
 }
 

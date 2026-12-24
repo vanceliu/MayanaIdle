@@ -34,6 +34,14 @@ function formatEventStart(e: SeasonalEventDef): string {
   return `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()} ${hh}:${mm}`;
 }
 
+/** 各階每次抽的地圖數，例「T4 2 張、T5 3～4 張、T6 1 張」 */
+function mapCountText(e: SeasonalEventDef): string {
+  return getEventTiers(e).map(t => {
+    const [min, max] = e.mapsPerTier?.[t] ?? [1, 1];
+    return `T${t} ${min === max ? min : `${min}～${max}`} 張`;
+  }).join('、');
+}
+
 function ItemLink({ itemId }: { itemId: number }) {
   const def = getItemById(itemId);
   if (!def) return <>#{itemId}</>;
@@ -84,7 +92,7 @@ function EventDetail({ event, now }: { event: SeasonalEventDef; now: number }) {
         <div style={CARD}>
           <p style={CARD_TEXT}>
             期間：{formatEventStart(event)} ～ {formatEventEnd(event)}（UTC+8）<br />
-            活動期間，冒險者工會多一個「{event.name}」分頁。每天 00:00 換一次指定的地圖與怪物，擊殺指定怪有 {Math.round(event.dropRate * 100)}% 機率掉 1 個同階的活動道具；
+            活動期間，冒險者工會多一個「{event.name}」分頁。每 6 小時（0／6／12／18 點）換一次指定的地圖與怪物，擊殺指定怪有 {Math.round(event.dropRate * 100)}% 機率掉 1 個同階的活動道具；
             道具可以到工會兌換同階裝備{event.gifts ? '，也可以在背包使用開出禮物' : ''}。<br />
             掉落不受掉寶率、Pressure、幸運藥水影響；組隊時每位成員各自判定，不必是拿到掉落的那個人。<br />
             活動道具不可交易、拍賣、存倉、販售，<strong>活動結束後從背包移除</strong>。
@@ -93,14 +101,14 @@ function EventDetail({ event, now }: { event: SeasonalEventDef; now: number }) {
       </section>
 
       <section style={{ marginBottom: 32 }}>
-        <h3 style={SECTION_TITLE}>今日掉落</h3>
+        <h3 style={SECTION_TITLE}>目前掉落</h3>
         {active ? (
           <div className="wiki-table-wrap">
             <table className="wiki-table">
               <thead><tr><th>階級</th><th>地圖</th><th>指定怪</th><th>掉落</th></tr></thead>
               <tbody>
                 {targets.map(t => (
-                  <tr key={t.tier}>
+                  <tr key={`${t.tier}-${t.areaId}`}>
                     <td><TierLabel tier={t.tier} /></td>
                     <td><AreaLink areaId={t.areaId} /></td>
                     <td style={WRAP_TEXT}><MonsterLinks names={t.monsters} /></td>
@@ -111,14 +119,14 @@ function EventDetail({ event, now }: { event: SeasonalEventDef; now: number }) {
             </table>
           </div>
         ) : (
-          <div style={CARD}><p style={CARD_TEXT}>{status === '已結束' ? '活動已結束，沒有今日掉落。' : '活動尚未開始。'}</p></div>
+          <div style={CARD}><p style={CARD_TEXT}>{status === '已結束' ? '活動已結束，沒有掉落目標。' : '活動尚未開始。'}</p></div>
         )}
       </section>
 
       <section style={{ marginBottom: 32 }}>
         <h3 style={SECTION_TITLE}>可能抽到的地圖</h3>
         <div style={CARD}>
-          <p style={CARD_TEXT}>每階每天從下列地圖抽一張，再從該地圖的怪物抽 2～3 隻（不含 Boss 與獨特魔物）。地圖依一般怪的裝備掉落階級分階。</p>
+          <p style={CARD_TEXT}>每次從下列地圖抽出 {mapCountText(event)}（同階不重複），每張地圖再從怪物抽 2～3 隻（不含 Boss 與獨特魔物）。地圖依一般怪的裝備掉落階級分階。</p>
         </div>
         <div className="wiki-table-wrap">
           <table className="wiki-table">

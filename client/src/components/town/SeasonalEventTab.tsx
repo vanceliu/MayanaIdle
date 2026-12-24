@@ -4,8 +4,9 @@ import { useEventTrackerStore } from '../../stores/eventTrackerStore';
 import { useEventTrackerVisible } from '../../hooks/useSeasonalEvent';
 import { getBagItemAmount } from '../../models/bagItem';
 import { getItemById } from '../../models/items';
-import { formatEventEnd, getEventExchanges, type EventDailyTarget, type EventExchange, type SeasonalEventDef } from '../../models/seasonalEvent';
+import { EVENT_REROLL_HOURS, formatEventEnd, getEventExchanges, type EventDailyTarget, type EventExchange, type SeasonalEventDef } from '../../models/seasonalEvent';
 import { EQUIPMENT_TIER_COLORS } from '../../models/equipmentTier';
+import { formatGameTime, nextGameHourAt } from '../../models/gameClock';
 import { getAreaDisplayName } from '../../wiki/hooks/useWikiData';
 import { GameIcon } from '../GameIcon';
 
@@ -95,14 +96,14 @@ export function SeasonalEventTab({ event, targets }: { event: SeasonalEventDef; 
       </div>
 
       <div className="event-section-title">
-        <h4>今日掉落</h4>
-        <span className="event-hint">每天 00:00 更新</span>
+        <h4>目前掉落</h4>
+        <span className="event-hint">每 6 小時更新・下次 {formatGameTime(nextGameHourAt(Date.now(), EVENT_REROLL_HOURS))}</span>
       </div>
       <p className="event-hint">
         擊殺下列怪物有 {Math.round(event.dropRate * 100)}% 機率掉 1 個同階道具；不受掉寶率與藥水影響，組隊時每人各自判定。
       </p>
       <div className="event-targets">
-        {targets.map(t => <TargetRow key={t.tier} target={t} />)}
+        {targets.map(t => <TargetRow key={`${t.tier}-${t.areaId}`} target={t} />)}
       </div>
 
       <div className="event-section-title">
