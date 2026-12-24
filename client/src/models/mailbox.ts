@@ -34,6 +34,16 @@ export interface Mail {
   claimedAt: number | null;
 }
 
+/** 管理介面寄給帳號、尚未寄出的信（§ 52.2.6）：寄給該帳號下次進遊戲的角色；(userId, sourceKey) 唯一 */
+export interface PendingAccountMail {
+  id?: number;
+  userId: number;
+  sourceKey: string;
+  title: string;
+  items: MailItem[];
+  createdAt: number;
+}
+
 /** 天賦格發放的 `sourceKey`（§ 52.2）。以第幾次發放為鍵 */
 export function talentSlotGrantKey(grantIndex: number): string {
   return `talent-slot-${grantIndex}`;

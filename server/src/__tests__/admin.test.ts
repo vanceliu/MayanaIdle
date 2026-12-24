@@ -16,6 +16,7 @@ import { GameServer } from '../ws';
 import { buildConfig, type ServerConfig } from '../config';
 import { defaultSession } from '../../../client/src/stores/session';
 import { createPlayerSession } from '../playerSession';
+import { deliverPendingAccountMail } from '../../../client/src/systems/mailbox';
 
 /** 存檔一定有的素質欄位（能力值計算用） */
 const KNIGHT_ATTRS = { baseAttributes: CLASS_BASE_ATTRIBUTES.knight, bonusAttributes: { STR: 0, AGI: 0, VIT: 0, SPI: 0, INT: 0, CHA: 0 }, skills: [] };
@@ -320,25 +321,116 @@ describe('管理介面 API', () => {
     expect(detail.auctionListings).toHaveLength(2);
   });
 
-  it('信箱補償：同一個 sourceKey 只發一次，可指定單一角色', async () => {
-    for (const name of ['A', 'B']) {
-      db.prepare('INSERT INTO characters (user_id, uuid, name_key, data) VALUES (?, ?, ?, ?)')
-        .run(1, `uuid-${name}`, name.toLowerCase(), JSON.stringify({ name, className: 'knight', level: 1, gold: 0, currentRegion: 'neutral-town', createdAt: 1 }));
-    }
-    const first = await call('/admin/api/send-mail', { body: { title: '補償', sourceKey: 'comp-1', slotTier: 2 } });
-    expect(first.body).toMatchObject({ sent: 2, targets: 2 });
-    const again = await call('/admin/api/send-mail', { body: { title: '補償', sourceKey: 'comp-1', slotTier: 2 } });
-    expect(again.body.sent).toBe(0);
+  describe('信箱補償（52-mailbox.md § 52.2.6）', () => {
+    const mailRows = () => (db.prepare('SELECT character_id, source_key, data FROM mailbox ORDER BY id').all() as { character_id: number; source_key: string; data: string }[])
+      .map(r => ({ characterId: r.character_id, sourceKey: r.source_key, items: JSON.parse(r.data).items }));
+    const addChar = (userId: number, name: string): number => Number(db.prepare('INSERT INTO characters (user_id, uuid, name_key, data) VALUES (?, ?, ?, ?)')
+      .run(userId, `uuid-${name}`, name.toLowerCase(), JSON.stringify({ userId, name, className: 'knight', level: 1, gold: 0, currentRegion: 'neutral-town', createdAt: 1 })).lastInsertRowid);
+    const potion = { type: 'item', itemId: 1, amount: 20 };
+    const send = (sourceKey: string, target: unknown, items: unknown[] = [potion]) =>
+      call('/admin/api/send-mail', { body: { title: '補償', sourceKey, target, items } });
 
-    const one = Number((db.prepare('SELECT id FROM characters ORDER BY id').get() as { id: number }).id);
-    const single = await call('/admin/api/send-mail', { body: { title: '單發', sourceKey: 'comp-2', slotTier: 1, characterId: one } });
-    expect(single.body).toMatchObject({ sent: 1, targets: 1 });
-    expect((await call('/admin/api/send-mail', { body: { title: '', sourceKey: 'x', slotTier: 1 } })).status).toBe(400);
-    expect((await call('/admin/api/send-mail', { body: { title: 't', sourceKey: 'y', slotTier: 9 } })).status).toBe(400);
+    it('道具清單：全部道具的 id、名稱、分類', async () => {
+      const reply = await call('/admin/api/items');
+      expect(reply.body.items[0]).toEqual({ id: 1, name: getItemById(1)!.name, category: getItemById(1)!.category });
+      expect(reply.body.items.length).toBeGreaterThan(100);
+    });
 
-    const rows = db.prepare('SELECT character_id, source_key, data FROM mailbox ORDER BY id').all() as { character_id: number; source_key: string; data: string }[];
-    expect(rows).toHaveLength(3);
-    expect(JSON.parse(rows[0].data).items).toEqual([{ type: 'talent_slot', slotTier: 2 }]);
+    it('全部角色：多個附件各寄一封；同代號再發跳過', async () => {
+      const a = addChar(1, 'A');
+      const b = addChar(1, 'B');
+      const items = [potion, { type: 'talent_slot', slotTier: 2 }];
+      expect((await send('comp-1', { kind: 'all' }, items)).body).toMatchObject({ kind: 'all', sent: 2, targets: 2 });
+      expect((await send('comp-1', { kind: 'all' }, items)).body.sent).toBe(0);
+      expect(mailRows()).toEqual([
+        { characterId: a, sourceKey: 'comp-1', items },
+        { characterId: b, sourceKey: 'comp-1', items },
+      ]);
+    });
+
+    it('指定角色：只寄那一隻；角色不存在回 404', async () => {
+      addChar(1, 'A');
+      const b = addChar(1, 'B');
+      expect((await send('comp-2', { kind: 'character', id: b })).body).toMatchObject({ sent: 1, targets: 1 });
+      expect(mailRows().map(m => m.characterId)).toEqual([b]);
+      expect((await send('comp-2', { kind: 'character', id: 999 })).status).toBe(404);
+    });
+
+    it('寄送紀錄記在角色：信刪掉後同代號不會重發', async () => {
+      const a = addChar(1, 'A');
+      await send('comp-3', { kind: 'character', id: a });
+      expect(JSON.parse((db.prepare('SELECT data FROM characters WHERE id = ?').get(a) as { data: string }).data).sentMailKeys).toEqual({ 'comp-3': true });
+      db.prepare('DELETE FROM mailbox').run();
+      expect((await send('comp-3', { kind: 'all' })).body.sent).toBe(0);
+      expect(mailRows()).toHaveLength(0);
+    });
+
+    it('指定帳號：登記待寄，該帳號下次進遊戲的角色收到；同帳號其他角色不再收到', async () => {
+      const user = await auth.register('acc', 'accpw123');
+      const first = addChar(user.id, 'First');
+      const second = addChar(user.id, 'Second');
+      expect((await send('acc-1', { kind: 'account', id: user.id })).body).toMatchObject({ kind: 'account', sent: 1, targets: 1 });
+      expect(mailRows()).toHaveLength(0);
+
+      expect(await deliverPendingAccountMail(second)).toBe(1);
+      expect(await deliverPendingAccountMail(first)).toBe(0);
+      expect(mailRows()).toEqual([{ characterId: second, sourceKey: 'acc-1', items: [potion] }]);
+      expect((await send('acc-1', { kind: 'account', id: user.id })).body.sent).toBe(0);
+      expect((await send('acc-1', { kind: 'account', id: 999 })).status).toBe(404);
+    });
+
+    it('帳號寄送紀錄另存 admin_account_mail_keys，不寫帳號獎勵的 account_mail_keys', async () => {
+      const user = await auth.register('acc', 'accpw123');
+      await send('acc-2', { kind: 'account', id: user.id });
+      expect(db.prepare('SELECT user_id, key FROM admin_account_mail_keys').all()).toEqual([{ user_id: user.id, key: 'acc-2' }]);
+      expect((db.prepare('SELECT COUNT(*) AS n FROM account_mail_keys').get() as { n: number }).n).toBe(0);
+    });
+
+    it('全部帳號：發送當下的每個帳號各登記一次', async () => {
+      await auth.register('acc', 'accpw123');
+      const users = auth.listUsers().length;
+      expect((await send('acc-all', { kind: 'allAccounts' })).body).toMatchObject({ sent: users, targets: users });
+      expect((db.prepare('SELECT COUNT(*) AS n FROM pending_account_mail').get() as { n: number }).n).toBe(users);
+      expect((await send('acc-all', { kind: 'allAccounts' })).body.sent).toBe(0);
+    });
+
+    it('帳號在線：直接寄給目前的角色，不留待寄', async () => {
+      const user = await auth.register('acc', 'accpw123');
+      const id = addChar(user.id, 'Online');
+      const session = createPlayerSession(new SqliteRepository(db), '127.0.0.1', () => {});
+      session.userId = user.id;
+      session.game.setState({ character: { ...(await defaultSession.repo.getCharacter(id))!, id } });
+      server.sessions.add(session);
+
+      await send('acc-online', { kind: 'account', id: user.id });
+      expect(mailRows()).toEqual([{ characterId: id, sourceKey: 'acc-online', items: [potion] }]);
+      expect((db.prepare('SELECT COUNT(*) AS n FROM pending_account_mail').get() as { n: number }).n).toBe(0);
+    });
+
+    it('附件與欄位驗證', async () => {
+      addChar(1, 'A');
+      expect((await call('/admin/api/send-mail', { body: { title: '', sourceKey: 'x', target: { kind: 'all' }, items: [potion] } })).status).toBe(400);
+      expect((await call('/admin/api/send-mail', { body: { title: 't', sourceKey: '', target: { kind: 'all' }, items: [potion] } })).status).toBe(400);
+      expect((await send('x', { kind: 'nobody' })).status).toBe(400);
+      expect((await send('x', { kind: 'all' }, [])).status).toBe(400);
+      expect((await send('x', { kind: 'all' }, [{ type: 'talent_slot', slotTier: 9 }])).status).toBe(400);
+      expect((await send('x', { kind: 'all' }, [{ type: 'item', itemId: 999999, amount: 1 }])).status).toBe(400);
+      expect((await send('x', { kind: 'all' }, [{ type: 'item', itemId: 1, amount: 0 }])).status).toBe(400);
+      expect((await send('x', { kind: 'all' }, [{ type: 'item', itemId: 1, amount: 1.5 }])).status).toBe(400);
+      expect((await send('x', { kind: 'all' }, [{ type: 'gold', amount: 100 }])).status).toBe(400);
+      expect(mailRows()).toHaveLength(0);
+    });
+
+    it('發送歷史：新到舊，記代號、標題、對象、附件與結果', async () => {
+      const a = addChar(1, 'A');
+      await send('h-1', { kind: 'all' });
+      await send('h-2', { kind: 'character', id: a }, [{ type: 'talent_slot', slotTier: 3 }]);
+      const { entries } = (await call('/admin/api/mail-history')).body;
+      expect(entries.map((e: any) => e.sourceKey)).toEqual(['h-2', 'h-1']);
+      expect(entries[0]).toMatchObject({ title: '補償', target: { kind: 'character', id: a, label: `A（#${a}）` }, items: [{ type: 'talent_slot', slotTier: 3 }], sent: 1, targets: 1 });
+      expect(entries[1]).toMatchObject({ target: { kind: 'all', id: null, label: '全部角色' }, sent: 1, targets: 1 });
+      expect(typeof entries[0].createdAt).toBe('number');
+    });
   });
 
   it('備份：WAL checkpoint 後複製到 backup-dir', async () => {

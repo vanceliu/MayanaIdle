@@ -11086,3 +11086,47 @@ button.active {
 .star-skill-preview { margin-top: 8px; padding-top: 8px; border-top: var(--border-width) solid var(--border); }
 .star-skill-preview-title { font-size: var(--fs-xs); color: var(--text-dim); margin-bottom: 2px; }
 .star-tooltip:has(.star-skill-preview) { max-width: 320px; }
+
+/* ═══════════ 季節活動（`58-seasonal-event.md` § 58.6、§ 58.7） ═══════════ */
+.event-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+}
+.event-banner-name { font-family: var(--font-display); color: var(--accent-gold); }
+.event-banner-time { color: var(--text-dim); }
+.event-banner button { margin-left: auto; }
+.event-section-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 10px 0 6px; }
+.event-section-title h4 { margin: 0; }
+.event-hint { color: var(--text-dim); font-size: var(--fs-xs); margin: 0 0 6px; }
+.event-targets { border: var(--border-width) solid var(--outline-dark); border-radius: var(--radius-md); }
+.event-target {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: var(--border-width) solid var(--outline-dark);
+}
+.event-target:last-child { border-bottom: none; }
+.event-target-area { font-size: var(--fs-sm); }
+.event-target-monsters { font-size: var(--fs-xs); color: var(--text-dim); }
+.event-sock { display: inline-flex; align-items: center; gap: 4px; }
+.event-sock-count { font-weight: 600; }
+.event-socks { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--fs-sm); }
+.event-exchange-cost.lacking { color: var(--accent-danger); }
+.event-tracker-target { font-size: var(--fs-xs); color: var(--text-dim); }
+.event-tracker-socks { display: flex; gap: 10px; font-size: var(--fs-xs); margin-top: 2px; }
+.event-gift-rate-modal { width: 360px; }
+.event-gift-rate-group tr:first-child th,
+.event-gift-rate-group tr:first-child td { border-top: var(--border-width) solid var(--outline-dark); }
+.event-gift-rate-group:first-child tr:first-child th,
+.event-gift-rate-group:first-child tr:first-child td { border-top: none; }
+.enh-rate-table th.event-gift-rate-category,
+.enh-rate-table td.event-gift-rate-category { color: var(--accent-gold); font-weight: 600; }

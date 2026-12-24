@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MagicAcademy } from '../town/MagicAcademy';
 import { AdventurerGuild } from '../town/AdventurerGuild';
@@ -33,9 +33,19 @@ describe('魔法學院分頁（`13-town.md` § 13.9）', () => {
 });
 
 describe('冒險者工會分頁（`13-town.md` § 13.10）', () => {
-  it('只有冒險任務、懸賞', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('活動期間外只有冒險任務、懸賞', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-02-01T12:00:00+08:00'));
     const { container } = render(<AdventurerGuild />);
     const tabs = [...container.querySelectorAll('.storage-tabs button')].map(b => b.textContent);
     expect(tabs).toEqual(['冒險任務', '懸賞']);
+  });
+
+  it('季節活動期間多一個活動分頁（`58-seasonal-event.md` § 58.7）', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-25T12:00:00+08:00'));
+    const { container } = render(<AdventurerGuild />);
+    const tabs = [...container.querySelectorAll('.storage-tabs button')].map(b => b.textContent);
+    expect(tabs).toEqual(['冒險任務', '懸賞', '聖誕節活動']);
   });
 });

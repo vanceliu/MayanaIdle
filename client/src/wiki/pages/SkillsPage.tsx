@@ -13,6 +13,7 @@ import { WIKI_CLASS_ORDER } from '../data/classGuide';
 import { rageCostText, usesRageCost } from '../../models/skillTooltipText';
 import { usesRage } from '../../models/rage';
 import { DUAL_STRIKE_DAMAGE_PERCENT, DUAL_WIELD_ATTACK_SPEED_PERCENT } from '../../systems/combat';
+import { sharedStatusGroups } from '../data/statusGroups';
 
 const STAR_LEVELS = [1, 2, 3] as const;
 
@@ -306,7 +307,50 @@ export function SkillsPage() {
           </div>
         );
       })}
+
+      <StatusGroupsSection />
     </div>
+  );
+}
+
+/** 狀態種類：共用同一種狀態的技能／道具（`24-buff-debuff.md` § 24.3） */
+function StatusGroupsSection() {
+  const groups = useMemo(() => sharedStatusGroups(), []);
+  return (
+    <>
+      <h3 style={{ color: 'var(--text-primary)', margin: '32px 0 12px', fontFamily: 'var(--font-display)' }}>
+        狀態種類
+      </h3>
+      <p style={{ color: 'var(--text-secondary)', margin: '0 0 12px', fontSize: 'var(--fs-sm)' }}>
+        同一種狀態同時只會有一個：後施放的覆蓋前者，數值與持續時間都換成後者的（例：強化加速術之後再開加速術，攻速從 +40% 變回 +33%），隊友施放的全隊增益也一樣。
+        暈眩這類控場、流血這類持續傷害例外：效果還在時同類施放不上去。
+        不同種類的狀態可以同時存在；下表以外的技能狀態各自一類，不會互蓋。職業技能的效果為等級 III 的數值。
+      </p>
+      <div className="wiki-table-wrap">
+        <table className="wiki-table">
+          <thead>
+            <tr>
+              <th>狀態種類</th>
+              <th>規則</th>
+              <th>技能／道具</th>
+              <th>來源</th>
+              <th>效果</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.flatMap(g => g.sources.map((s, i) => (
+              <tr key={`${g.target}:${g.category}:${s.name}`} data-status-category={g.category}>
+                {i === 0 && <td rowSpan={g.sources.length}><strong>{g.label}</strong><br />（{g.target === 'self' ? '自身' : '怪物'}）</td>}
+                {i === 0 && <td rowSpan={g.sources.length}>{g.refreshable ? '後施放覆蓋' : '效果中不能再施加'}</td>}
+                <td>{s.name}</td>
+                <td>{s.owner}</td>
+                <td>{s.effect}</td>
+              </tr>
+            )))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 

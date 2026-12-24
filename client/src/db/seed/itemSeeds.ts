@@ -27,6 +27,10 @@ export const ITEM_DEFINITIONS: ItemDefinition[] = [
   { id: 189, name: 'T6 武器兌換箱', shortName: 'T6武器箱', category: 'other', description: '使用後開出 1 件 T6 武器', weight: 1, noSell: true, bound: true, icon: 'items/swap-bag', iconColor: '#EF4444' },
   { id: 190, name: 'T6 防具兌換箱', shortName: 'T6防具箱', category: 'other', description: '使用後開出 1 件 T6 防具', weight: 1, noSell: true, bound: true, icon: 'items/swap-bag', iconColor: '#EF4444' },
   { id: 191, name: 'T6 飾品兌換箱', shortName: 'T6飾品箱', category: 'other', description: '使用後開出 1 件 T6 飾品', weight: 1, noSell: true, bound: true, icon: 'items/swap-bag', iconColor: '#EF4444' },
+  // === 季節活動貨幣（`58-seasonal-event.md` § 58.4） ===
+  { id: 231, name: 'T4 聖誕襪', shortName: 'T4襪', category: 'other', description: '聖誕節活動期間使用可開出禮物，或到冒險者工會兌換 T4 裝備；活動結束後消失', weight: 0, noSell: true, bound: true, icon: 'items/leather-boot', iconColor: '#FACC15' },
+  { id: 232, name: 'T5 聖誕襪', shortName: 'T5襪', category: 'other', description: '聖誕節活動期間使用可開出禮物，或到冒險者工會兌換 T5 裝備；活動結束後消失', weight: 0, noSell: true, bound: true, icon: 'items/leather-boot', iconColor: '#FB923C' },
+  { id: 233, name: 'T6 聖誕襪', shortName: 'T6襪', category: 'other', description: '聖誕節活動期間使用可開出禮物，或到冒險者工會兌換 T6 裝備；活動結束後消失', weight: 0, noSell: true, bound: true, icon: 'items/leather-boot', iconColor: '#EF4444' },
   { id: 176, name: '慎重藥水', category: 'potion', description: '魔攻+8（300秒）', weight: 5, buyPrice: 5000, icon: 'items/bubbling-flask', iconColor: '#A855F7' },
   
   // === 狀態解除道具 ===

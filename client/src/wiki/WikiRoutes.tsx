@@ -16,6 +16,7 @@ import { ItemsPage } from './pages/ItemsPage'
 import { QuestsPage } from './pages/QuestsPage'
 import { TalentsPage } from './pages/TalentsPage'
 import { ArenaPage } from './pages/ArenaPage'
+import { EventsPage } from './pages/EventsPage'
 import { CreditsPage } from './pages/CreditsPage'
 import { StartPage } from './pages/StartPage'
 import { ClassesPage } from './pages/ClassesPage'
@@ -59,6 +60,7 @@ export default function WikiRoutes() {
         <Route path="quests" element={<QuestsPage />} />
         <Route path="talents" element={<TalentsPage />} />
         <Route path="arena" element={<ArenaPage />} />
+        <Route path="events" element={<EventsPage />} />
         {/* 舊路徑：自動腳本改名為自動天賦，外面貼出去的連結不該變成 404 */}
         <Route path="scripts" element={<Navigate to="/wiki/talents" replace />} />
         <Route path="credits" element={<CreditsPage />} />

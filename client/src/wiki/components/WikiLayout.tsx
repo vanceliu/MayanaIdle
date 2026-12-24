@@ -21,6 +21,7 @@ const NAV_ITEMS = [
   { path: '/wiki/quests', label: '任務系統' },
   { path: '/wiki/talents', label: '自動天賦' },
   { path: '/wiki/arena', label: '競技場' },
+  { path: '/wiki/events', label: '活動' },
   { path: '/wiki/credits', label: '素材來源' },
 ];
 

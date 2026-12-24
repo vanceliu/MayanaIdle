@@ -271,6 +271,13 @@ export class MemoryRepository implements GameRepository {
     await this.db.accountMailKeys.add({ userId, key, sentAt: Date.now() });
   }
 
+  async listPendingAccountMail(userId: number) {
+    return this.db.pendingAccountMail.rows().filter(r => r.userId === userId);
+  }
+  async deletePendingAccountMail(ids: number[]) {
+    await this.db.pendingAccountMail.bulkDelete(ids);
+  }
+
   async setMailPurgeVersion(characterId: number, version: string) {
     localStorage.setItem(mailPurgeStorageKey(characterId), version);
   }

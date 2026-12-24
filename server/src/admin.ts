@@ -11,7 +11,10 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Character } from '../../client/src/models/character';
-import type { Mail } from '../../client/src/models/mailbox';
+import type { Mail, MailItem, PendingAccountMail } from '../../client/src/models/mailbox';
+import { ITEM_DEFINITIONS } from '../../client/src/db/seed';
+import { getItemById } from '../../client/src/models/items';
+import { deliverPendingAccountMail } from '../../client/src/systems/mailbox';
 import { normalizeStatistics } from '../../client/src/models/statistics';
 import { CLASS_NAMES_ZH } from '../../client/src/models/character';
 import { LEADERBOARD_LABELS, type LeaderboardField } from '../../client/src/services/leaderboardService';
@@ -24,7 +27,7 @@ import type { EquipmentInstance } from '../../client/src/models/equipment';
 import type { AuctionListing } from '../../client/src/models/auction';
 import type { WarehouseEntry } from '../../client/src/db/rowTypes';
 import { listingFromRow } from './db/auctionStorage';
-import { normalizeTalentSlotRecord, type TalentSlotRecord } from '../../client/src/models/talent';
+import { normalizeTalentSlotRecord, type TalentSlotRecord, type TalentSlotTier } from '../../client/src/models/talent';
 import { DEFAULT_TEMPLATE_ID } from '../../client/src/models/scriptTemplate';
 import { resolveEquipment } from '../../client/src/systems/templateSync';
 import { randomBytes } from 'node:crypto';
@@ -96,6 +99,40 @@ export class AdminError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+/** 信箱補償的發送對象（`52-mailbox.md` § 52.2.6）：角色兩種寄信、帳號兩種登記待寄 */
+const MAIL_TARGET_KINDS = ['all', 'allAccounts', 'account', 'character'] as const;
+type MailTargetKind = typeof MAIL_TARGET_KINDS[number];
+
+/** 發送歷史一筆（`admin_mail_log.data`）；`sent` 為寄出封數（角色）或登記帳號數（帳號） */
+interface AdminMailLogData {
+  sourceKey: string;
+  title: string;
+  target: { kind: MailTargetKind; id: number | null; label: string };
+  items: MailItem[];
+  sent: number;
+  targets: number;
+}
+
+/** 附件：道具（存在的 itemId、數量為正整數）或天賦格（T1~T4），至少一個 */
+export function parseMailItems(raw: unknown): MailItem[] {
+  if (!Array.isArray(raw) || raw.length === 0) throw new AdminError(400, '至少要有一個附件');
+  return raw.map((r: { type?: unknown; itemId?: unknown; amount?: unknown; slotTier?: unknown }) => {
+    if (r?.type === 'talent_slot') {
+      const tier = Number(r.slotTier);
+      if (![1, 2, 3, 4].includes(tier)) throw new AdminError(400, '天賦格階級只能是 1~4');
+      return { type: 'talent_slot', slotTier: tier as TalentSlotTier };
+    }
+    if (r?.type === 'item') {
+      const itemId = Number(r.itemId);
+      const amount = Number(r.amount);
+      if (!getItemById(itemId)) throw new AdminError(400, '道具不存在');
+      if (!Number.isInteger(amount) || amount < 1) throw new AdminError(400, '數量必須是 1 以上的整數');
+      return { type: 'item', itemId, amount };
+    }
+    throw new AdminError(400, '附件類型只能是道具或天賦格');
+  });
 }
 
 function json(res: ServerResponse, status: number, body: unknown): void {
@@ -425,37 +462,105 @@ function buildRoutes(deps: AdminDeps): Record<string, (ctx: Ctx) => Promise<void
       });
     },
 
-    // ---------- 信箱補償（`52-mailbox.md`） ----------
+    // ---------- 信箱補償（`52-mailbox.md` § 52.2.6） ----------
+    '/admin/api/items': async ({ res }) => {
+      json(res, 200, { items: ITEM_DEFINITIONS.map(i => ({ id: i.id, name: i.name, category: i.category })) });
+    },
+
+    '/admin/api/mail-history': async ({ res }) => {
+      const rows = db.prepare('SELECT id, created_at, data FROM admin_mail_log ORDER BY id DESC').all() as { id: number; created_at: number; data: string }[];
+      json(res, 200, { entries: rows.map(r => ({ id: r.id, createdAt: r.created_at, ...(JSON.parse(r.data) as AdminMailLogData) })) });
+    },
+
     '/admin/api/send-mail': async ({ req, res }) => {
       const body = await readBody(req);
       const title = String(body.title ?? '').trim();
       const sourceKey = String(body.sourceKey ?? '').trim();
-      const tier = Number(body.slotTier ?? 1);
       if (!title) throw new AdminError(400, '標題不可為空');
-      if (!sourceKey) throw new AdminError(400, 'sourceKey 不可為空');
-      if (![1, 2, 3, 4].includes(tier)) throw new AdminError(400, '天賦格階級只能是 1~4');
-      const targets: number[] = body.characterId
-        ? [Number(body.characterId)]
-        : (db.prepare('SELECT id FROM characters').all() as { id: number }[]).map(r => r.id);
-      if (targets.length === 0) throw new AdminError(404, '沒有可發送的角色');
+      if (!sourceKey) throw new AdminError(400, '補償代號不可為空');
+      const items = parseMailItems(body.items);
+      const target = (body.target ?? {}) as { kind?: unknown; id?: unknown };
+      const kind = target.kind as MailTargetKind;
+      if (!MAIL_TARGET_KINDS.includes(kind)) throw new AdminError(400, '發送對象不正確');
+      const gate = writeGateOf(db);
+      const now = Date.now();
+      let sent: number;
+      let targets: number;
+      let label: string;
 
-      // `sourceKey` 對 `characterId` 唯一，重複發放靠它擋（§ 52.7）
-      const stmt = db.prepare('INSERT OR IGNORE INTO mailbox (character_id, source_key, data) VALUES (?, ?, ?)');
-      const sent = await writeGateOf(db).atomic(() => {
-        let count = 0;
-        for (const characterId of targets) {
-          const mail: Mail = { characterId, sourceKey, title, items: [{ type: 'talent_slot', slotTier: tier as 1 | 2 | 3 | 4 }], createdAt: Date.now(), claimedAt: null };
-          const { changes } = stmt.run(characterId, sourceKey, JSON.stringify({ ...mail, id: undefined }));
-          count += Number(changes);
+      if (kind === 'all' || kind === 'character') {
+        let ids: number[];
+        if (kind === 'character') {
+          const { row, char } = characterRow(Number(target.id));
+          ids = [row.id];
+          label = `${char.name}（#${row.id}）`;
+        } else {
+          ids = (db.prepare('SELECT id FROM characters ORDER BY id').all() as { id: number }[]).map(r => r.id);
+          label = '全部角色';
         }
-        return count;
-      });
-      // 在線的收件者要立刻看到信：refresh 會經 patch 鏡像回 client
-      for (const session of server.sessions) {
-        const id = session.game.getState().character?.id;
-        if (id && targets.includes(id)) void session.mailbox.getState().refresh();
+        if (ids.length === 0) throw new AdminError(404, '沒有可發送的角色');
+        // 寄送紀錄記在角色的 `sentMailKeys`，與寄信同一個交易（§ 52.2.4.2）
+        const read = db.prepare('SELECT data FROM characters WHERE id = ?');
+        const write = db.prepare('UPDATE characters SET data = ? WHERE id = ?');
+        const insert = db.prepare('INSERT OR IGNORE INTO mailbox (character_id, source_key, data) VALUES (?, ?, ?)');
+        sent = await gate.atomic(() => {
+          let count = 0;
+          for (const characterId of ids) {
+            const char = JSON.parse((read.get(characterId) as { data: string }).data) as Character;
+            if (char.sentMailKeys?.[sourceKey]) continue;
+            const mail: Mail = { characterId, sourceKey, title, items, createdAt: now, claimedAt: null };
+            count += Number(insert.run(characterId, sourceKey, JSON.stringify(mail)).changes);
+            write.run(JSON.stringify({ ...char, sentMailKeys: { ...char.sentMailKeys, [sourceKey]: true } }), characterId);
+          }
+          return count;
+        });
+        targets = ids.length;
+        // 在線的收件者要立刻看到信：refresh 會經 patch 鏡像回 client
+        for (const session of server.sessions) {
+          const id = session.game.getState().character?.id;
+          if (id && ids.includes(id)) void session.mailbox.getState().refresh();
+        }
+      } else {
+        let userIds: number[];
+        if (kind === 'account') {
+          const user = auth.listUsers().find(u => u.id === Number(target.id));
+          if (!user) throw new AdminError(404, '帳號不存在');
+          userIds = [user.id];
+          label = user.username;
+        } else {
+          userIds = auth.listUsers().map(u => u.id);
+          label = '全部帳號';
+        }
+        if (userIds.length === 0) throw new AdminError(404, '沒有可發送的帳號');
+        // 寄送紀錄記在帳號（`admin_account_mail_keys`，換季清空），與登記待寄同一個交易
+        const hasKey = db.prepare('SELECT 1 AS hit FROM admin_account_mail_keys WHERE user_id = ? AND key = ?');
+        const addKey = db.prepare('INSERT INTO admin_account_mail_keys (user_id, key, sent_at) VALUES (?, ?, ?)');
+        const addPending = db.prepare('INSERT OR IGNORE INTO pending_account_mail (user_id, source_key, data) VALUES (?, ?, ?)');
+        const registered: number[] = await gate.atomic(() => {
+          const out: number[] = [];
+          for (const userId of userIds) {
+            if (hasKey.get(userId, sourceKey)) continue;
+            const pending: PendingAccountMail = { userId, sourceKey, title, items, createdAt: now };
+            addPending.run(userId, sourceKey, JSON.stringify(pending));
+            addKey.run(userId, sourceKey, now);
+            out.push(userId);
+          }
+          return out;
+        });
+        sent = registered.length;
+        targets = userIds.length;
+        // 帳號在線時直接寄給目前的角色
+        for (const session of server.sessions) {
+          const character = session.game.getState().character;
+          if (!character?.id || !registered.includes(character.userId)) continue;
+          await deliverPendingAccountMail(character.id, session.repo);
+          void session.mailbox.getState().refresh();
+        }
       }
-      json(res, 200, { ok: true, sent, targets: targets.length });
+
+      const entry: AdminMailLogData = { sourceKey, title, target: { kind, id: kind === 'account' || kind === 'character' ? Number(target.id) : null, label }, items, sent, targets };
+      await gate.atomic(() => db.prepare('INSERT INTO admin_mail_log (created_at, data) VALUES (?, ?)').run(now, JSON.stringify(entry)));
+      json(res, 200, { ok: true, kind, sent, targets });
     },
 
     // ---------- 備份 ----------

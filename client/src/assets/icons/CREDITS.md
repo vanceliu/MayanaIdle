@@ -87,6 +87,7 @@
 | bubbling-flask.svg | Lorc | https://game-icons.net/1x1/lorc/bubbling-flask.html |
 | clay-brick.svg | Lorc | https://game-icons.net/1x1/lorc/clay-brick.html |
 | cut-diamond.svg | Lorc | https://game-icons.net/1x1/lorc/cut-diamond.html |
+| leather-boot.svg | Lorc | https://game-icons.net/1x1/lorc/leather-boot.html |
 | gem-pendant.svg | Lorc | https://game-icons.net/1x1/lorc/gem-pendant.html |
 | hourglass.svg | Lorc | https://game-icons.net/1x1/lorc/hourglass.html |
 | millenium-key.svg | Delapouite | https://game-icons.net/1x1/delapouite/millenium-key.html |

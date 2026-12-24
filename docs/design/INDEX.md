@@ -174,6 +174,7 @@
 | 起始畫面改版資訊（只留最新 5 版） | `52-mailbox.md` § 52.6 | 版面見 `19-account-character.md` § 19.3 |
 | **補償的版本範圍（單版／到某版之前／全版本）** | `52-mailbox.md` | § 52.2.4 |
 | **帳號獎勵（每帳號一次；Season 1 回流獎勵）** | `52-mailbox.md` | § 52.2.5 |
+| **管理介面信箱補償（道具／天賦格附件、全部角色／全部帳號／指定帳號／指定角色、帳號待寄、發送歷史）** | `52-mailbox.md` § 52.2.6、`97-selfhosted-server.md` § 97.8 | — |
 | **補償寄送紀錄記在角色身上** | `52-mailbox.md` | § 52.2.4.2 |
 | **新增補償前必須先問使用者範圍** | `52-mailbox.md` | § 52.2.4.3 |
 | **防重複發放看角色身上的計數，不看信箱** | `52-mailbox.md` | § 52.2.3 |
@@ -242,6 +243,13 @@
 | **競技場（T4～T6 開放、T7 未開放：段位入場費、波次、一般怪池、票券場、結算、排行榜）** | `55-arena.md` | 全文 |
 | **競技場票券場重置時刻（固定 UTC+8）** | `55-arena.md` | § 55.4 |
 | 任務追蹤視窗／進行中任務取消 | `36-quest-system.md` | § 36.10.3 |
+| **季節活動（通用框架、活動期間、冒險者工會活動分頁）** | `58-seasonal-event.md` | 全文 |
+| **季節活動每日掉落目標（00:00 重抽、每階一圖 2～3 隻怪、不吃掉寶倍率、組隊各自判定）** | `58-seasonal-event.md` | § 58.3 |
+| **季節活動貨幣（聖誕襪：佔格、重量 0、綁角色、活動結束移除）** | `58-seasonal-event.md` | § 58.4 |
+| **季節活動兌換（10 個換裝備、30 個換武器，比照一般怪掉落）** | `58-seasonal-event.md` | § 58.5 |
+| **任務追蹤的活動列（預設顯示、取消追蹤存 localStorage）** | `58-seasonal-event.md` | § 58.6 |
+| **季節活動開禮物（使用 1 個貨幣、類別權重、聖誕襪禮物表、背包機率視窗）** | `58-seasonal-event.md` | § 58.8 |
+| **Wiki 活動頁（`/wiki/events`）** | `43-wiki-system.md` | § 4.12.2 |
 | 角色統計數據（成就計數） | `37-statistics.md` | 全文 |
 | 刪除角色 / 清除線上紀錄 | `37-statistics.md` § 37.4.9、`45-legacy-archive.md` § 45.4.1 | — |
 | 地圖控制系統（俯瞰視角/移動/紅點生成/環境主題） | `38-map-control.md` | 全文，地形 catalog 見 § 38.4 |
@@ -285,6 +293,7 @@
 | **Wiki 職業頁（總覽、職業特性、可用武器）** | `43-wiki-system.md` | § 4.0.1 |
 | **Wiki 詳細頁返回連結（站內返回上一頁／直接開啟連列表）** | `43-wiki-system.md` | § 4 |
 | **Wiki 鐵匠鋪（一般／獨特製作切換、獨特配方表）** | `43-wiki-system.md` | § 4.7 |
+| **Wiki 技能頁狀態種類（同 category 互蓋的技能／道具）** | `43-wiki-system.md` § 4.6、`24-buff-debuff.md` § 24.3.1 | — |
 | 城鎮面板 UI 規範 | `34-ui-guidelines.md` | 全文 |
 | **商店／倉庫清單列（名稱＋hover tooltip／窄版折行）** | `34-ui-guidelines.md` | § 34.1「清單列」 |
 | **各介面的裝備詳情元件（含鐵匠鋪拆解 hover）** | `34-ui-guidelines.md` | § 34.2「使用場景」 |
@@ -383,6 +392,7 @@
 21-combat-formula.md                 22-basic-magic.md / 23-class-magic.md
        ↕                                                        ↕
 24-buff-debuff.md § 24.4.1 ←→ 25-monster-system.md § 25.8~25.9
+24-buff-debuff.md § 24.3.1 ←→ 43-wiki-system.md § 4.6（狀態種類）←→ 22-basic-magic.md / 23-class-magic.md / 56-star-chart.md § 56.5
 25-monster-system.md § 25.11 ←→ 48-vfx.md § 48.7a ←→ 51-auto-talent.md § 51.4.6
 25-monster-system.md § 25.8（攻擊型別）←→ 48-vfx.md § 48.6.5 ←→ 42-element-system.md § 42.4
 25-monster-system.md § 25.2.1（球大小）←→ 03-combat.md § 3.6.1（目標環）/ 48-vfx.md § 48.7a（詠唱條）
@@ -442,6 +452,7 @@
 37-statistics.md § 37.4 ←→ 97-selfhosted-server.md § 97.4
 45-legacy-archive.md ←→ 56-star-chart.md § 56.8（觸發：大改版清檔）／§ 56.2（盤面封存）
        ↕      ←→ 18-data-schema.md § 18.12（seasonId、legacy 表）／17-mvp-priority.md（換季）
+45-legacy-archive.md § 45.1（清空範圍）←→ 57-auction.md § 57.9（拍賣掛單）／52-mailbox.md § 52.2.6（管理介面補償紀錄）
 
 【自架私服】
 97-selfhosted-server.md
@@ -595,6 +606,7 @@
 52-mailbox.md
   ←→ 57-auction.md § 57.5
   ←→ 30-items.md § 30.4b / 45-legacy-archive.md § 45.1 / 18-data-schema.md § 18.12（§ 52.2.5 帳號獎勵、幸運藥水、account_mail_keys）
+  ←→ 97-selfhosted-server.md § 97.8 / 18-data-schema.md § 18.12（§ 52.2.6 管理介面補償、pending_account_mail、admin_account_mail_keys、admin_mail_log；換季清空見 45-legacy-archive.md § 45.1）
   ←→ 19-account-character.md § 19.3（§ 52.6 起始畫面改版資訊）
   ←→ 43-wiki-system.md § 4.15（§ 52.6 精簡版 ↔ Wiki 改版資訊，每次發版兩邊都寫）
   ←→ 51-auto-talent.md § 51.3.3~51.3.4
@@ -620,6 +632,18 @@
   ←→ 35-inventory-constraints.md § 35.3.1
   ←  07-affix.md / 07-affix-tier7.md（詞綴篩選）
   ←→ 34-ui-guidelines.md § 34.15（分組選單）
+
+【季節活動】
+58-seasonal-event.md
+  ←→ 13-town.md § 13.10 / 36-quest-system.md § 36.10.1 / § 36.10.3
+  ←→ 30-items.md § 30.5（貨幣道具）
+  ←  13-town.md § 13.4（禮物的雜貨店品項）/ 46-sigil.md（禮物印記）
+  ←  27-drop-table.md § 27.1 / § 27.3（候選地圖階級）
+  ←  27-drop-table.md § 27.1（兌換比照一般怪掉落）/ 07-affix.md § 7.7 / 06-equipment.md § 6.7
+  ←  55-arena.md § 55.1（兌換的詞綴區域等級）
+  ←  35-inventory-constraints.md § 35.3.1 / 55-arena.md § 55.8（綁角色）
+  ←→ 35-inventory-constraints.md § 35.5.5（機率查詢）
+  ←→ 43-wiki-system.md § 4.12.2（Wiki 活動頁）
 
 【試驗場】
 50-training-ground.md

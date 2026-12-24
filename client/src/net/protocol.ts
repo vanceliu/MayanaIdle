@@ -205,7 +205,7 @@ export const ACTION_ALLOWLIST: Record<ActionStore, ReadonlySet<string>> = {
     'acceptAdventurerQuest', 'abandonAdventurerQuest', 'completeAdventurerQuest',
     'rerollQuestBoard', 'ensureQuestBoardForTown', 'acceptCraftQuest', 'abandonCraftQuest',
     'ensureBountyBoards', 'signBounty', 'abandonBounty', 'setBountyCompare',
-    'buyShopEquipment', 'craftEquipment', 'craftUniqueEquipment', 'dismantleEquipment', 'exchangeArenaBox', 'openArenaBox', 'applyAbilityCrystal', 'attachEquipment', 'applySigil', 'exchangeSigils', 'claimStarterGear', 'enhanceStarterGear', 'enhanceWithScroll',
+    'buyShopEquipment', 'craftEquipment', 'craftUniqueEquipment', 'dismantleEquipment', 'exchangeArenaBox', 'openArenaBox', 'exchangeEventReward', 'openEventGift', 'applyAbilityCrystal', 'attachEquipment', 'applySigil', 'exchangeSigils', 'claimStarterGear', 'enhanceStarterGear', 'enhanceWithScroll',
     'restAtInn', 'learnBasicMagic', 'craftSpellbook', 'consumeTrainingItems',
     'applyStarChart',
     'setAfterCombatThreshold',

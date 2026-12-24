@@ -713,6 +713,11 @@ const BRANCH_LINES: Record<'default' | 'warrior', { id: string; name: string }[]
   default: [{ id: 'branch', name: '分支' }],
   warrior: [{ id: 'branch', name: '智力分支' }, { id: 'rage', name: '怒氣分支' }],
 };
+/** 技能強化／分支效果的名稱（說明文字「：」前段，例：`冰之風暴`）；沒有說明回傳 undefined */
+export function starExtensionTitle(skillId: string, node: 'boost' | 'branch' | 'rage'): string | undefined {
+  const text = SKILL_EXTENSIONS[skillId]?.[{ boost: 0, branch: 1, rage: 2 }[node]];
+  return text ? text.split('：')[0] : undefined;
+}
 /** 逐招改名的分支線（技能 id → 線 id → 名稱）；節點 id 不變 */
 const BRANCH_LINE_NAMES: Record<string, Record<string, string>> = {
   whirlwind: { rage: '血量分支' },

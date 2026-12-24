@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>信箱補償 Demo — MayanaIdle</title>
+<!--
+  管理介面「信箱補償」分頁發送道具（`97-selfhosted-server.md` § 97.8、`52-mailbox.md` § 52.3）。
+  樣式取自 `server/src/adminPage.ts`；道具清單為 seed 的全部道具，角色為假資料，發送只顯示會送出的內容。
+
+  用 Vite dev server 開：`npm run dev` 後開
+  http://localhost:5173/MayanaIdle/demo/admin-mail.html
+-->
+</head>
+<body>
+<h1>Demo 伺服器 管理介面</h1>
+<div class="sub">信箱補償 demo · 發送道具（可多項、指定數量）、對象可選帳號或角色</div>
+<div id="app"></div>
+<script type="module" src="./adminMailDemo.ts"></script>
+</body>
+</html>

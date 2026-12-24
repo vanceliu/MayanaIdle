@@ -39,6 +39,7 @@ const ROMAN = ['I', 'II', 'III'];
 /** 改版資訊列表，新版本加在最前面（`43-wiki-system.md` § 4.15） */
 interface ChangeLog { version: string; category: string; summary: string }
 const CHANGE_LOGS: ChangeLog[] = [
+  { version: '1.0.8', category: 'Season 2', summary: '聖誕節活動（12/24～12/31 12:59）：每天指定地圖的怪物掉 T4～T6 聖誕襪，10 個換同階裝備、30 個換同階武器，背包使用可開禮物；Wiki 新增活動頁、技能頁新增狀態種類' },
   { version: '1.0.7', category: 'Season 2', summary: '星盤旋風斬怒氣分支改為血量分支：每下對範圍內每隻造成當下 HP 5.5% 的傷害（滿血時最高；必定命中、不爆擊、無視防禦減傷），持續改回 5 秒、怒氣消耗改回 30' },
   { version: '1.0.6', category: 'Season 2', summary: '星盤旋風斬怒氣分支怒氣消耗 30 → 15、5 下改在 4 秒內打完、命中不再獲得怒氣，狂戰（星座）受到傷害 +8% → +5%，貪婪之星攻擊力、魔法攻擊 −12% → −8%' },
   { version: '1.0.5', category: 'Season 2', summary: '戰士詞綴「怒氣跑速」改為怒氣過半起越滿越快、Wiki 獨特材料與 Boss 素材的掉落列出出沒地圖、Wiki 地圖頁註明 Boss 與獨特魔物的出現方式與機率、改版資訊每一版都可以點進去看詳細內容' },
@@ -323,6 +324,24 @@ function v107Sections(): ChangeSection[] {
   ];
 }
 
+/** 1.0.7 → 1.0.8 */
+function v108Sections(): ChangeSection[] {
+  return [
+    { title: '聖誕節活動', see: [['/wiki/events', '活動'], ['/wiki/quests', '任務系統']], items: [
+      '新增「聖誕節活動」：2026/12/24 00:00 ～ 12/31 12:59（UTC+8），活動期間冒險者工會多一個活動分頁',
+      '每天 00:00 從 T4、T5、T6 的地圖各抽一張、各 2～3 隻怪；擊殺 10% 掉 1 隻同階聖誕襪（不吃掉寶率、Pressure、幸運藥水；組隊時每人各自判定）',
+      '兌換：10 隻換同階裝備（防具、副手、腰帶、飾品隨機一件）、30 隻換同階武器，產生方式同該階一般怪掉落，次數不限',
+      '開禮物：背包點聖誕襪兩下消耗 1 隻，開出金幣、藥水、特殊藥水、強化卷軸或印記其中一項；背包「機率」按鈕再點聖誕襪可看各項機率',
+      '聖誕襪佔背包格、重量 0，不可交易、拍賣、存倉、販售；活動結束後從背包移除',
+      '任務追蹤：活動期間顯示 [活動] 列（今日地圖、指定怪、聖誕襪持有數），可取消追蹤',
+    ] },
+    { title: 'Wiki', see: [['/wiki/events', '活動'], ['/wiki/skills', '技能']], items: [
+      '新增「活動」頁：活動期間、今日掉落、可能抽到的地圖、兌換表、禮物機率、活動時程',
+      '技能頁新增「狀態種類」：列出同類會互相覆蓋的技能與道具（加速術與綠色藥水、各種減速、魔法盔甲與鋼鐵護盾、裂傷斬與爆擊撕裂的流血等）',
+    ] },
+  ];
+}
+
 function ChangeSectionList({ sections }: { sections: ChangeSection[] }) {
   return (
     <>
@@ -371,6 +390,7 @@ const CHANGE_LOG_DETAILS: Record<string, () => ReactNode> = {
   '1.0.5': () => <VersionChangesPage version="1.0.5" previous="1.0.4" sections={v105Sections()} />,
   '1.0.6': () => <VersionChangesPage version="1.0.6" previous="1.0.5" sections={v106Sections()} />,
   '1.0.7': () => <VersionChangesPage version="1.0.7" previous="1.0.6" sections={v107Sections()} />,
+  '1.0.8': () => <VersionChangesPage version="1.0.8" previous="1.0.7" sections={v108Sections()} />,
 };
 
 /** 舊網址 → 版本號 */

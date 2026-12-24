@@ -1,6 +1,6 @@
 /**
  * 系統信箱的發放與領取（`52-mailbox.md`）。
- * 天賦格、補償、帳號獎勵、拍賣場交付（道具／金幣／裝備）；里程碑不做（§ 52.0）。
+ * 天賦格、補償、帳號獎勵、管理介面寄給帳號的信、拍賣場交付（道具／金幣／裝備）；里程碑不做（§ 52.0）。
  */
 import type { GameRepository } from '../db/repository';
 import type { Character } from '../models/character';
@@ -144,6 +144,30 @@ export async function syncAccountRewards(
     })), repo);
     if (fresh.length > 0) await repo.bulkAddMail(fresh);
     for (const r of due) await repo.addAccountMailKey(character.userId, r.id);
+    return fresh.length;
+  });
+}
+
+/**
+ * 寄出管理介面寄給帳號的待寄信（§ 52.2.6）到這隻角色。回傳新寄的封數。
+ * 寄信與刪除待寄同一個交易；角色信箱已有同 `sourceKey` 的信時只刪待寄。
+ */
+export async function deliverPendingAccountMail(characterId: number, repo: GameRepository = defaultSession.repo): Promise<number> {
+  const character = await repo.getCharacter(characterId);
+  if (!character) return 0;
+  return repo.transaction(async () => {
+    const pending = await repo.listPendingAccountMail(character.userId);
+    if (pending.length === 0) return 0;
+    const fresh = await withoutExistingKeys(characterId, pending.map(p => ({
+      characterId,
+      sourceKey: p.sourceKey,
+      title: p.title,
+      items: p.items,
+      createdAt: Date.now(),
+      claimedAt: null,
+    })), repo);
+    if (fresh.length > 0) await repo.bulkAddMail(fresh);
+    await repo.deletePendingAccountMail(pending.map(p => p.id!));
     return fresh.length;
   });
 }

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { openDatabase, migrate, LATEST_SCHEMA_VERSION } from '../db/sqlite';
 import {
   CURRENT_SEASON, LEGACY_RESET_TABLES, LEGACY_RESET_VERSION, SEASON2_RESET_VERSION,
-  backupBeforeLegacyReset, needsResetBackup,
+  archiveAndResetSeason, backupBeforeLegacyReset, needsResetBackup,
 } from '../db/legacyReset';
 import SEASON1_STAR_BOARD from '../db/starBoards/season1.json';
 import { SqliteRepository } from '../db/sqliteRepository';
@@ -185,5 +185,26 @@ describe('1.0.0 換季（`45-legacy-archive.md` § 45.1、§ 45.2）', () => {
     expect(needsResetBackup(LEGACY_RESET_VERSION - 1, LEGACY_RESET_VERSION)).toBe(true);
     expect(needsResetBackup(LEGACY_RESET_VERSION, BEFORE_SEASON2)).toBe(false);
     expect(needsResetBackup(SEASON2_RESET_VERSION, LATEST_SCHEMA_VERSION)).toBe(false);
+  });
+});
+
+describe('下一次換季（現行 schema）', () => {
+  it('拍賣掛單、管理介面補償的待寄、帳號寄送紀錄、發送歷史清空；帳號獎勵寄送紀錄保留', () => {
+    const db = openDatabase(':memory:');
+    migrate(db);
+    const run = (sql: string, ...args: (string | number)[]) => db.prepare(sql).run(...args);
+    run("INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'alice', 'x', 0)");
+    run('INSERT INTO pending_account_mail (user_id, source_key, data) VALUES (1, ?, ?)', 'comp', '{}');
+    run('INSERT INTO admin_account_mail_keys (user_id, key, sent_at) VALUES (1, ?, 0)', 'comp');
+    run('INSERT INTO admin_mail_log (created_at, data) VALUES (0, ?)', '{}');
+    run("INSERT INTO characters (id, user_id, uuid, name_key, data) VALUES (10, 1, 'u10', 'alpha', ?)", JSON.stringify({ name: 'Alpha', className: 'knight', level: 50 }));
+    run("INSERT INTO auction_listings (seller_character_id, seller_name, kind, item_id, amount, price_kind, price_gold, created_at) VALUES (10, 'Alpha', 'item', 1, 3, 'gold', 500, 0)");
+    run('INSERT INTO account_mail_keys (user_id, key, sent_at) VALUES (1, ?, 0)', 'season1-return');
+
+    archiveAndResetSeason(db, { dataVersion: LATEST_SCHEMA_VERSION, season: CURRENT_SEASON, tables: LEGACY_RESET_TABLES });
+
+    const count = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    for (const table of ['auction_listings', 'pending_account_mail', 'admin_account_mail_keys', 'admin_mail_log']) expect(count(table), table).toBe(0);
+    expect(count('account_mail_keys')).toBe(1);
   });
 });

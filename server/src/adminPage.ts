@@ -193,12 +193,23 @@ h3 .hint { font-size: 12px; font-weight: 400; margin-left: 6px; }
 .talent-off { color: var(--text-dim); margin-left: auto; }
 .talent-settings { margin-top: 8px; font-size: 12px; color: var(--text-secondary); line-height: 1.7; }
 .talent-settings b { color: var(--text-dim); font-weight: 500; margin-right: 6px; }
+.att { display: grid; grid-template-columns: 90px minmax(0, 1fr) 110px auto; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid #262665; }
+.att-pick { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.att-pick select { width: 100%; }
+.att-amt { display: flex; flex-direction: column; gap: 4px; }
+.att-amt input { width: 100%; }
+.mail-summary { margin: 10px 0; padding: 8px 10px; background: var(--bg-inset); border-radius: var(--radius-sm); }
+@media (max-width: 640px) { .att { grid-template-columns: 1fr 1fr; } .att-pick { grid-column: 1 / -1; order: 3; } }
 details { margin-top: 14px; }
 details summary { cursor: pointer; color: var(--text-dim); font-size: 12px; margin-bottom: 6px; }
 `;
 
 const SCRIPT = String.raw`
-const S = { token: localStorage.getItem('mayana.adminToken'), tab: 'status', data: {}, msg: null, err: false, charUser: null };
+const S = { token: localStorage.getItem('mayana.adminToken'), tab: 'status', data: {}, msg: null, err: false, charUser: null, mail: newMailForm() };
+
+/** 信箱補償表單（52-mailbox.md § 52.2.6）：對象 all／allAccounts／account／character，附件為道具或天賦格 */
+function newMailForm() { return { title: '', key: '', mode: 'all', targetId: '', atts: [newAtt()], focus: null }; }
+function newAtt() { return { type: 'item', q: '', cat: '', itemId: null, amount: 1, tier: 1 }; }
 const el = (q) => document.querySelector(q);
 
 async function api(path, body, method) {
@@ -236,6 +247,10 @@ async function load() {
     if (S.tab === 'characters' || S.tab === 'mail') {
       const byUser = S.tab === 'characters' && S.charUser ? '?userId=' + S.charUser.id : '';
       S.data.characters = (await api('characters' + byUser)).characters;
+    }
+    if (S.tab === 'mail') {
+      if (!S.data.items) S.data.items = (await api('items')).items;
+      S.data.mailHistory = (await api('mail-history')).entries;
     }
     if (S.tab === 'config') S.data.config = (await api('config')).keys;
     render();
@@ -317,17 +332,7 @@ function body() {
         '<td>' + esc(c.regionId) + '</td>' +
         '<td><button onclick="doDetail(' + c.id + ')">查看</button></td></tr>').join('') + '</table>';
   }
-  if (S.tab === 'mail') {
-    const list = S.data.characters || [];
-    return '<div class="hint">首版只發天賦格（52-mailbox.md § 52.0：道具與金幣型別不做）。' +
-      '同一個 sourceKey 對同一角色只會發一次。</div>' +
-      '<div class="row"><input id="mtitle" placeholder="信件標題"></div>' +
-      '<div class="row"><input id="mkey" placeholder="sourceKey（例：compensation-2026-09）">' +
-      '<select id="mtier">' + [1, 2, 3, 4].map(t => '<option value="' + t + '">T' + t + ' 天賦格</option>').join('') + '</select>' +
-      '<select id="mtarget"><option value="">全部角色</option>' +
-      list.map(c => '<option value="' + c.id + '">' + esc(c.name) + '（#' + c.id + '）</option>').join('') + '</select>' +
-      '<button onclick="doSendMail()">發送</button></div>';
-  }
+  if (S.tab === 'mail') return mailBody();
   if (S.tab === 'backup') {
     return '<div class="row"><button onclick="doBackup()">建立備份</button>' +
       '<span class="hint">WAL checkpoint 後複製到 server.properties 的 backup-dir，不停服</span></div>' +
@@ -517,6 +522,96 @@ function tipHtml(cell) {
 
 function render() {
   el('#app').innerHTML = view() + (S.msg ? '<div class="msg' + (S.err ? ' err' : '') + '">' + esc(S.msg) + '</div>' : '') + detailModal();
+  if (S.mail.focus) {
+    const input = el('#' + S.mail.focus);
+    S.mail.focus = null;
+    if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+  }
+}
+
+const ITEM_CATEGORY_LABELS = { potion: '藥水', scroll: '卷軸', material: '材料', dungeon: '副本道具', spellbook: '魔法書', other: '其他' };
+const MAIL_TARGETS = [['all', '全部角色'], ['allAccounts', '全部帳號'], ['account', '指定帳號'], ['character', '指定角色']];
+const MAIL_TARGET_HINTS = {
+  all: '目前所有角色各寄一封。',
+  allAccounts: '目前所有帳號各領一次：寄給各帳號下次進遊戲的角色（在線就寄給目前的角色），同帳號其他角色不再發。',
+  account: '整個帳號只領一次：寄給該帳號下次進遊戲的角色（在線就寄給目前的角色），同帳號其他角色不再發。',
+  character: '只寄給這一隻角色。',
+};
+const itemName = (id) => { const i = (S.data.items || []).find(x => x.id === id); return i ? i.name : '#' + id; };
+const attText = (atts) => atts.map(a => a.type === 'talent_slot' ? 'T' + a.slotTier + ' 天賦格' : itemName(a.itemId) + ' ×' + a.amount).join('、');
+
+function mailMatches(a) {
+  const q = a.q.trim().toLowerCase();
+  return (S.data.items || []).filter(i => (!a.cat || i.category === a.cat) && (!q || i.name.toLowerCase().includes(q) || String(i.id) === q));
+}
+
+function mailAttRow(a, k) {
+  const m = S.mail;
+  const typeSel = '<select onchange="setAtt(' + k + ', \'type\', this.value)">' +
+    '<option value="item"' + (a.type === 'item' ? ' selected' : '') + '>道具</option>' +
+    '<option value="talent_slot"' + (a.type === 'talent_slot' ? ' selected' : '') + '>天賦格</option></select>';
+  const remove = '<button class="danger" onclick="removeAtt(' + k + ')"' + (m.atts.length === 1 ? ' disabled' : '') + '>移除</button>';
+  if (a.type === 'talent_slot') {
+    return '<div class="att">' + typeSel + '<div class="att-pick"><select onchange="setAtt(' + k + ', \'tier\', this.value)">' +
+      [1, 2, 3, 4].map(t => '<option value="' + t + '"' + (a.tier === t ? ' selected' : '') + '>T' + t + ' 天賦格</option>').join('') +
+      '</select></div><div class="att-amt"><span class="hint">數量固定 1</span></div>' + remove + '</div>';
+  }
+  const list = mailMatches(a);
+  const total = (S.data.items || []).length;
+  const options = list.map(i => '<option value="' + i.id + '"' + (a.itemId === i.id ? ' selected' : '') + '>' + esc(i.name) + '　#' + i.id + '（' + (ITEM_CATEGORY_LABELS[i.category] || esc(i.category)) + '）</option>').join('');
+  const picked = a.itemId !== null && !list.some(i => i.id === a.itemId)
+    ? '<option value="' + a.itemId + '" selected>' + esc(itemName(a.itemId)) + '　#' + a.itemId + '（不在篩選結果）</option>' : '';
+  return '<div class="att">' + typeSel + '<div class="att-pick">' +
+    '<div class="row" style="margin:0"><select onchange="setAtt(' + k + ', \'cat\', this.value)"><option value="">全部分類</option>' +
+    Object.entries(ITEM_CATEGORY_LABELS).map(([v, l]) => '<option value="' + v + '"' + (a.cat === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' +
+    '<input id="mq' + k + '" style="flex:1;min-width:120px" placeholder="搜尋名稱或 id" value="' + esc(a.q) + '" oninput="setAtt(' + k + ', \'q\', this.value)"></div>' +
+    '<select size="6" onchange="setAtt(' + k + ', \'itemId\', this.value)">' + picked + options + '</select>' +
+    '<span class="hint">符合 ' + list.length + ' / ' + total + ' 項' + (a.itemId !== null ? '，已選：' + esc(itemName(a.itemId)) : '，尚未選擇') + '</span></div>' +
+    '<div class="att-amt"><input type="number" min="1" step="1" value="' + a.amount + '" oninput="setAtt(' + k + ', \'amount\', this.value)"><span class="hint">數量</span></div>' + remove + '</div>';
+}
+
+function mailSummary() {
+  return '附件：' + S.mail.atts.map(a => a.type === 'talent_slot' ? 'T' + a.tier + ' 天賦格' : a.itemId === null ? '（未選道具）' : esc(itemName(a.itemId)) + ' ×' + a.amount).join('、');
+}
+
+function mailTargetSelect() {
+  const m = S.mail;
+  if (m.mode === 'all' || m.mode === 'allAccounts') return '';
+  const users = S.data.users ? S.data.users.users : [];
+  const chars = S.data.characters || [];
+  const list = m.mode === 'account'
+    ? users.map(u => [String(u.id), u.username + '（#' + u.id + '，角色 ' + u.characters + ' 隻）'])
+    : chars.map(c => [String(c.id), c.name + '（#' + c.id + '，帳號 ' + c.username + '）']);
+  return '<select onchange="setMail(\'targetId\', this.value)"><option value="">請選擇</option>' +
+    list.map(([v, l]) => '<option value="' + v + '"' + (m.targetId === v ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
+}
+
+function mailHistory() {
+  const list = S.data.mailHistory || [];
+  if (!list.length) return '<div class="hint">尚無發送紀錄</div>';
+  return '<table><tr><th>時間</th><th>補償代號</th><th>標題</th><th>對象</th><th>附件</th><th>結果</th><th></th></tr>' +
+    list.map(h => '<tr><td>' + new Date(h.createdAt).toLocaleString('zh-TW', { hour12: false }) + '</td><td>' + esc(h.sourceKey) + '</td><td>' + esc(h.title) + '</td>' +
+      '<td>' + esc(h.target.label) + '</td><td>' + esc(attText(h.items)) + '</td>' +
+      '<td>' + (h.target.kind === 'all' || h.target.kind === 'character' ? '寄出 ' + h.sent + ' 封' : '登記 ' + h.sent + ' 個帳號') + '（目標 ' + h.targets + '）</td>' +
+      '<td><button onclick="reuseMail(' + h.id + ')">帶入</button></td></tr>').join('') + '</table>' +
+    '<div class="hint" style="margin-top:6px">「帶入」把這筆的標題、代號、對象、附件填回上方表單；沿用同一代號補發時，已收到的對象自動跳過。</div>';
+}
+
+function mailBody() {
+  const m = S.mail;
+  if (!S.data.items) return '載入中…';
+  return '<div class="hint">同一個補償代號，每個角色（指定帳號、全部帳號時為每個帳號）只會收到一次；信刪掉也不會重發。' +
+    '一封信可帶多個附件；道具領取時查背包容量，放不下整封擋下（52-mailbox.md § 52.4）。</div>' +
+    '<div class="row" style="margin-top:8px"><input id="mtitle" placeholder="信件標題" style="flex:1;min-width:200px" value="' + esc(m.title) + '" oninput="setMail(\'title\', this.value)"></div>' +
+    '<div class="row"><input id="mkey" placeholder="補償代號（例：compensation-2026-12）" style="flex:1;min-width:200px" value="' + esc(m.key) + '" oninput="setMail(\'key\', this.value)"></div>' +
+    '<div class="row"><span>發送對象</span><select onchange="setMailTarget(this.value)">' +
+    MAIL_TARGETS.map(([v, l]) => '<option value="' + v + '"' + (m.mode === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' +
+    mailTargetSelect() + '<span class="hint">' + MAIL_TARGET_HINTS[m.mode] + '</span></div>' +
+    '<h2>附件</h2>' + m.atts.map(mailAttRow).join('') +
+    '<div class="row" style="margin-top:8px"><button onclick="addAtt()">＋ 新增附件</button></div>' +
+    '<div class="mail-summary" id="msummary">' + mailSummary() + '</div>' +
+    '<button onclick="doSendMail()">發送</button>' +
+    '<h2>過往發送歷史</h2>' + mailHistory();
 }
 
 window.go = (tab) => { S.tab = tab; S.msg = null; S.data.character = null; S.charUser = null; load(); };
@@ -593,13 +688,44 @@ window.pickTalent = (button, i) => {
 window.hideTip = () => { const tip = el('#tip'); if (tip) tip.style.display = 'none'; };
 window.closeDetail = () => { S.data.character = null; render(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.data.character) window.closeDetail(); });
+window.setMail = (key, value) => { S.mail[key] = value; };
+window.setMailTarget = (mode) => { S.mail.mode = mode; S.mail.targetId = ''; render(); };
+window.setAtt = (k, key, value) => {
+  const a = S.mail.atts[k];
+  if (key === 'itemId') a.itemId = Number(value);
+  else if (key === 'amount') a.amount = Math.max(0, Math.floor(Number(value) || 0));
+  else if (key === 'tier') a.tier = Number(value);
+  else a[key] = value;
+  if (key === 'amount') { el('#msummary').innerHTML = mailSummary(); return; }
+  if (key === 'q') S.mail.focus = 'mq' + k;
+  render();
+};
+window.addAtt = () => { S.mail.atts.push(newAtt()); render(); };
+window.removeAtt = (k) => { S.mail.atts.splice(k, 1); render(); };
+window.reuseMail = (id) => {
+  const h = (S.data.mailHistory || []).find(x => x.id === id);
+  if (!h) return;
+  S.mail = {
+    title: h.title, key: h.sourceKey, mode: h.target.kind, targetId: h.target.id === null ? '' : String(h.target.id), focus: null,
+    atts: h.items.map(i => i.type === 'talent_slot' ? Object.assign(newAtt(), { type: 'talent_slot', tier: i.slotTier }) : Object.assign(newAtt(), { itemId: i.itemId, amount: i.amount })),
+  };
+  S.msg = null;
+  render();
+  window.scrollTo(0, 0);
+};
 window.doSendMail = () => guard(async () => {
-  const target = el('#mtarget').value;
+  const m = S.mail;
+  if ((m.mode === 'account' || m.mode === 'character') && !m.targetId) return say('請選擇發送對象', true);
+  if (m.atts.some(a => a.type === 'item' && a.itemId === null)) return say('有附件尚未選擇道具', true);
   const r = await api('send-mail', {
-    title: el('#mtitle').value, sourceKey: el('#mkey').value,
-    slotTier: Number(el('#mtier').value), characterId: target ? Number(target) : null,
+    title: m.title, sourceKey: m.key,
+    target: { kind: m.mode, id: m.targetId ? Number(m.targetId) : null },
+    items: m.atts.map(a => a.type === 'talent_slot' ? { type: 'talent_slot', slotTier: a.tier } : { type: 'item', itemId: a.itemId, amount: a.amount }),
   });
-  say('已發送 ' + r.sent + ' 封（目標 ' + r.targets + ' 個角色，重複的 sourceKey 自動跳過）');
+  S.data.mailHistory = (await api('mail-history')).entries;
+  say(r.kind === 'all' || r.kind === 'character'
+    ? '已發送 ' + r.sent + ' 封（目標 ' + r.targets + ' 個角色，已收過這個代號的自動跳過）'
+    : '已登記 ' + r.sent + ' 個帳號（目標 ' + r.targets + ' 個，已收過這個代號的自動跳過）；在線的帳號已直接寄出');
 });
 window.doBackup = () => guard(async () => { S.data.backup = await api('backup', {}); say('備份完成'); });
 window.doShutdown = () => guard(async () => {

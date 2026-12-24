@@ -16,6 +16,11 @@ import type { BagItem } from '../models/bagItem';
 import { getBagItemAmount } from '../models/bagItem';
 import { getBountyAreaName } from '../models/bounty';
 import { usePartyStore } from '../stores/partyStore';
+import { useEventTrackerStore } from '../stores/eventTrackerStore';
+import { useEventTrackerVisible, useSeasonalEvent } from '../hooks/useSeasonalEvent';
+import { EQUIPMENT_TIER_COLORS } from '../models/equipmentTier';
+import type { EventDailyTarget, SeasonalEventDef } from '../models/seasonalEvent';
+import { EventCurrencyIcon } from './town/SeasonalEventTab';
 
 /**
  * 任務追蹤（§ 36.10.3）
@@ -31,10 +36,12 @@ export function QuestTrackerButton() {
   const isOpen = usePanelWindowStore(s => s.open.quest);
   const toggle = usePanelWindowStore(s => s.toggle);
   const isMobile = useIsMobile();
+  const { event } = useSeasonalEvent();
+  const eventVisible = useEventTrackerVisible(event);
 
   if (!character) return null;
 
-  const totalQuests = adventurerQuests.length + craftQuests.length + bountyContracts.length;
+  const totalQuests = adventurerQuests.length + craftQuests.length + bountyContracts.length + (eventVisible ? 1 : 0);
 
   return (
     <button
@@ -153,6 +160,37 @@ function AdventurerQuestProgress({ quest, bagItems }: { quest: AdventurerQuest; 
   return <>進度：<strong>{quest.currentCount}/{quest.targetCount}</strong></>;
 }
 
+/** 季節活動列（`58-seasonal-event.md` § 58.6）：今日目標與各階貨幣持有數 */
+function SeasonalEventItem({ event, targets, bagItems }: { event: SeasonalEventDef; targets: EventDailyTarget[]; bagItems: BagItem[] }) {
+  const characterId = useGameStore(s => s.character?.id);
+  const setHidden = useEventTrackerStore(s => s.setHidden);
+  return (
+    <div className="quest-tracker-item">
+      <div className="tracker-title">
+        <span className="tracker-source">[活動]</span>
+        {event.name}
+      </div>
+      {targets.map(t => (
+        <div key={t.tier} className="event-tracker-target">
+          <span style={{ color: EQUIPMENT_TIER_COLORS[t.tier] }}>T{t.tier}</span> {getAreaDisplayName(t.areaId)}：{t.monsters.join('、')}
+        </div>
+      ))}
+      <div className="event-tracker-socks">
+        {targets.map(t => (
+          <span key={t.tier} className="event-sock">
+            <EventCurrencyIcon itemId={t.currencyItemId} size={14} />{getBagItemAmount(bagItems, t.currencyItemId)}
+          </span>
+        ))}
+      </div>
+      {characterId != null && (
+        <div className="tracker-actions">
+          <button className="btn-danger tracker-cancel" onClick={() => setHidden(event.id, characterId, true)}>取消追蹤</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** 任務內容（由 `PanelWindows` 包在 FloatingWindow 內渲染） */
 export function QuestTrackerContent() {
   const character = useGameStore(s => s.character);
@@ -163,10 +201,12 @@ export function QuestTrackerContent() {
   const abandonBounty = useGameStore(s => s.abandonBounty);
   const bagItems = useGameStore(s => s.bagItems);
   const bountyPaused = usePartyStore(s => s.party !== null);
+  const { event, targets } = useSeasonalEvent();
+  const eventVisible = useEventTrackerVisible(event);
 
   if (!character) return null;
 
-  const totalQuests = adventurerQuests.length + craftQuests.length + bountyContracts.length;
+  const totalQuests = adventurerQuests.length + craftQuests.length + bountyContracts.length + (eventVisible ? 1 : 0);
 
   return (
     <div className="quest-tracker-content">
@@ -223,6 +263,8 @@ export function QuestTrackerContent() {
           </div>
         </div>
       ))}
+
+      {eventVisible && event && <SeasonalEventItem event={event} targets={targets} bagItems={bagItems} />}
     </div>
   );
 }

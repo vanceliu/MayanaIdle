@@ -63,6 +63,25 @@ describe('World.tick：定時獨特魔物', () => {
     expect(timed(s)).toHaveLength(3);
   });
 
+  it('碎鏡深林 every10min：每個 10 分鐘格界必定出現碎鏡魔君或逆影獵王其中 1 隻，格界之間不出現', async () => {
+    const s = await enter(1, 'Alice', 'shattered-mirror', null);
+    world.tick(gameTime(10, 9, 59, 900));
+    const spawnedAt: number[][] = [];
+    for (const minute of [10, 20, 30, 40, 50]) {
+      world.tick(gameTime(10, minute - 1, 30));
+      const before = timed(s).length;
+      world.tick(gameTime(10, minute, 0, 100));
+      spawnedAt.push(timed(s).slice(before).map(m => m.timedUnique!.templateId));
+    }
+    expect(spawnedAt).toHaveLength(5);
+    for (const ids of spawnedAt) {
+      expect(ids).toHaveLength(1);
+      expect([242, 243]).toContain(ids[0]);
+    }
+    world.tick(gameTime(10, 55));
+    expect(timed(s)).toHaveLength(5);
+  });
+
   it('第一個 tick 只記下時刻，不判定', async () => {
     const s = await enter(1, 'Alice', 'ivory-tower', 3);
     vi.spyOn(Math, 'random').mockReturnValue(0);

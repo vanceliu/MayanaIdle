@@ -30,11 +30,15 @@ export function backupBeforeLegacyReset(db: DatabaseSync, dbPath: string, backup
   return file;
 }
 
-/** 清空的遊玩資料表；`users`、`sessions`、`server_meta`、`schema_version`、`legacy_*`、`ip_allowlist` 保留 */
+/**
+ * 清空的遊玩資料表；`users`、`sessions`、`server_meta`、`schema_version`、`legacy_*`、`ip_allowlist`、`account_mail_keys` 保留。
+ * 清檔時不存在的表跳過（舊季的清檔遷移早於後加的表）
+ */
 export const LEGACY_RESET_TABLES: readonly string[] = [
   'characters', 'equipment_instances', 'character_bag', 'warehouses', 'warehouse_gold',
   'talent_slots', 'mailbox', 'character_prefs', 'bag_layouts', 'talent_bag_layouts', 'mail_purge',
-  'guilds', 'guild_members', 'guild_warehouse_items', 'arena_records',
+  'guilds', 'guild_members', 'guild_warehouse_items', 'arena_records', 'auction_listings',
+  'pending_account_mail', 'admin_account_mail_keys', 'admin_mail_log',
 ];
 
 type Row = Record<string, unknown>;
@@ -151,5 +155,8 @@ export function archiveAndResetSeason(db: DatabaseSync, options: SeasonResetOpti
     db.prepare('INSERT OR REPLACE INTO legacy_star_boards (season, archived_at, payload) VALUES (?, ?, ?)').run(season, now, starBoard);
   }
 
-  for (const table of tables) db.exec(`DELETE FROM ${table}`);
+  const existing = db.prepare("SELECT 1 AS hit FROM sqlite_master WHERE type = 'table' AND name = ?");
+  for (const table of tables) {
+    if (existing.get(table)) db.exec(`DELETE FROM ${table}`);
+  }
 }

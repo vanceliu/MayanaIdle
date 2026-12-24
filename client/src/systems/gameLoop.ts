@@ -79,6 +79,8 @@ export function tickPlayerPre(deltaMs: number, session: Session): void {
     loop.restedTickTimer = 0;
     loop.huntPendingMs = 0;
     if (drained !== gameState.character) session.game.setState({ character: drained });
+    // 活動結束時在線的角色同一週期移除活動貨幣（`58-seasonal-event.md` § 58.4）
+    gameState.purgeExpiredEventItems();
   }
 
   // === HP/MP threshold check ===

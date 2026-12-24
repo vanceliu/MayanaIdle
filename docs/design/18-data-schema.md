@@ -451,7 +451,10 @@ SQLite（WAL）。靜態模板隨程式碼發布，不進資料庫（§ 18.8）�
 | `legacy_archives` | `id` | 遺產快照（`45-legacy-archive.md` § 45.2） |
 | `legacy_star_boards` | `season` | 各季封存的星盤盤面（`45-legacy-archive.md` § 45.2「星盤盤面」） |
 | `account_mail_keys` | (`userId`, `key`) | 帳號獎勵的寄送紀錄、寄出時間（`52-mailbox.md` § 52.2.5）；換季不清 |
-| `auction_listings` | `id` | 拍賣場上架中的物品與標價（`57-auction.md` § 57.9）；上架中的裝備放 `equipment_instances`，`storageType = 'auction'`、`ownerId` 為賣家角色 id；信件中的裝備 `storageType = 'mail'`、`ownerId` 為收件角色 id |
+| `pending_account_mail` | `id`、(`userId`, `sourceKey`) 唯一 | 管理介面寄給帳號、尚未寄出的信（`52-mailbox.md` § 52.2.6）；寄給該帳號下次載入的角色後刪除；換季清空 |
+| `admin_account_mail_keys` | (`userId`, `key`) | 管理介面寄給帳號的寄送紀錄、寄出時間（`52-mailbox.md` § 52.2.6）；換季清空 |
+| `admin_mail_log` | `id` | 管理介面信箱補償的發送歷史（`52-mailbox.md` § 52.2.6）；換季清空 |
+| `auction_listings` | `id` | 拍賣場上架中的物品與標價（`57-auction.md` § 57.9）；上架中的裝備放 `equipment_instances`，`storageType = 'auction'`、`ownerId` 為賣家角色 id；信件中的裝備 `storageType = 'mail'`、`ownerId` 為收件角色 id；換季清空 |
 | `server_meta` | `key` | 世界層級的固定資訊，目前只有 `mode`（單機／開放，`97-selfhosted-server.md` § 97.1） |
 | `schema_version` | — | 遷移版本（`97-selfhosted-server.md` § 97.4） |
 

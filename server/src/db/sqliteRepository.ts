@@ -9,7 +9,7 @@ import type { EquipmentInstance, EquipmentTemplate } from '../../../client/src/m
 import type { MonsterTemplate } from '../../../client/src/models/monster';
 import { normalizeTalentSlotRecord, withConfig, type TalentSlotConfig, type TalentSlotRecord } from '../../../client/src/models/talent';
 import { DEFAULT_TEMPLATE_ID } from '../../../client/src/models/scriptTemplate';
-import type { Mail } from '../../../client/src/models/mailbox';
+import type { Mail, PendingAccountMail } from '../../../client/src/models/mailbox';
 import type { LegacyArchive, LegacyArchiveSummary, LegacyArchiveType } from '../../../client/src/models/legacyArchive';
 import type {
   UserEntry, WarehouseEntry, DropTableEntry, BossDropTableEntry, CharacterBagEntry,
@@ -363,6 +363,15 @@ export class SqliteRepository implements GameRepository {
   async addAccountMailKey(userId: number, key: string) {
     return this.gate.write(() => {
       this.db.prepare('INSERT OR IGNORE INTO account_mail_keys (user_id, key, sent_at) VALUES (?, ?, ?)').run(userId, key, Date.now());
+    });
+  }
+  async listPendingAccountMail(userId: number) {
+    return parseRows<PendingAccountMail>(this.db.prepare('SELECT id, data FROM pending_account_mail WHERE user_id = ? ORDER BY id').all(userId) as Row[]);
+  }
+  async deletePendingAccountMail(ids: number[]) {
+    return this.gate.write(() => {
+      const stmt = this.db.prepare('DELETE FROM pending_account_mail WHERE id = ?');
+      for (const id of ids) stmt.run(id);
     });
   }
   async setMailPurgeVersion(characterId: number, version: string) {

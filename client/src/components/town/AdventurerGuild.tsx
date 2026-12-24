@@ -6,8 +6,10 @@ import { getPointsToNextRank, isDeliverQuestSatisfied } from '../../systems/adve
 import { getItemById } from '../../models/items';
 import { getBagItemAmount } from '../../models/bagItem';
 import { BountyTab } from './BountyTab';
+import { SeasonalEventTab } from './SeasonalEventTab';
+import { useSeasonalEvent } from '../../hooks/useSeasonalEvent';
 
-type GuildTab = 'adventurer' | 'bounty';
+type GuildTab = 'adventurer' | 'bounty' | 'event';
 
 function QuestDescription({ description }: { description: string }) {
   const parts = description.split(/(\*\*[^*]+\*\*)/g);
@@ -191,7 +193,10 @@ export function AdventurerGuild() {
   const questBoardTownId = useGameStore(s => s.questBoardTownId);
   const ensureQuestBoardForTown = useGameStore(s => s.ensureQuestBoardForTown);
   const rerollQuestBoard = useGameStore(s => s.rerollQuestBoard);
-  const [tab, setTab] = useState<GuildTab>('adventurer');
+  const [selectedTab, setTab] = useState<GuildTab>('adventurer');
+  const { event, targets } = useSeasonalEvent();
+  // 活動分頁只在活動期間顯示（`58-seasonal-event.md` § 58.7）
+  const tab: GuildTab = selectedTab === 'event' && !event ? 'adventurer' : selectedTab;
 
   useEffect(() => {
     if (questBoardTownId !== townId) {
@@ -219,9 +224,11 @@ export function AdventurerGuild() {
       <div className="storage-tabs">
         <button className={tab === 'adventurer' ? 'active' : ''} onClick={() => setTab('adventurer')}>冒險任務</button>
         <button className={tab === 'bounty' ? 'active' : ''} onClick={() => setTab('bounty')}>懸賞</button>
+        {event && <button className={tab === 'event' ? 'active' : ''} onClick={() => setTab('event')}>{event.name}</button>}
       </div>
 
       {tab === 'bounty' && <BountyTab townId={townId} townName={TOWN_NAMES[townId]} />}
+      {tab === 'event' && event && <SeasonalEventTab event={event} targets={targets} />}
 
       {tab === 'adventurer' && (
       <>

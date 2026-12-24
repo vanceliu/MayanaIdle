@@ -237,6 +237,32 @@ const MIGRATIONS: ReadonlyArray<{ version: number; up: (db: DatabaseSync) => voi
       `);
     },
   },
+  {
+    /** 管理介面信箱補償（`52-mailbox.md` § 52.2.6）：寄給帳號的待寄信、帳號寄送紀錄、發送歷史；換季清空 */
+    version: SEASON2_RESET_VERSION + 2,
+    up: db => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS pending_account_mail (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL,
+          source_key TEXT NOT NULL,
+          data TEXT NOT NULL,
+          UNIQUE(user_id, source_key)
+        );
+        CREATE TABLE IF NOT EXISTS admin_account_mail_keys (
+          user_id INTEGER NOT NULL,
+          key TEXT NOT NULL,
+          sent_at INTEGER NOT NULL,
+          PRIMARY KEY (user_id, key)
+        );
+        CREATE TABLE IF NOT EXISTS admin_mail_log (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          created_at INTEGER NOT NULL,
+          data TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 /** v12 之前追加傷害的區間：A 5~10、B 5~武器值（上限 ≤ 5 時固定 5） */

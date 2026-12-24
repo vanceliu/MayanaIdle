@@ -88,7 +88,7 @@ function rollGoldAmount(min: number, max: number, takeBetter: boolean): number {
  * 擲出一件裝備掉落。**不寫 DB**：背包滿時這件會被丟棄（`35-inventory-constraints.md` § 35.3.1），
  * 寫入與否由呼叫端判定後交給 `persistDroppedEquipment()`。
  */
-function rollDroppedEquipment(
+export function rollDroppedEquipment(
   template: EquipmentTemplate,
   ownerId: number,
   areaLevel: number,

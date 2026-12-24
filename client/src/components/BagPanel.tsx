@@ -23,6 +23,8 @@ import { useEquipmentTemplates } from '../hooks/useEquipmentTemplates';
 import { getEquipmentInstanceTierColor } from '../models/equipmentTier';
 import { isSigilItemId } from '../models/sigil';
 import { getArenaBox, isArenaTicketItemId } from '../systems/arenaBox';
+import { findEventGiftTable, isEventCurrencyItemId } from '../models/seasonalEvent';
+import { EventGiftRateWindow } from './EventGiftRateWindow';
 import { BagTalentTab } from './BagTalentTab';
 import { BagGrid, rowsForSlots } from './BagGrid';
 import { getShortName } from '../models/bagItem';
@@ -213,6 +215,8 @@ export function BagPanel() {
   // 提示一律走 log：背包版面不因為點了什麼而位移，插一列提示會把整片格子往下推
   /** 機率視窗要看的裝備。由指定目標模式選出來 */
   const [rateTarget, setRateTarget] = useState<EquipmentInstance | null>(null);
+  /** 禮物機率視窗要看的活動貨幣（`58-seasonal-event.md` § 58.8） */
+  const [giftRateItemId, setGiftRateItemId] = useState<number | null>(null);
   const { fx: enhanceFx, play: playEnhanceFx } = useOneShotFx<BagEnhanceFx>();
 
   // 拖曳狀態由 dragStore 統一持有：落點可能在背包外（快捷格／地圖），
@@ -507,6 +511,9 @@ export function BagPanel() {
     } else if (item.itemId != null && getArenaBox(item.itemId)) {
       // 失敗訊息由 store／遠端 action 寫進系統訊息
       void Promise.resolve(useGameStore.getState().openArenaBox(item.itemId)).catch(() => undefined);
+    } else if (item.itemId != null && isEventCurrencyItemId(item.itemId)) {
+      // 季節活動貨幣開禮物（`58-seasonal-event.md` § 58.8）；結果寫進系統訊息
+      void Promise.resolve(useGameStore.getState().openEventGift(item.itemId)).catch(() => undefined);
     } else {
       // 強化卷軸不直接生效，第二下是「進入指定目標模式」（§ 35.5.5）
       enterScrollTargeting(item);
@@ -685,9 +692,15 @@ export function BagPanel() {
 
   /** 這一格在目前的指定目標模式下能不能點。機率查詢與卷軸共用同一組標示 */
   function isTargetable(item: BagGridItem): boolean {
+    if (targeting?.kind === 'rate' && isGiftRateTarget(item)) return true;
     if (!targeting || !item.equipment) return false;
     if (targeting.kind === 'rate') return isEnhanceable(item.equipment);
     return canScrollTarget(targeting.scroll, item.equipment);
+  }
+
+  /** 機率查詢也能指定進行中活動的貨幣（看禮物機率） */
+  function isGiftRateTarget(item?: BagGridItem): boolean {
+    return item?.itemId != null && findEventGiftTable(Date.now(), item.itemId) !== undefined;
   }
 
   /** 取消指定目標。點空白、點不能當目標的東西、Esc 都走這裡 */
@@ -716,6 +729,11 @@ export function BagPanel() {
    */
   function consumeTargetTap(item?: BagGridItem, cell?: Element | null): boolean {
     if (!targeting) return false;
+    if (targeting.kind === 'rate' && isGiftRateTarget(item)) {
+      setTargeting(null);
+      setGiftRateItemId(item!.itemId!);
+      return true;
+    }
     const equipment = item?.equipment;
     // 空格與非裝備都是取消手勢（含「再點一次該卷軸」）
     if (!equipment) {
@@ -780,6 +798,9 @@ export function BagPanel() {
     }
     if (item.itemId != null && getArenaBox(item.itemId)) {
       return <div className="tooltip-hint">{selected ? '再點一次開箱' : '點擊選取'}</div>;
+    }
+    if (item.itemId != null && isEventCurrencyItemId(item.itemId)) {
+      return <div className="tooltip-hint">{selected ? '再點一次開禮物' : '點擊選取'}</div>;
     }
     if (getEnhanceScroll(item.itemId)) {
       return <div className="tooltip-hint">{selected ? '再點一次選擇強化目標' : '點擊選取'}</div>;
@@ -964,6 +985,7 @@ export function BagPanel() {
       )}
 
       {rateTarget && <EnhanceRateWindow item={rateTarget} onClose={() => setRateTarget(null)} />}
+      {giftRateItemId != null && <EventGiftRateWindow itemId={giftRateItemId} onClose={() => setGiftRateItemId(null)} />}
 
       <div className="bag-sigil-dock">
       {drawer && (

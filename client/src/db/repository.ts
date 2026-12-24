@@ -8,7 +8,7 @@ import type { Character } from '../models/character';
 import type { EquipmentInstance, EquipmentTemplate } from '../models/equipment';
 import type { MonsterTemplate } from '../models/monster';
 import type { TalentSlotConfig, TalentSlotRecord } from '../models/talent';
-import type { Mail } from '../models/mailbox';
+import type { Mail, PendingAccountMail } from '../models/mailbox';
 import type {
   UserEntry, WarehouseEntry, DropTableEntry, BossDropTableEntry, CharacterBagEntry,
 } from './rowTypes';
@@ -93,6 +93,9 @@ export interface GameRepository {
   /** 帳號層級信件的寄送紀錄（`52-mailbox.md` § 52.2.5）：已寄過的 key */
   listAccountMailKeys(userId: number): Promise<string[]>;
   addAccountMailKey(userId: number, key: string): Promise<void>;
+  /** 管理介面寄給帳號的待寄信（`52-mailbox.md` § 52.2.6） */
+  listPendingAccountMail(userId: number): Promise<PendingAccountMail[]>;
+  deletePendingAccountMail(ids: number[]): Promise<void>;
   /** 換版清理戳記（`52-mailbox.md` § 52.7.1）；無資料回 null */
   getMailPurgeVersion(characterId: number): Promise<string | null>;
   setMailPurgeVersion(characterId: number, version: string): Promise<void>;

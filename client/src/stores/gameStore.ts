@@ -10,7 +10,7 @@ import { BOSS_DROP_ONLY_TIER, armGuardConflict, isOffhandDefenseType, isWeaponEq
 import type { Skill } from '../models/skill';
 import { rates } from '../core/rates';
 import { settleKillExp } from '../systems/globalRates';
-import { syncTalentSlotGrants, syncCompensations, syncAccountRewards, sendOfflineGoldMail } from '../systems/mailbox';
+import { syncTalentSlotGrants, syncCompensations, syncAccountRewards, deliverPendingAccountMail, sendOfflineGoldMail } from '../systems/mailbox';
 import { addHuntGold, isHunting, settleOfflineGold } from '../systems/offlineGold';
 import { rollTalentSlotDrop } from '../systems/talentDrops';
 import { purgeClaimedMailOnVersionChange } from '../systems/mailbox';
@@ -51,7 +51,8 @@ import { getWeightStatus, getWeightPercent } from '../systems/weight';
  * 進 state 會讓每 300ms 一次的取樣觸發整棵樹重繪。
  */
 const HP_SAMPLE_WINDOW_MS = 10_000;
-import { rollDrops, rollBossDrops, persistDroppedEquipment } from '../systems/drops';
+import { rollDrops, rollBossDrops, persistDroppedEquipment, pickDropTemplate, rollDroppedEquipment } from '../systems/drops';
+import { findEventGiftTable, findEventTarget, getActiveEvent, getEventExchangeAffixLevel, getEventExchangeCandidates, getEventExchanges, isExpiredEventCurrency, rollEventGift } from '../models/seasonalEvent';
 import { getItemById, isBoundItem } from '../models/items';
 import { isBagSlotMap, type BagSlotMap } from '../models/bagLayout';
 import { isSigilItemId } from '../models/sigil';
@@ -557,6 +558,12 @@ export interface GameState {
   exchangeArenaBox: (boxItemId: number) => CraftResult;
   /** 使用兌換箱，開出 1 件裝備（`55-arena.md` § 55.9） */
   openArenaBox: (boxItemId: number) => CraftResult | Promise<CraftResult>;
+  /** 冒險者工會活動分頁：以活動貨幣兌換裝備（`58-seasonal-event.md` § 58.5）。線上模式回 Promise */
+  exchangeEventReward: (exchangeId: string) => CraftResult | Promise<CraftResult>;
+  /** 移除背包裡已到期的活動貨幣（`58-seasonal-event.md` § 58.4） */
+  purgeExpiredEventItems: () => void;
+  /** 背包使用 1 個活動貨幣開禮物（`58-seasonal-event.md` § 58.8） */
+  openEventGift: (itemId: number) => CraftResult;
   /** 鐵匠鋪技能更換（`07-affix-ability.md` § 7S.8）。線上模式回 Promise */
   applyAbilityCrystal: (instanceId: number, crystalType: AbilityType) => CraftResult | Promise<CraftResult>;
   /** 裝備附著（`06-equipment-acquire.md` § 6A.3.2）：目標可在身上或背包，材料取自背包、個人倉庫、帳號倉庫 */
@@ -990,6 +997,7 @@ export function createGameStore(session: Session) {
     get().startPersistentLoop();
     get().initQuestBoard();
     get().ensureBountyBoards();
+    get().purgeExpiredEventItems();
 
     startTalentAndMailboxInit(char.id!, char.level, session);
     const region = getRegion(char.currentRegion);
@@ -3062,6 +3070,92 @@ export function createGameStore(session: Session) {
     return char.id ? session.repo.addEquipment(record).then(finish) : finish(undefined);
   },
 
+  exchangeEventReward: (exchangeId) => {
+    const state = get();
+    const char = state.character;
+    if (!char) return { ok: false, message: '沒有角色' };
+    const event = getActiveEvent(Date.now());
+    if (!event) return { ok: false, message: '活動已結束' };
+    const exchange = typeof exchangeId === 'string' ? getEventExchanges(event).find(e => e.id === exchangeId) : undefined;
+    if (!exchange) return { ok: false, message: '沒有這個兌換項目' };
+    if (getRegion(char.currentRegion)?.type !== 'town') return { ok: false, message: '只能在城鎮的冒險者工會兌換' };
+    const have = getBagItemAmount(state.bagItems, exchange.currencyItemId);
+    if (have < exchange.cost) return { ok: false, message: `${getItemById(exchange.currencyItemId)?.name ?? '活動道具'}不足` };
+    // 扣光這一階的貨幣會空出一格
+    const freesSlot = have === exchange.cost;
+    if (!freesSlot && isBagFull(state.bagItems, state.inventory, state.equippedGear)) return { ok: false, message: '背包已滿' };
+    const candidates = getEventExchangeCandidates(exchange, getCachedTemplates());
+    if (candidates.length === 0) return { ok: false, message: '兌換內容不存在' };
+    const template = pickDropTemplate(candidates, char.className);
+    const { equipmentRecord } = rollDroppedEquipment(template, char.id!, getEventExchangeAffixLevel(exchange.tier), false, char.className);
+    const record = equipmentRecord!;
+    // 先扣貨幣再等 DB：等待期間的重複請求看得到已扣的數量
+    const bag = consumeBagItem(state.bagItems, exchange.currencyItemId, exchange.cost);
+    set({ bagItems: bag });
+    if (char.id) void session.repo.setBagItemAmount(char.id, exchange.currencyItemId, getBagItemAmount(bag, exchange.currencyItemId));
+    const finish = (id: number | undefined): CraftResult => {
+      const item = resolveEquipment({
+        ...record, id, name: template.name, type: template.type, isTwoHanded: template.isTwoHanded,
+      } as EquipmentInstance);
+      set({ inventory: [...get().inventory, item] });
+      get().pushSystemLog(`兌換獲得 ${item.name}`);
+      get().saveState();
+      return { ok: true, message: `兌換獲得 ${item.name}`, name: item.name };
+    };
+    return char.id ? session.repo.addEquipment(record).then(finish) : finish(undefined);
+  },
+
+  openEventGift: (itemId) => {
+    const state = get();
+    const char = state.character;
+    if (!char) return { ok: false, message: '沒有角色' };
+    // 結果寫系統訊息：背包開禮物沒有自己的訊息欄
+    const fail = (message: string): CraftResult => {
+      get().pushSystemLog(message);
+      return { ok: false, message };
+    };
+    const found = Number.isSafeInteger(itemId) ? findEventGiftTable(Date.now(), itemId) : undefined;
+    if (!found) return fail('活動已結束');
+    const have = getBagItemAmount(state.bagItems, itemId);
+    if (have <= 0) return fail('背包裡沒有這個道具');
+    const sockName = getItemById(itemId)?.name ?? '活動道具';
+    const gift = rollEventGift(found.table);
+    let bag = consumeBagItem(state.bagItems, itemId, 1);
+    let text: string;
+    if ('gold' in gift) {
+      set({ bagItems: bag, character: { ...char, gold: char.gold + gift.gold } });
+      text = `${gift.gold.toLocaleString()} 金幣`;
+    } else {
+      // 已有同種或開掉最後一個（空出一格）時照常開；否則背包滿不能開
+      const fits = getBagItemAmount(state.bagItems, gift.itemId) > 0 || have === 1
+        || !isBagFull(state.bagItems, state.inventory, state.equippedGear);
+      if (!fits) return fail('背包已滿');
+      bag = addBagItem(bag, gift.itemId, gift.amount);
+      set({ bagItems: bag });
+      if (char.id) void session.repo.setBagItemAmount(char.id, gift.itemId, getBagItemAmount(bag, gift.itemId));
+      text = `${getItemById(gift.itemId)?.name ?? '道具'} ×${gift.amount}`;
+    }
+    if (char.id) void session.repo.setBagItemAmount(char.id, itemId, getBagItemAmount(bag, itemId));
+    get().pushSystemLog(`開啟 ${sockName}：獲得 ${text}`);
+    get().saveState();
+    return { ok: true, message: `獲得 ${text}`, name: text };
+  },
+
+  purgeExpiredEventItems: () => {
+    const state = get();
+    const char = state.character;
+    if (!char) return;
+    const now = Date.now();
+    const expired = state.bagItems.filter(b => b.amount > 0 && isExpiredEventCurrency(b.itemId, now));
+    if (expired.length === 0) return;
+    set({ bagItems: state.bagItems.filter(b => !expired.includes(b)) });
+    for (const b of expired) {
+      if (char.id) void session.repo.setBagItemAmount(char.id, b.itemId, 0);
+      get().pushSystemLog(`活動已結束，${getItemById(b.itemId)?.name ?? '活動道具'} ×${b.amount} 已移除`);
+    }
+    get().saveState();
+  },
+
   dismantleEquipment: (instanceId) => {
     const state = get();
     const char = state.character;
@@ -3681,11 +3775,17 @@ export function processMonsterDeath(
     // 不是整座副本的（`27-drop-table.md` § 27.3 的掉落表本來就是逐層列的）
     const areaLevel = resolveArea(dropAreaId)?.levelMax ?? dropRegion?.levelMax ?? dead.level;
     const noDrops: Awaited<ReturnType<typeof rollDrops>> = { gold: 0, items: [] };
-    const drops = !withDrops
+    const rolled = !withDrops
       ? noDrops
       : rank !== 'normal'
         ? await rollBossDrops(defeatedMonsterName, char.id!, areaLevel, { drop_rate: dropBonuses.drop_rate, gold_rate: dropBonuses.gold_rate, pressure_mult: pressureDropMult, affix_drop_mult: affixDropMult, affix_gold_mult: affixGoldExpMult, lucky_mult: luckyDropMult }, session.repo, takeBetter, char.className)
         : await rollDrops(dropAreaId, char.id!, { drop_rate: dropBonuses.drop_rate, gold_rate: dropBonuses.gold_rate, pressure_mult: pressureDropMult, affix_drop_mult: affixDropMult, affix_gold_mult: affixGoldExpMult, lucky_mult: luckyDropMult }, false, dead.level, session.repo, takeBetter, char.className);
+    // 季節活動貨幣（`58-seasonal-event.md` § 58.3）：每位參與者各自判定，不看掉落接收者、不吃任何掉寶倍率
+    const eventHit = findEventTarget(Date.now(), dropAreaId, defeatedMonsterName);
+    const eventItem = eventHit && random() < eventHit.event.dropRate ? getItemById(eventHit.target.currencyItemId) : undefined;
+    const drops: DropResult = eventItem
+      ? { ...rolled, items: [...rolled.items, { name: eventItem.name, type: 'material', itemTemplateId: eventItem.id, amount: 1 }] }
+      : rolled;
     // 天賦格走獨立實例表，不進 characterBag（`51-auto-talent.md` § 51.11）。
     // 不佔背包格，所以不需要容量檢查，撿不到的情況不存在。
     // 條件與動作不掉落 —— 一律內建（§ 51.4.1）
@@ -3816,6 +3916,7 @@ export function waitForPendingDrops(session: Session = defaultSession): Promise<
  * 2. 補發天賦格信（走發放計數）
  * 3. 這一版的補償
  * 3-1. 帳號獎勵（每帳號一次）
+ * 3-2. 管理介面寄給帳號的待寄信
  * 4. 起始配置只在完全沒有資料時發
  */
 export function talentInitReady(session: Session = defaultSession): Promise<void> {
@@ -3832,6 +3933,7 @@ async function initTalentAndMailbox(characterId: number, level: number, session:
     await syncTalentSlotGrants(characterId, level);
     await syncCompensations(characterId, BUILD_INFO.version);
     await syncAccountRewards(characterId);
+    await deliverPendingAccountMail(characterId);
     await session.talent.getState().grantStartingIfEmpty(characterId);
   } catch {
     // 發放失敗不可中斷載入，否則面板會停在空的

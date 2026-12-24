@@ -112,6 +112,7 @@
 - 道具一律存 id（`99-ai-constraints.md` § 99.1 第 7 條）
 - 上架、下架、成交各自是**單一持久層交易**：扣費／移出物品／寫 listing、刪 listing／寄信、扣買家／寄雙方信，任一步失敗整筆不成立（`97-selfhosted-server.md` § 97.4 強制 flush）
 - 已成交、已下架的 listing 直接刪除，不留歷史
+- 換季清空全部 listing，上架中的物品不封存（`45-legacy-archive.md` § 45.1）
 
 ## 57.10 不做
 
