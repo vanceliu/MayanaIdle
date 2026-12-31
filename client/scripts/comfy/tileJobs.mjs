@@ -20,7 +20,12 @@ const TUFT_SEEDS = [21, 22, 23, 24];
 /** 物件寬度上限（世界像素） */
 const MAX_WIDTH = { 'wall-rock': 72, tree: 56, tuft: 28, rock: 44, rubble: 40, pillar: 30, clutter: 36 };
 
-const texture = (name, seed, subject) => ({ kind: 'texture', name, seed, prompt: `${subject}, ${FLOOR_STYLE}` });
+/** 地板材質的完整 prompt */
+export const texturePrompt = subject => `${subject}, ${FLOOR_STYLE}`;
+/** 單一物件的完整 prompt；background 為底色描述 */
+export const objectPrompt = (subject, background = 'magenta (#FF00FF)') => `${subject}, ${objectStyle(background)}`;
+
+const texture = (name, seed, subject) => ({ kind: 'texture', name, seed, prompt: texturePrompt(subject) });
 const STONE_STYLE = 'plain continuous surface with no joints, no bricks, no mortar lines, no seams';
 const wallStone = (seed, subject) => texture('wall-stone', seed, `${subject}, ${STONE_STYLE}`);
 const facade = (seed, subject) => ({ kind: 'texture', name: 'wall-side', seed, prompt: `${subject}, ${FACADE_STYLE}` });
@@ -28,7 +33,7 @@ const facade = (seed, subject) => ({ kind: 'texture', name: 'wall-side', seed, p
 const OUTLINED = new Set(['pillar']);
 
 const object = (name, subject, { seeds = name === 'tuft' ? TUFT_SEEDS : SEEDS, background = 'magenta (#FF00FF)' } = {}) =>
-  ({ kind: 'object', name, seeds, maxWidth: MAX_WIDTH[name], outline: OUTLINED.has(name), prompt: `${subject}, ${objectStyle(background)}` });
+  ({ kind: 'object', name, seeds, maxWidth: MAX_WIDTH[name], outline: OUTLINED.has(name), prompt: objectPrompt(subject, background) });
 /** 多造型物件：每種造型一個 prompt、一個 seed，變體依序編號；項目可為 [subject, maxWidth, seed] 個別指定寬度上限與 seed */
 const objectSet = (name, subjects, { background = 'magenta (#FF00FF)', seed = 1, suffix = '' } = {}) => {
   const items = subjects.map(item => (Array.isArray(item) ? item : [item]))

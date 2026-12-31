@@ -18,4 +18,8 @@ export interface MonsterJob {
   denoise?: number;
 }
 
+export type MonsterBody = 'beast' | 'humanoid' | 'creature' | 'custom';
+
+export const BASE_DENOISE: number;
+export function monsterPrompt(subject: string, body: MonsterBody): string;
 export const MONSTER_JOBS: MonsterJob[];

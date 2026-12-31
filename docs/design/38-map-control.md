@@ -441,6 +441,26 @@ Boss 紅點以紫色 `#cc00cc` 標示並帶角裝飾。
 
 怪物素材見 `25-monster-system.md` § 25.2.2。
 
+#### 候選產圖
+
+新素材（地圖、怪物、其他）先以候選流程找 prompt 與 seed，定案後再寫進產圖清單；既有清單項目不受影響（同 seed 必得同圖）。腳本 `client/scripts/comfy/genCandidates.mjs`，邏輯 `pipeline.mjs`。
+
+| 項目 | 規格 |
+|---|---|
+| 原始 prompt | 依類型套既有模板：`monster`（`monsterJobs.mjs` 體型模板）、`object`／`texture`（`tileJobs.mjs` 物件／地板模板）、`free`（自寫完整 prompt，預設 1024×1024） |
+| 擴寫 | 文字模型 `qwen3.5_9b_w4a8_gptq`（`minimax`），greedy 解碼：保留原始 prompt 每項要求、正面只寫看得到的、排除詞（no／not／without）移入負面；`--raw` 不擴寫 |
+| 引擎 | `base`（預設）：`z_image_bf16`、30 步、cfg 4、負面 prompt 生效；`turbo`：同上方「模型」列，負面 prompt 不生效。其餘同「模型」列 |
+| 結構控制 | `--control <png>`：`Z-Image-Turbo-Fun-Controlnet-Union`（`model_patches`）經 `ZImageFunControlnet` 接到 turbo，強度預設 0.6；`--canny` 先抽邊緣（0.4／0.8）。有控制圖時引擎預設 turbo，不可配 base |
+| img2img | `--init <png>`，強度預設同怪物底圖（0.7） |
+| 候選 | 預設 8 張，seed 由 `--seed`（預設 1）起遞增 |
+| 機械檢查 | `monster`：`processMonster` 切得出三視圖；`object`：鍵出背景後有內容且不是整張；其餘不檢查 |
+| 評分 | 同一文字模型看圖：把原始 prompt 拆成逐項要求逐項判定（部分達成算未達成），描述分＝達成比例 × 10（小數一位），另給畫風分 0～10；指定的純色底不算缺失 |
+| 排名 | 通過機械檢查優先 → 描述分＋畫風分高者 → seed 小者 |
+| 輸出 | `assets-src/ai-candidates/<name>/`（不進版控）：`<seed>.png`、`report.json`（原始／正面／負面 prompt、引擎、控制參數、逐張檢查與評分）、`index.html` 對照頁（依排名、前 `--top` 名加框，預設 3） |
+| 網頁介面 | `node scripts/comfy/exportUiWorkflows.mjs` 產生 `client/scripts/comfy/ui/mayana-<engine>.json`（API 格式，拖進 ComfyUI 開啟）：需求 → 擴寫 → 產圖 → 逐項評分，擴寫結果與評分以 Preview Any 顯示 |
+
+指令：`node scripts/comfy/genCandidates.mjs --name <name> --kind <monster|object|texture|free> --subject "<描述>" [--body <體型>] [--background "<底色>"] [--engine <turbo|base>] [--count N] [--seed N] [--top N] [--raw] [--init <png> --denoise X] [--control <png> --control-strength X --canny]`。
+
 ### Depth Sorting
 
 - 牆壁與實體（玩家、怪物）共用同一個 `EntityLayer`，依 `x + y` 深度排序（`sortableChildren`）

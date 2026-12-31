@@ -256,6 +256,7 @@
 | 地圖設計（主題地形配方/佈局原型/硬性約束） | `38-map-control.md` | § 38.11~§ 38.12 |
 | **背景 render 代別（代別切換、第二代外框、地形邊線、第三代 AI 素材接入）** | `38-map-control.md` | § 38.9「背景 render 代別」 |
 | **AI 產地圖素材（ComfyUI、產圖清單、地板／物件後處理、池／沙地／地毯烘焙、砌石牆、倒柱）** | `38-map-control.md` | § 38.9「素材來源」 |
+| **AI 候選產圖（擴寫 prompt、Z-Image 完整版／turbo、結構控制、機械檢查、看圖逐項評分、網頁介面流程）** | `38-map-control.md` | § 38.9「候選產圖」 |
 | **地板格線設定** | `34-ui-guidelines.md` | § 34.6「地板格線」 |
 | **畫面版本設定（第二代球體／第三代素材＋怪物圖）** | `34-ui-guidelines.md` | § 34.6「畫面版本」 |
 | **設定「回饋」頁籤（Google 表單預填欄位／只限開放形態／桌面版開系統瀏覽器）** | `34-ui-guidelines.md` | § 34.6「回饋」 |
@@ -586,6 +587,7 @@
 40-pixijs-migration.md ←→ 16-tech-frontend-architecture.md
 38-map-control.md § 38.9（背景 render 代別）←→ 34-ui-guidelines.md § 34.6（地板格線）/ 25-monster-system.md § 25.2.1（怪物外框）
 38-map-control.md § 38.9（素材來源）←→ 25-monster-system.md § 25.2.2（怪物美術，共用 ComfyUI 腳本與後處理）
+38-map-control.md § 38.9（候選產圖）←→ 25-monster-system.md § 25.2.2（新怪物先跑候選流程）
 04-character.md § 4.10（角色剪影比例）→ 25-monster-system.md § 25.2.2（人形怪物底圖）
 
 【自動天賦／信箱】

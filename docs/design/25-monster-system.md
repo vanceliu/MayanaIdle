@@ -88,6 +88,8 @@ ComfyUI `z_image_turbo`，只走 API（連線同 `38-map-control.md` § 38.9「�
 
 指令：`node scripts/comfy/genMonsters.mjs [--only <key>] [--reuse]`；`--reuse` 不呼叫 ComfyUI，沿用原圖重跑後處理。
 
+新怪物先以候選流程（`38-map-control.md` § 38.9「候選產圖」，`--kind monster`）找 prompt 與 seed，再寫進清單。
+
 ## 25.3 元素屬性
 
 > **已獨立為 [`42-element-system.md`](42-element-system.md)**

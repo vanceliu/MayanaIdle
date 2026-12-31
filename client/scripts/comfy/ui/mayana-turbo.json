@@ -1,0 +1,261 @@
+{
+  "unet": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "z_image_turbo_bf16.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "clip": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_3_4b.safetensors",
+      "type": "lumina2"
+    }
+  },
+  "vae": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "ae.safetensors"
+    }
+  },
+  "model": {
+    "class_type": "ModelSamplingAuraFlow",
+    "inputs": {
+      "model": [
+        "unet",
+        0
+      ],
+      "shift": 3
+    }
+  },
+  "pos": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "clip",
+        0
+      ],
+      "text": [
+        "positiveText",
+        0
+      ]
+    }
+  },
+  "neg": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+      "conditioning": [
+        "pos",
+        0
+      ]
+    }
+  },
+  "latent": {
+    "class_type": "EmptySD3LatentImage",
+    "inputs": {
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1
+    }
+  },
+  "sample": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "model",
+        0
+      ],
+      "positive": [
+        "pos",
+        0
+      ],
+      "negative": [
+        "neg",
+        0
+      ],
+      "latent_image": [
+        "latent",
+        0
+      ],
+      "seed": 1,
+      "steps": 8,
+      "cfg": 1,
+      "sampler_name": "res_multistep",
+      "scheduler": "simple",
+      "denoise": 1
+    }
+  },
+  "decode": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "sample",
+        0
+      ],
+      "vae": [
+        "vae",
+        0
+      ]
+    }
+  },
+  "save": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "decode",
+        0
+      ],
+      "filename_prefix": "mayana-ui"
+    }
+  },
+  "request": {
+    "class_type": "PrimitiveStringMultiline",
+    "inputs": {
+      "value": "a stocky dwarf warrior leaping forward in mid-air, swinging a double-bladed battle axe over his head with both hands, simple hand-painted 2D game sprite, RimWorld art style, thick dark outline, flat cel shading, muted natural colors, isolated on a pure flat magenta (#FF00FF) background, no ground, no shadow, not pixel art"
+    }
+  },
+  "expandTemplate": {
+    "class_type": "PrimitiveStringMultiline",
+    "inputs": {
+      "value": "You rewrite an image-generation prompt for a diffusion model into a positive prompt and a negative prompt.\nRules:\n1. Keep every requirement of the input: the subject, every named feature and color, the number, order and facing of views, the layout, the background color and the art style. Do not drop or weaken any of them.\n2. The positive prompt states only what should be visible. Rewrite each requirement as a concrete visual description (shape, color, position, size relative to the body). Do not add features, props or scenery that the input does not ask for.\n3. Every exclusion in the input (\"no X\", \"not X\", \"without X\") goes into the negative prompt as the plain term \"X\" and never appears in the positive prompt.\n4. The negative prompt is a comma-separated list of short terms.\n5. Write in English. Reply with only a JSON object: {\"positive\": \"...\", \"negative\": \"...\"}\n\nInput prompt:\n{request}"
+    }
+  },
+  "expandPrompt": {
+    "class_type": "StringReplace",
+    "inputs": {
+      "string": [
+        "expandTemplate",
+        0
+      ],
+      "find": "{request}",
+      "replace": [
+        "request",
+        0
+      ]
+    }
+  },
+  "textClip": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3.5_9b_w4a8_gptq.safetensors",
+      "type": "minimax"
+    }
+  },
+  "expand": {
+    "class_type": "TextGenerateV2",
+    "inputs": {
+      "clip": [
+        "textClip",
+        0
+      ],
+      "prompt": [
+        "expandPrompt",
+        0
+      ],
+      "max_length": 1024,
+      "sampling_mode": "off",
+      "thinking": false
+    }
+  },
+  "expandFenceOpen": {
+    "class_type": "StringReplace",
+    "inputs": {
+      "string": [
+        "expand",
+        0
+      ],
+      "find": "```json",
+      "replace": ""
+    }
+  },
+  "expandFenceClose": {
+    "class_type": "StringReplace",
+    "inputs": {
+      "string": [
+        "expandFenceOpen",
+        0
+      ],
+      "find": "```",
+      "replace": ""
+    }
+  },
+  "positiveText": {
+    "class_type": "JsonExtractString",
+    "inputs": {
+      "json_string": [
+        "expandFenceClose",
+        0
+      ],
+      "key": "positive"
+    }
+  },
+  "negativeText": {
+    "class_type": "JsonExtractString",
+    "inputs": {
+      "json_string": [
+        "expandFenceClose",
+        0
+      ],
+      "key": "negative"
+    }
+  },
+  "judgeTemplate": {
+    "class_type": "PrimitiveStringMultiline",
+    "inputs": {
+      "value": "You check a generated image against the prompt it was made from.\nPrompt:\n{request}\n\nStep 1: split the prompt into its individual visual requirements: each subject feature and color, the pose, each view and its facing, the layout, and each exclusion such as \"no shadow\".\nStep 2: look at the image and decide for each requirement whether it is met. Be strict: a requirement that is only partly met is not met.\nStep 3: score the art style from 0 to 10 against the style named in the prompt.\nThe solid background color asked for in the prompt is intended.\nReply with only a JSON object: {\"checks\": [{\"requirement\": \"<short>\", \"met\": true}], \"style\": <0-10>}"
+    }
+  },
+  "judgePrompt": {
+    "class_type": "StringReplace",
+    "inputs": {
+      "string": [
+        "judgeTemplate",
+        0
+      ],
+      "find": "{request}",
+      "replace": [
+        "request",
+        0
+      ]
+    }
+  },
+  "judge": {
+    "class_type": "TextGenerateV2",
+    "inputs": {
+      "clip": [
+        "textClip",
+        0
+      ],
+      "prompt": [
+        "judgePrompt",
+        0
+      ],
+      "max_length": 1024,
+      "sampling_mode": "off",
+      "thinking": false,
+      "images.image1": [
+        "decode",
+        0
+      ]
+    }
+  },
+  "judgeOutput": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "judge",
+        0
+      ]
+    }
+  },
+  "promptOutput": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "expandFenceClose",
+        0
+      ]
+    }
+  }
+}

@@ -23,7 +23,7 @@ const HOODED_LEG_TRIM = { region: 0.3, coverage: 0.75 };
 const ROBE_LEG_TRIM = { region: 0.15, coverage: 0.75 };
 
 /** 底圖 img2img 強度預設值（job 可個別指定 denoise） */
-const BASE_DENOISE = 0.7;
+export const BASE_DENOISE = 0.7;
 
 const BODY = {
   beast: `three views of the same animal standing in a row: front view, side view, back view, chunky plush toy proportions, a large rounded body takes up almost all of the height, extremely short stubby legs hidden beneath the body, ${COMMON}`,
@@ -32,8 +32,11 @@ const BODY = {
   custom: COMMON,
 };
 
+/** 體型模板套上主體描述的完整 prompt */
+export const monsterPrompt = (subject, body) => `${subject}, ${BODY[body]}`;
+
 const job = (id, key, body, subject, { seed = 1, legs = ['creature', 'custom'].includes(body) ? 'keep' : 'trim', sideFacesLeft = body !== 'humanoid', enclosedTolerance, legTrim, base, denoise = BASE_DENOISE } = {}) =>
-  ({ id, key, legs, sideFacesLeft, enclosedTolerance, legTrim, seed, prompt: `${subject}, ${BODY[body]}`, ...(base && { base, denoise }) });
+  ({ id, key, legs, sideFacesLeft, enclosedTolerance, legTrim, seed, prompt: monsterPrompt(subject, body), ...(base && { base, denoise }) });
 
 /** 產圖批次（demo 依此分頁） */
 const group = (name, jobs) => jobs.map(item => ({ ...item, group: name }));
